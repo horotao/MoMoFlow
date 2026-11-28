@@ -163,7 +163,8 @@ export function ImagePromptNode({
   const referencesAbovePrompt = compactComposer || hasTextOutput;
   const quantityEnabled = hasPrompt || (isText && canGenerateWithoutPrompt);
   const hasReferences = !assetKind && references.length > 0;
-  const ports = useMagneticPorts(Boolean(videoInput), Boolean(frameInputs), Boolean(audioInput));
+  const hasImageInput = kind !== 'audio' && imageInputLimit > 0;
+  const ports = useMagneticPorts(Boolean(videoInput), Boolean(frameInputs), Boolean(audioInput), hasImageInput);
   const referenceStrip = hasReferences && <ImagePromptReferences references={references} onRemove={locked ? undefined : onRemoveReference}
     onReorder={locked ? undefined : onReorderReferences} scale={referenceScale}
     restoreFocus={() => ports.node.current?.focus({ preventScroll: true })} />;
@@ -346,7 +347,7 @@ export function ImagePromptNode({
           {!assetKind && <div className="image-node-inputs">
             {textInput && <div ref={element => { ports.textInput.current = element?.querySelector('button') ?? null; }}>{textInput}</div>}
             {frameInputs}
-            {kind !== 'audio' && <button ref={ports.input} data-connection-port="image" data-connected={imageInputCount > 0 || undefined} disabled={locked} type="button" className="image-node-input" aria-label={frameInputs ? 'References input' : 'Image input'} onClick={onImageInput}>
+            {hasImageInput && <button ref={ports.input} data-connection-port="image" data-connected={imageInputCount > 0 || undefined} disabled={locked} type="button" className="image-node-input" aria-label={frameInputs ? 'References input' : 'Image input'} onClick={onImageInput}>
               <span className="image-node-port-label"><span className="image-node-port-icon image-node-port-icon-image" aria-hidden="true" />{frameInputs ? 'References' : 'Image'} <span className="image-node-port-count">{imageInputCount}/{imageInputLimit}</span></span><InputPortRing />{handles?.image}
             </button>}
             {videoInput && <div ref={element => { ports.videoInput.current = element?.querySelector('button') ?? null; }}>{videoInput}</div>}

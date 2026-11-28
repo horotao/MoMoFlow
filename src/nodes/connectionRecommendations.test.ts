@@ -66,7 +66,7 @@ test('Video enforces three typed inputs, slot limits and compatible forward and 
   }
 });
 
-test('Audio connects both ways to Seedance Auto only and its slots survive workflow restoration', async () => {
+test('Audio connects both ways to Seedance Auto and its slots survive workflow restoration', async () => {
   const { createLibraryNode } = await import('../components/libraryCatalog.ts');
   const { migrateLegacyImageGraph } = await import('../persistence/legacyImageMigration.ts');
   const position = { x: 0, y: 0 };
@@ -85,6 +85,26 @@ test('Audio connects both ways to Seedance Auto only and its slots survive workf
     assert.equal(canConnect(wire, [source, other], []), false);
     assert.deepEqual(connectionChoices(pending(other.id, 'target', 'audio-0'), [source, other]), []);
   }
+});
+
+test('MAGI-2 accepts expanded reference slots and restores them, while frame mode accepts only frame images and prompts', async () => {
+  const { createLibraryNode } = await import('../components/libraryCatalog.ts');
+  const { migrateLegacyImageGraph } = await import('../persistence/legacyImageMigration.ts');
+  const position = { x: 0, y: 0 };
+  const target = createLibraryNode('video', position);
+  assert.ok(target.type === 'video' && target.data.videoComposer);
+  const composer = { ...target.data.videoComposer, model: 'magi' as const };
+  const magi = { ...target, data: { ...target.data, videoComposer: composer } };
+  const sources = [createLibraryNode('image', position), createLibraryNode('video', position), createLibraryNode('audio', position)];
+  const nodes = [magi, ...sources];
+  const inputs = [['result', 'image-9'], ['video', 'video-4'], ['audio', 'audio-4']].map(([sourceHandle, targetHandle], index) => ({
+    id: targetHandle, source: sources[index].id, sourceHandle, target: magi.id, targetHandle,
+  }));
+  for (const edge of inputs) assert.ok(canConnect(edge, nodes, []));
+  assert.deepEqual(migrateLegacyImageGraph(nodes, inputs).edges, inputs);
+  const frames = { ...magi, data: { ...magi.data, videoComposer: { ...composer, modelOptions: { magi: { imageMode: 'first-last' as const } } } } };
+  for (const edge of inputs) assert.equal(canConnect(edge, [frames, ...sources], []), false);
+  assert.ok(canConnect({ ...inputs[0], targetHandle: 'first-frame' }, [frames, ...sources], []));
 });
 
 test('selection creation gives every source a distinct compatible input or omits the destination', async () => {

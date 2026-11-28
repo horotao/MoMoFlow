@@ -1,4 +1,4 @@
-import { seedanceAudioByteLimit } from '../src/nodes/seedanceAudio.ts';
+import { videoReferenceAudioByteLimit } from '../src/nodes/videoReferenceAudio.ts';
 import { sunoRequest, sunoTracks } from '../src/nodes/suno.ts';
 import { parseVideoTaskResult, planVideoRequest, videoReferenceUrl } from '../src/nodes/apimartVideo.ts';
 import { grokImageModel, validateGrokImageRequest } from '../src/nodes/grokImage.ts';
@@ -128,7 +128,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
     if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
     if (!trusted(req)) return send(403, { error: 'Host or Origin not allowed' });
     const mime = req.headers['content-type']?.split(';')[0];
-    if (audioUpload && mime !== 'audio/mpeg' && mime !== 'audio/wav') return send(415, { error: '参考音频仅支持 MP3 或 WAV。' });
+    if (audioUpload && mime !== 'audio/mpeg' && mime !== 'audio/wav' && mime !== 'audio/mp4') return send(415, { error: '参考音频仅支持 MP3、WAV 或 M4A。' });
     if (!audioUpload && !req.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'Expected application/json' });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
@@ -139,7 +139,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
       const chunks: Buffer[] = []; let bytes = 0;
       for await (const chunk of req) {
         bytes += chunk.length;
-        if (bytes > ((path === '/api/apimart/task' || videoTask || musicTask) ? 4096 : music ? 65536 : audioUpload ? seedanceAudioByteLimit : maxBody)) return send(413, { error: '素材总大小过大，请压缩后重试。' });
+        if (bytes > ((path === '/api/apimart/task' || videoTask || musicTask) ? 4096 : music ? 65536 : audioUpload ? videoReferenceAudioByteLimit : maxBody)) return send(413, { error: '素材总大小过大，请压缩后重试。' });
         chunks.push(Buffer.from(chunk));
       }
       let input: Record<string, unknown> = {};
@@ -195,7 +195,8 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
       if (audioUpload) {
         if (!bytes) return send(400, { error: '参考音频为空。' });
         const form = new FormData();
-        form.append('file', new Blob([new Uint8Array(Buffer.concat(chunks))], { type: mime }), mime === 'audio/mpeg' ? 'reference.mp3' : 'reference.wav');
+        const extension = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/mpeg' ? 'mp3' : 'wav';
+        form.append('file', new Blob([new Uint8Array(Buffer.concat(chunks))], { type: mime }), `reference.${extension}`);
         const uploaded = await call('/uploads/audios?retention_days=3', form);
         if (uploaded) send(200, { url: videoReferenceUrl(uploaded.url) });
         return;

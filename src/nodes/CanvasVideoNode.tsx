@@ -20,13 +20,13 @@ import { composerRunEvent, type ComposerRunRequest } from './canvasComposerRun';
 import { textOutputValue } from './textGeneration';
 import { acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, videoFrameHandles, videoImageHandles, videoInputHandles, videoModelDisplay } from './videoComposer';
 import { generateApimartVideo, videoStopNotice } from './apimartVideoClient';
-import { normalizeVideoComposer, videoOptions } from './apimartVideo';
+import { normalizeVideoComposer, videoCapabilities, videoOptions } from './apimartVideo';
 import { selectedImageResult } from './annotationGraph';
 import { usePublishNodeGeneration } from './visibleCanvasText';
 import { isCanvasAudio, isCanvasTextNode, isCanvasVideo, isImageGeneratorNode, isNodeLocked, type AppNode, type CanvasAudio, type CanvasImage, type CanvasText, type CanvasVideo, type FileAsset, type VideoComposer } from './types';
 
-function inputSlots(handles: string[], occupied: Set<string | null | undefined>, enabled: boolean) {
-  const free = handles.find(handle => !occupied.has(handle));
+function inputSlots(handles: string[], occupied: Set<string | null | undefined>, enabled: boolean, limit = handles.length) {
+  const free = handles.slice(0, limit).find(handle => !occupied.has(handle));
   return handles.filter(handle => handle === free || occupied.has(handle)).map(handle =>
     <Handle key={handle} type="target" position={Position.Left} id={handle}
       isConnectable={enabled && handle === free} style={{ pointerEvents: handle === free ? undefined : 'none' }} />);
@@ -48,6 +48,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null);
   const { asset, label, locked } = data;
   const composer = normalizeVideoComposer(data.videoComposer ?? defaultVideoComposer);
+  const cap = videoCapabilities[composer.model];
   const imported = Boolean(asset && !data.videoComposer);
   const model = videoModelDisplay(composer);
   const edges = routedEdges(useEdges());
@@ -60,6 +61,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const prompt = promptEdge ? promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const mentions = useCanvasMentions(id);
   const frameMode = videoOptions(composer).imageMode === 'first-last';
+  const magiFrames = composer.model === 'magi' && frameMode;
   const audioEnabled = !imported && acceptsVideoAudio(composer);
   const mediaInputs = [...videoFrameHandles, ...videoImageHandles, ...videoInputHandles, ...videoAudioHandles].flatMap(handle => {
     const edge = incoming.find(edge => edge.targetHandle === handle);
@@ -75,8 +77,10 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     return [{ id: edge.id, kind, asset, url: asset?.url, name, videoImageRole }];
   });
   const references = promptEdge ? [{ id: promptEdge.id, kind: 'text' as const, name: promptSource?.data.label || '上游 Text' }, ...mediaInputs] : mediaInputs;
-  const followsInputRatio = mediaInputs.some(input => input.kind !== 'audio');
-  const reference = mediaInputs.find(input => input.kind !== 'audio' && input.asset)?.asset;
+  const followsInputRatio = composer.model === 'magi' ? magiFrames : mediaInputs.some(input => input.kind !== 'audio');
+  const reference = followsInputRatio
+    ? mediaInputs.find(input => input.asset && (magiFrames ? input.videoImageRole === 'First' : input.kind !== 'audio'))?.asset
+    : undefined;
   const [measured, setMeasured] = useState<FileAsset>();
   useEffect(() => {
     if (reference?.kind !== 'image' || hasImageDimensions(reference)) return;
@@ -85,10 +89,10 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     return () => { current = false; };
   }, [reference]);
   const dimensions = reference && (hasImageDimensions(reference) ? reference : measured?.url === reference.url ? measured : undefined);
-  const nextRatio = dimensions ? `${dimensions.width}:${dimensions.height}` : composer.ratio;
+  const nextRatio = dimensions ? `${dimensions.width}:${dimensions.height}` : magiFrames ? '16:9' : composer.ratio;
   const size = canvasImageSize(generation?.ratio ?? nextRatio, !generation && !dimensions && asset && hasImageDimensions(asset) ? asset : undefined);
   const internals = useUpdateNodeInternals();
-  useLayoutEffect(() => internals(id), [id, internals, size.width, size.height, incoming, imported, frameMode, audioEnabled]);
+  useLayoutEffect(() => internals(id), [id, internals, size.width, size.height, incoming, imported, frameMode, audioEnabled, composer.model]);
   usePublishNodeGeneration(id, Boolean(generation));
   useLayoutEffect(() => {
     pendingUrls.current = pendingUrls.current.filter(url => url !== asset?.url && url !== data.lastFrame?.url);
@@ -148,10 +152,14 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       });
       const useFrames = videoOptions(config).imageMode === 'first-last';
       if (useFrames && liveEdges.some(edge => videoImageHandles.includes(edge.targetHandle ?? '') || videoInputHandles.includes(edge.targetHandle ?? ''))) {
-        throw new Error('首尾帧模式只接收帧图片。请断开普通参考素材，或切换到 Auto。');
+        throw new Error(`首尾帧模式只接收帧图片。请断开普通参考素材，或切换到${config.model === 'magi' ? '「参考素材」' : ' Auto'}。`);
       }
-      if (useFrames && !videoFrameHandles.every(handle => liveEdges.some(edge => edge.targetHandle === handle))) {
-        throw new Error('请分别连接首帧和尾帧图片。');
+      if (useFrames) {
+        if (config.model === 'magi') {
+          if (!liveEdges.some(edge => edge.targetHandle === 'first-frame')) throw new Error('请连接首帧图片，尾帧可选。');
+        } else if (!videoFrameHandles.every(handle => liveEdges.some(edge => edge.targetHandle === handle))) {
+          throw new Error('请分别连接首帧和尾帧图片。');
+        }
       }
       const images = inputs([...videoFrameHandles, ...videoImageHandles], node => isImageGeneratorNode(node) ? selectedImageResult(node) : undefined);
       const videos = inputs(videoInputHandles, node => isCanvasVideo(node) ? node.data.asset : undefined).map(ref => ref.asset);
@@ -216,6 +224,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     updateNodeData(id, { videoComposer: next });
   };
   const connectable = isConnectable && !locked;
+  const imageInputCount = frameMode ? mediaInputs.filter(ref => ref.videoImageRole === 'Ref').length : pictureCount;
   return <div className="canvas-image-mount" style={size}>
     <ImagePromptNode kind="video" assetKind={imported ? 'video' : undefined} className={imported ? 'canvas-imported-video' : 'canvas-generated-video'}
       title={label} selected={selected} locked={locked} modelLabel={model.label} modelBrand={model.brand}
@@ -240,19 +249,19 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
           <InputPortRing /><Handle type="target" position={Position.Left} id={handle} isConnectable={connectable} />
         </button>;
       })}
-      videoInput={!imported && <button type="button" className="image-node-input" disabled={locked} aria-label="Video input" data-connection-port="video" data-connected={videoCount > 0 || undefined}>
-        <span className="image-node-port-label"><Video size={12} />Video <span className="image-node-port-count">{videoCount}/{videoInputHandles.length}</span></span>
-        <InputPortRing />{inputSlots(videoInputHandles, occupied, connectable)}</button>}
+      videoInput={!imported && (!magiFrames || videoCount > 0) && <button type="button" className="image-node-input" disabled={locked} aria-label="Video input" data-connection-port="video" data-connected={videoCount > 0 || undefined}>
+        <span className="image-node-port-label"><Video size={12} />Video <span className="image-node-port-count">{videoCount}/{cap.videoMax}</span></span>
+        <InputPortRing />{inputSlots(videoInputHandles, occupied, connectable && !magiFrames, cap.videoMax)}</button>}
       audioInput={audioEnabled && <button type="button" className="image-node-input" disabled={locked} aria-label="Audio input"
         data-connection-port="audio" data-connected={audioCount > 0 || undefined}>
         <span className="image-node-port-label"><ImagePromptIcon name="audio" />Audio <span className="image-node-port-count">{audioCount}/{videoAudioHandles.length}</span></span>
         <InputPortRing />{inputSlots(videoAudioHandles, occupied, connectable)}</button>}
-      imageInputCount={frameMode ? mediaInputs.filter(ref => ref.videoImageRole === 'Ref').length : pictureCount} imageInputLimit={videoImageHandles.length}
+      imageInputCount={imageInputCount} imageInputLimit={magiFrames && !imageInputCount ? 0 : cap.imageMax}
       references={references}
       onRemoveReference={edgeId => { if (!locked) setEdges(edges => edges.filter(edge => edge.id !== edgeId)); }}
       outputConnected={edges.some(edge => edge.source === id)} handles={{ image: <>{!frameMode && videoFrameHandles.filter(handle => occupied.has(handle)).map(handle =>
         <Handle key={handle} type="target" position={Position.Left} id={handle} isConnectable={false} style={{ pointerEvents: 'none' }} />)}
-        {inputSlots(videoImageHandles, occupied, connectable && (frameMode || pictureCount < videoImageHandles.length))}</>,
+        {inputSlots(videoImageHandles, occupied, connectable && !magiFrames && (frameMode || pictureCount < cap.imageMax), cap.imageMax)}</>,
         output: <Handle type="source" position={Position.Right} id="video" isConnectable={connectable} /> }}
       result={asset && <CanvasVideoPlayer key={asset.id} asset={asset} playerRef={player} onMetadata={saveVideoMetadata} onDownload={onDownload} controlsHost={imported ? undefined : controlsHost} />}
       toolbar={hideToolbar ? null : imported ? <ImportedMediaToolbar kind="video" className="nodrag nopan" replaceDisabled={busy || locked}

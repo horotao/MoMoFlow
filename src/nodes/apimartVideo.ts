@@ -6,31 +6,38 @@ export type VideoOptions = {
   resolution?: string; imageMode?: 'auto' | 'first-last'; mode?: VideoMode; generateAudio?: boolean;
   keepAudio?: boolean;
 };
-export const videoRatios = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9', 'auto'] as const;
+export const magiOutputRatios = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] as const;
+export const videoRatios = [...magiOutputRatios, 'auto'] as const;
 export const videoCapabilities = {
   seedance: { apiModel: 'seedance-2-5-flash', resolutions: ['720p', '480p'], min: 4, max: 30, ratios: videoRatios,
-    modes: ['auto', 'reference', 'first', 'first-last', 'edit', 'extend'], videoMB: 200 },
+    modes: ['auto', 'reference', 'first', 'first-last', 'edit', 'extend'], imageMax: 9, videoMax: 3, audioMax: 5, videoMB: 200 },
   kling: { apiModel: 'kling-v4-flash', resolutions: ['720p'], min: 3, max: 20,
-    ratios: ['16:9', '1:1', '9:16', '21:9', 'auto'], modes: ['auto', 'reference', 'first', 'edit', 'extend'], videoMB: 200 },
+    ratios: ['16:9', '1:1', '9:16', '21:9', 'auto'], modes: ['auto', 'reference', 'first', 'edit', 'extend'], imageMax: 9, videoMax: 3, audioMax: 0, videoMB: 200 },
   minimax: { apiModel: 'MiniMax-H3', resolutions: ['2K', '768P'], min: 4, max: 15, ratios: videoRatios,
-    modes: ['auto', 'reference', 'first', 'first-last', 'last'], videoMB: 50 },
+    modes: ['auto', 'reference', 'first', 'first-last', 'last'], imageMax: 9, videoMax: 3, audioMax: 3, videoMB: 50 },
+  magi: { apiModel: 'magi-2', resolutions: ['1080p'], min: 4, max: 30, ratios: videoRatios,
+    modes: ['auto', 'reference', 'first', 'first-last'], imageMax: 10, videoMax: 5, audioMax: 5, videoMB: 50 },
 } as const satisfies Record<VideoModelId, { apiModel: string; resolutions: readonly string[]; min: number; max: number;
-  ratios: readonly string[]; modes: readonly VideoMode[]; videoMB: number }>;
+  ratios: readonly string[]; modes: readonly VideoMode[]; imageMax: number; videoMax: number; audioMax: number; videoMB: number }>;
+
+export function videoModelId(composer: VideoComposer): VideoModelId {
+  const requested = composer.selection?.modelIds[0] ?? composer.model;
+  return Object.prototype.hasOwnProperty.call(videoCapabilities, requested) ? requested : 'seedance';
+}
 
 export function normalizeVideoComposer(composer: VideoComposer): VideoComposer {
-  const requested = composer.selection?.modelIds[0] ?? composer.model;
-  const model: VideoModelId = Object.prototype.hasOwnProperty.call(videoCapabilities, requested) ? requested : 'seedance';
+  const model = videoModelId(composer);
   const cap = videoCapabilities[model];
   const options = videoOptions(composer, model);
   const seconds = composer.seconds === -1 && model === 'seedance' ? -1
     : Math.max(cap.min, Math.min(cap.max, Number.isInteger(composer.seconds) ? composer.seconds : 5));
   return { ...composer, model, selection: { modelIds: [model], autoSelect: false, multiple: false }, seconds,
-    ratio: cap.ratios.find(item => item === composer.ratio) ?? '16:9',
+    ratio: (model === 'magi' ? magiOutputRatios : cap.ratios).find(item => item === composer.ratio) ?? '16:9',
     modelOptions: { ...composer.modelOptions, [model]: { ...options,
       resolution: cap.resolutions.find(item => item === options.resolution) ?? cap.resolutions[0] } } };
 }
 
-export function videoOptions(composer: VideoComposer, model = composer.model): VideoOptions {
+export function videoOptions(composer: VideoComposer, model = videoModelId(composer)): VideoOptions {
   // Only forward current canvas settings, including when reopening older workflows.
   const { resolution, generateAudio, keepAudio, imageMode } = composer.modelOptions?.[model] ?? {};
   const mode = model !== 'kling' && imageMode === 'first-last' ? 'first-last' : 'auto';
@@ -53,14 +60,15 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
   if (!mode) throw new Error('当前模型不支持此生成模式。');
   const resolution = cap.resolutions.find(item => item === (options.resolution ?? cap.resolutions[0]));
   if (!resolution) throw new Error('当前模型不支持此分辨率。');
-  const ratio = cap.ratios.find(item => item === (input.ratio ?? '16:9'));
+  const ratio = cap.ratios.find(item => item === (input.ratio ?? (id === 'magi' ? 'auto' : '16:9')));
   if (!ratio) throw new Error('当前模型不支持此宽高比。');
   const hasRefs = imageCount + videoCount + audioCount > 0;
   const editing = mode === 'edit', extending = mode === 'extend';
   const firstFrame = mode === 'first' || id === 'kling' && mode === 'auto' && imageCount === 1 && !videoCount;
   const frames = firstFrame || mode === 'first-last' || mode === 'last';
   const reference = !frames && !editing && !extending && hasRefs;
-  if (imageCount > 9 || videoCount > 3 || audioCount > (id === 'kling' ? 0 : id === 'seedance' ? 5 : 3)) throw new Error('当前视频节点的参考素材超过上限。');
+  if (imageCount > cap.imageMax || videoCount > cap.videoMax || audioCount > cap.audioMax) throw new Error('当前视频节点的参考素材超过上限。');
+  if (id === 'magi' && frames && ratio === '21:9') throw new Error('MAGI-2 首尾帧模式不支持 21:9。');
   if (frames && (imageCount !== (mode === 'first-last' ? 2 : 1) || videoCount || audioCount)) {
     throw new Error(mode === 'first-last' ? '首尾帧模式需要按顺序连接两张图片，不可混用视频或音频。' : '此帧模式需要恰好一张图片，不可混用视频或音频。');
   }
@@ -69,7 +77,11 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
   if ((editing || extending) && (id === 'kling' ? videoCount !== 1 : !videoCount)) throw new Error('请连接所需的源视频：可灵需要恰好一段，Seedance 至少一段。');
   if (id === 'kling' && extending && imageCount) throw new Error('可灵续写只接收一段源视频，不能添加参考图。');
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
-  if ((!prompt && !(id === 'kling' && firstFrame)) || prompt.length > (id === 'minimax' ? 7000 : 32000)) throw new Error('请输入有效的提示词（MiniMax H3 最多 7000 字符）。');
+  if (id === 'magi') {
+    if (!prompt || Array.from(prompt).length > 15000) throw new Error('请输入有效的提示词（MAGI-2 最多 15000 字符）。');
+  } else if ((!prompt && !(id === 'kling' && firstFrame)) || prompt.length > (id === 'minimax' ? 7000 : 32000)) {
+    throw new Error('请输入有效的提示词（MiniMax H3 最多 7000 字符）。');
+  }
   const seconds = input.seconds ?? 5;
   const automatic = seconds === -1 && (id === 'seedance' || id === 'kling' && editing);
   if (!(id === 'seedance' && editing) && !automatic && (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < cap.min || seconds > cap.max)) {
@@ -96,18 +108,30 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
   } else if (id === 'kling') {
     if (!frames && !extending && (ratio !== 'auto' || reference)) body.aspect_ratio = ratio;
     if (reference && videoCount && options.keepAudio) body.audio_setting = 'origin';
+  } else if (id === 'magi') {
+    if (ratio !== 'auto') body.aspect_ratio = ratio;
+    body.generate_audio = options.generateAudio ?? true;
+    if (options.seed !== undefined) {
+      if (typeof options.seed !== 'number' || !Number.isInteger(options.seed) || options.seed < -1 || options.seed > 2147483647) {
+        throw new Error('MAGI-2 随机种子须为 -1 或 0 至 2147483647 的整数。');
+      }
+      body.seed = options.seed;
+    }
   } else {
     if (!frames && ratio !== 'auto') body.aspect_ratio = ratio;
     body.watermark = options.watermark ?? false;
   }
-  if (id !== 'minimax' && (editing || extending || mode === 'reference' || id === 'kling' && reference && imageCount > 1)) {
+  if (id !== 'minimax' && (editing || extending || mode === 'reference' || reference && (id === 'magi' || id === 'kling' && imageCount > 1))) {
     body.omni_reference_task_type = editing ? 'edit' : extending ? 'extend' : 'reference';
   }
   return {
     body, frames, firstFrame, editing, extending,
     withMedia(images: string[], videos: string[], audio: string[]) {
       const payload = { ...body };
-      if (frames) {
+      if (id === 'magi' && frames) {
+        payload.first_frame_image = images[0];
+        if (mode === 'first-last') payload.last_frame_image = images[1];
+      } else if (frames) {
         const roles = mode === 'first-last' ? ['first_frame', 'last_frame'] : [mode === 'last' ? 'last_frame' : 'first_frame'];
         payload.image_with_roles = images.map((url, index) => ({ url, role: roles[index] }));
       } else if (images.length) payload.image_urls = images;

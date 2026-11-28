@@ -114,17 +114,46 @@ test('the explicit image mode sends ordered first and last frames only for model
 });
 
 test('Seedance audio-only keeps the selected aspect ratio and ordered audio references', async () => {
-  const { validateSeedanceAudio, seedanceAudioByteLimit } = await import('./seedanceAudio.ts');
-  const audio = { id: 'a', url: 'blob:test', kind: 'audio' as const, name: 'music.wav', mimeType: 'audio/wav', duration: 6, size: seedanceAudioByteLimit };
-  validateSeedanceAudio(Array(5).fill(audio));
-  for (const change of [{ duration: 1.99 }, { duration: 30.01 }, { size: seedanceAudioByteLimit + 1 }, { mimeType: 'audio/mp4' }]) {
-    assert.throws(() => validateSeedanceAudio([{ ...audio, ...change }]));
+  const { validateVideoReferenceAudio, videoReferenceAudioFormat, videoReferenceAudioByteLimit } = await import('./videoReferenceAudio.ts');
+  const audio = { id: 'a', url: 'blob:test', kind: 'audio' as const, name: 'music.wav', mimeType: 'audio/wav', duration: 6, size: videoReferenceAudioByteLimit };
+  validateVideoReferenceAudio(Array(5).fill(audio));
+  for (const change of [{ duration: 1.99 }, { duration: 30.01 }, { size: videoReferenceAudioByteLimit + 1 }]) {
+    assert.throws(() => validateVideoReferenceAudio([{ ...audio, ...change }]));
   }
-  assert.throws(() => validateSeedanceAudio([{ ...audio, duration: 25 }, audio]));
+  const m4a = { ...audio, name: 'music.m4a', mimeType: 'audio/mp4' };
+  assert.equal(videoReferenceAudioFormat(m4a, true), 'm4a');
+  assert.throws(() => videoReferenceAudioFormat(m4a));
+  assert.throws(() => validateVideoReferenceAudio([{ ...audio, duration: 25 }, audio]));
   const input = { model: 'seedance', prompt: 'Cut to @音频1', ratio: '9:16' };
   assert.throws(() => planVideoRequest(input, 0, 0, 6));
   const payload = planVideoRequest(input, 0, 0, 2).withMedia([], [], ['first', 'second']);
   assert.deepEqual(payload.audio_urls, ['first', 'second']);
   assert.equal(payload.size, '9:16');
   assert.equal(payload.image_urls, undefined);
+});
+
+test('MAGI-2 distinguishes text, first and last frames, and explicit mixed or image-only references', () => {
+  const input = { model: 'magi', prompt: 'Motion' };
+  const base = { model: 'magi-2', prompt: 'Motion', resolution: '1080p', duration: 5, generate_audio: true, nsfw_check: false };
+  assert.deepEqual(planVideoRequest(input, 0, 0, 0).withMedia([], [], []), base);
+  assert.deepEqual(planVideoRequest({ ...input, options: { mode: 'first' } }, 1, 0, 0).withMedia(['first'], [], []),
+    { ...base, first_frame_image: 'first' });
+  assert.deepEqual(planVideoRequest({ ...input, options: { mode: 'first-last' } }, 2, 0, 0).withMedia(['first', 'last'], [], []),
+    { ...base, first_frame_image: 'first', last_frame_image: 'last' });
+  assert.deepEqual(planVideoRequest(input, 1, 0, 0).withMedia(['style'], [], []),
+    { ...base, omni_reference_task_type: 'reference', image_urls: ['style'] });
+  const numbered = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);
+  const images = numbered('image', 10), videos = numbered('video', 5), audio = numbered('music', 5);
+  assert.deepEqual(planVideoRequest({ ...input, seconds: 30, ratio: '21:9', options: { generateAudio: false, seed: 0 } }, 10, 5, 5).withMedia(images, videos, audio),
+    { ...base, duration: 30, aspect_ratio: '21:9', generate_audio: false, seed: 0,
+      omni_reference_task_type: 'reference', image_urls: images, video_urls: videos, audio_urls: audio });
+  for (const invalid of [{ prompt: ' ' }, { prompt: '春'.repeat(15001) }, { seconds: 3 }, { seconds: 30.5 }, { seconds: 31 },
+    { options: { mode: 'edit' } }, { options: { resolution: '720p' } }, { options: { seed: 2147483648 } }]) {
+    assert.throws(() => planVideoRequest({ ...input, ...invalid }, 0, 0, 0));
+  }
+  assert.throws(() => planVideoRequest({ ...input, ratio: '21:9', options: { mode: 'first' } }, 1, 0, 0));
+  assert.throws(() => planVideoRequest({ ...input, options: { mode: 'first-last' } }, 2, 0, 1));
+  for (const [imageCount, videoCount, audioCount] of [[11, 5, 5], [10, 6, 5], [10, 5, 6]]) {
+    assert.throws(() => planVideoRequest(input, imageCount, videoCount, audioCount));
+  }
 });

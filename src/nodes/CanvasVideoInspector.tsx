@@ -7,7 +7,7 @@ import { MediaInformationCard } from '../components/image-prompt-node/MediaInfor
 import { imageDateLabel, imageSizeLabel } from './imageMetadata';
 import { downloadAsset, videoTimeLabel } from './fileMedia';
 import { VideoModelPicker } from './VideoModelPicker';
-import { videoCapabilities, videoOptions, type VideoOptions } from './apimartVideo';
+import { magiOutputRatios, videoCapabilities, videoOptions, type VideoOptions } from './apimartVideo';
 import { videoStopNotice } from './apimartVideoClient';
 import type { CanvasVideo, VideoComposer } from './types';
 import './CanvasVideoInspector.css';
@@ -27,6 +27,7 @@ function VideoGenerationOptions({ composer, onEdit, disabled, followsInputRatio 
   const model = composer.model;
   const cap = videoCapabilities[model];
   const options = videoOptions(composer);
+  const ratios = model === 'magi' && !followsInputRatio ? magiOutputRatios : cap.ratios;
   const seconds = Array.from({ length: cap.max - cap.min + 1 }, (_, index) => String(cap.min + index));
   if (model === 'seedance') seconds.unshift('-1');
   function edit(change: Partial<VideoOptions>) {
@@ -40,17 +41,17 @@ function VideoGenerationOptions({ composer, onEdit, disabled, followsInputRatio 
   return <GenerationOptionsPanel className="video-generation-options">
     <VideoModelPicker appearance="inspector" composer={composer} disabled={disabled} onEdit={onEdit} />
     {cap.modes.some(mode => mode === 'first-last') && <OptionRow label="图片模式" value={options.imageMode ?? 'auto'}
-      choices={['auto', 'first-last']} labels={['Auto', '首尾帧']} disabled={disabled}
+      choices={['auto', 'first-last']} labels={model === 'magi' ? ['参考素材', '首尾帧'] : ['Auto', '首尾帧']} disabled={disabled}
       onChange={value => edit({ imageMode: value === 'first-last' ? 'first-last' : 'auto' })} />}
-    <OptionRow label="画面比例" value={followsInputRatio ? 'auto' : composer.ratio} choices={cap.ratios}
-      labels={cap.ratios.map(ratio => ratio === 'auto' ? 'Auto' : ratio)} disabled={disabled || followsInputRatio}
+    <OptionRow label="画面比例" value={followsInputRatio ? 'auto' : composer.ratio} choices={ratios}
+      labels={ratios.map(ratio => ratio === 'auto' ? 'Auto' : ratio)} disabled={disabled || followsInputRatio}
       onChange={ratio => onEdit({ ratio })} />
     <OptionRow label="分辨率" value={options.resolution ?? cap.resolutions[0]} choices={cap.resolutions}
-      disabled={disabled} onChange={resolution => edit({ resolution })} />
+      disabled={disabled || model === 'magi'} onChange={resolution => edit({ resolution })} />
     <OptionRow label="时长" value={String(composer.seconds)} choices={seconds}
       labels={seconds.map(value => value === '-1' ? '自动' : value + ' 秒')}
       disabled={disabled} onChange={value => onEdit({ seconds: Number(value) })} />
-    {model === 'seedance' && toggle('生成声音', 'generateAudio', true)}
+    {(model === 'seedance' || model === 'magi') && toggle('生成声音', 'generateAudio', true)}
     {model === 'kling' && toggle('保留参考视频原声', 'keepAudio')}
     <div className="generation-options-cost"><span>费用<ImagePromptInfoTip label="视频生成费用">{`生成会使用 APIMart 额度。${videoStopNotice}`}</ImagePromptInfoTip></span>
       <span>按实际用量</span></div>

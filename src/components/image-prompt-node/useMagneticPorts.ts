@@ -5,7 +5,7 @@ import { inputPortMinimumSpacing, inputPortSpacing, separateInputPorts } from '.
 // FLORA's rendered handle geometry: 160-unit attraction radius, 35% pull,
 // capped at 20 units, retargeted from the current position over 500ms (easeOutCubic).
 // Magnetic movement and the separate 150ms reveal never share a transform.
-export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, hasAudioInput = false) {
+export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, hasAudioInput = false, hasImageInput = true) {
   const register = useContext(CanvasPortPointerContext);
   const node = useRef<HTMLElement>(null);
   const input = useRef<HTMLButtonElement>(null);
@@ -20,10 +20,11 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
     if (!host) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const elements = hasVideoInput ? [input, output, textInput, videoInput] : [input, output, textInput];
+    const elements = [input, output, textInput, videoInput];
     const framePorts = [...host.querySelectorAll<HTMLButtonElement>('[data-connection-port$="-frame"]')];
     for (const port of framePorts) elements.push({ current: port });
-    const inputOrder = [2, ...framePorts.map((_, i) => 4 + i), 0, ...(hasVideoInput ? [3] : [])].filter(index => elements[index].current);
+    const inputOrder = [2, ...framePorts.map((_, i) => 4 + i), ...(hasImageInput ? [0] : []), ...(hasVideoInput ? [3] : [])]
+      .filter(index => elements[index].current);
     if (hasAudioInput) { inputOrder.push(elements.length); elements.push(audioInput); }
     const tracks = elements.map(() => ({
       x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, started: 0,
@@ -120,7 +121,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       reduced.removeEventListener('change', retarget);
       finePointer.removeEventListener('change', retarget);
     };
-  }, [register, hasVideoInput, hasFrameInputs, hasAudioInput]);
+  }, [register, hasVideoInput, hasFrameInputs, hasAudioInput, hasImageInput]);
 
   return { node, input, output, textInput, videoInput, audioInput };
 }

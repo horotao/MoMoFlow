@@ -6,7 +6,7 @@ import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon
 import { MediaToolbarAction } from '../components/image-prompt-node/ImportedMediaToolbar';
 import { NodeToolbarTooltip, NodeToolbarTooltipScope } from '../components/NodeToolbarTooltip';
 import { NodeColorTagButton } from '../components/NodeColorTagButton';
-import { videoCapabilities } from './apimartVideo';
+import { magiOutputRatios, videoCapabilities } from './apimartVideo';
 import type { VideoComposer } from './types';
 
 interface Props {
@@ -33,7 +33,8 @@ export function CanvasVideoToolbar({ composer, locked, running, hasResult, follo
         onClick={() => setRatioOpen(value => !value)} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setRatioOpen(true); } }}>
         {composer.ratio === 'auto' ? <ImagePromptIcon name="ratio-auto" /> : composer.ratio}<ImagePromptIcon name="chevron" /></button></NodeToolbarTooltip>
       {ratioOpen && !disabled && <ImagePromptAspectRatioMenu id={id+'-ratio'} labelledBy={id+'-ratio-button'} anchor={ratioButton}
-        autoLabel="Auto" value={composer.ratio} choices={cap.ratios} onChange={ratio => onEdit({ ratio })} onClose={closeRatio} />}
+        autoLabel="Auto" value={composer.ratio} choices={composer.model === 'magi' ? magiOutputRatios : cap.ratios}
+        onChange={ratio => onEdit({ ratio })} onClose={closeRatio} />}
       {divider}
     </>}
     <MediaToolbarAction label="减少一秒" icon="minus" disabled={disabled || autoDuration || composer.seconds <= cap.min} onClick={() => onEdit({ seconds: composer.seconds - 1 })} />

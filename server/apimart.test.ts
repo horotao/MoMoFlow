@@ -312,16 +312,17 @@ test('uploaded reference and mask URLs pass through in order without server down
 
 test('video middleware submits one task per click and polls the video result with the same credential', async () => {
   const images = ['https://cdn.example/first.png'];
-  const models = [['seedance', 'seedance-2-5-flash'], ['kling', 'kling-v4-flash'], ['minimax', 'MiniMax-H3']] as const;
+  const models = [['seedance', 'seedance-2-5-flash'], ['kling', 'kling-v4-flash'], ['minimax', 'MiniMax-H3'], ['magi', 'magi-2']] as const;
   for (const [model, upstreamModel] of models) {
     let submitted = 0;
-    const result = await invoke({ model, prompt: 'video', ratio: '16:9', seconds: 5, options: { mode: 'first' }, images, videos: [], audio: [] }, async (url, init) => {
+    const result = await invoke({ model, prompt: 'video', ratio: model === 'magi' ? 'auto' : '16:9', seconds: 5, options: { mode: 'first' }, images, videos: [], audio: [] }, async (url, init) => {
       submitted++;
       assert.equal(url, 'https://api.apimart.ai/v1/videos/generations');
       assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer apimart-test-secret');
       const body = JSON.parse(String(init?.body));
       assert.equal(body.model, upstreamModel);
-      assert.deepEqual(body.image_with_roles, [{ url: images[0], role: 'first_frame' }]);
+      if (model === 'magi') assert.equal(body.first_frame_image, images[0]);
+      else assert.deepEqual(body.image_with_roles, [{ url: images[0], role: 'first_frame' }]);
       assert.equal(body.aspect_ratio, undefined);
       return Response.json({ code: 200, data: [{ task_id: 'task_video' }] });
     }, { path: '/api/apimart/videos' });
@@ -391,7 +392,7 @@ test('local reference audio upload forwards original bytes and feeds the Seedanc
     return Response.json({ url: cdn });
   }, { path, headers: { 'content-type': 'audio/wav' } });
   assert.deepEqual(upload, { status: 200, body: { url: cdn } });
-  assert.equal((await invoke(bytes, async () => assert.fail(), { path, headers: { 'content-type': 'audio/mp4' } })).status, 415);
+  assert.equal((await invoke(bytes, async () => assert.fail(), { path, headers: { 'content-type': 'audio/ogg' } })).status, 415);
   const submitted = await invoke({ model: 'seedance', prompt: 'A dance', audio: [upload.body.url], images: [], videos: [] }, async (url, init) => {
     assert.equal(url, 'https://api.apimart.ai/v1/videos/generations');
     const body = JSON.parse(String(init?.body));

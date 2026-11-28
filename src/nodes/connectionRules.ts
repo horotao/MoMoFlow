@@ -1,6 +1,6 @@
 import type { Connection, Edge } from '@xyflow/react';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
-import { videoOptions } from './apimartVideo.ts';
+import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
 import { acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked, type AppNode } from './types.ts';
 
@@ -67,10 +67,11 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   } else if (handle !== expectedSourceHandle(input)) return false;
 
   if (isVideoComposerNode(target) && expectedSourceHandle(input) === 'result') {
-    const frameMode = videoOptions(target.data.videoComposer ?? defaultVideoComposer).imageMode === 'first-last';
+    const composer = target.data.videoComposer ?? defaultVideoComposer;
+    const frameMode = videoOptions(composer).imageMode === 'first-last';
     if (isVideoFrameHandle(input) && !frameMode) return false;
     if (!frameMode && edges.filter(edge => edge.target === target.id && expectedSourceHandle(edge.targetHandle) === 'result'
-      && edge.targetHandle !== input).length >= videoImageHandles.length) return false;
+      && edge.targetHandle !== input).length >= videoCapabilities[videoModelId(composer)].imageMax) return false;
   }
   if (edges.some(edge => edge.source === source.id && edge.target === target.id)) return false;
   return !createsImageCycle(connection, withoutReplacedInput(connection, edges));
@@ -80,7 +81,12 @@ function acceptsInput(target: AppNode, input?: string | null) {
   if (isCanvasTextNode(target)) return input === 'text' || isImageInputHandle(input);
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);
   if (target.type === 'audio') return input === 'prompt';
-  return isVideoComposerNode(target) && (input === 'prompt' || isVideoFrameHandle(input)
-    || videoImageHandles.includes(input ?? '') || videoInputHandles.includes(input ?? '')
-    || acceptsVideoAudio(target.data.videoComposer) && videoAudioHandles.includes(input ?? ''));
+  if (!isVideoComposerNode(target)) return false;
+  if (input === 'prompt' || isVideoFrameHandle(input)) return true;
+  const composer = target.data.videoComposer ?? defaultVideoComposer;
+  const model = videoModelId(composer);
+  if (model === 'magi' && videoOptions(composer).imageMode === 'first-last') return false;
+  const cap = videoCapabilities[model];
+  return videoImageHandles.slice(0, cap.imageMax).includes(input ?? '') || videoInputHandles.slice(0, cap.videoMax).includes(input ?? '')
+    || acceptsVideoAudio(composer) && videoAudioHandles.includes(input ?? '');
 }

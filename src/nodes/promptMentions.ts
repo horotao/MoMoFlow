@@ -2,7 +2,7 @@ import { routedEdges } from './router.ts';
 import type { Edge } from '@xyflow/react';
 import { isVideoFrameHandle, videoFrameHandles, videoImageHandles, defaultVideoComposer } from './videoComposer.ts';
 import { isVideoComposerNode } from './types.ts';
-import { videoOptions } from './apimartVideo.ts';
+import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
 import { canConnect, imageInputHandles, isImageInputHandle } from './connectionRules.ts';
 import { isCanvasImageNode, isCanvasTextNode, isNodeLocked, type AppNode, type PromptMention } from './types.ts';
 import { selectedImageResult } from './annotationGraph.ts';
@@ -16,7 +16,8 @@ export interface MentionCandidate { id: string; name: string; url?: string; conn
 
 function mentionHandles(target?: AppNode): readonly string[] {
   if (!isVideoComposerNode(target)) return imageInputHandles;
-  return videoOptions(target.data.videoComposer ?? defaultVideoComposer).imageMode === 'first-last' ? videoFrameHandles : videoImageHandles;
+  const composer = target.data.videoComposer ?? defaultVideoComposer;
+  return videoOptions(composer).imageMode === 'first-last' ? videoFrameHandles : videoImageHandles.slice(0, videoCapabilities[videoModelId(composer)].imageMax);
 }
 const isMentionHandle = (handle?: string | null) => isImageInputHandle(handle) || isVideoFrameHandle(handle);
 

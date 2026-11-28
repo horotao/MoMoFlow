@@ -7,15 +7,16 @@ import { portChoices, type ConnectionChoice } from './connectionRecommendations.
 import { canvasOutputHandle } from './router.ts';
 import { isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
 import { videoAudioHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
+import { videoCapabilities } from './apimartVideo.ts';
 
 type SourceLink = Pick<Connection, 'source' | 'sourceHandle' | 'targetHandle'>;
 type SelectionChoice = ConnectionChoice & { links: SourceLink[] };
 
 function targetSlots(choice: ConnectionChoice) {
   switch (choice.handleId) {
-    case 'image-0': return choice.itemId === 'video' ? videoImageHandles : imageInputHandles;
+    case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;
     case 'audio-0': return videoAudioHandles;
-    case 'video-0': return videoInputHandles;
+    case 'video-0': return videoInputHandles.slice(0, videoCapabilities.seedance.videoMax);
     default: return [choice.handleId];
   }
 }

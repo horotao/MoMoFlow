@@ -2,7 +2,7 @@ import { apiCredentialHeaders, validApiKey, validBaseUrl } from '../components/a
 import { downloadMedia, requestMediaTask } from './apimartMediaClient.ts';
 import { uploadApimartImages } from './apimartUpload.ts';
 import { planVideoRequest, videoCapabilities, videoOptions, videoReferenceUrl } from './apimartVideo.ts';
-import { seedanceAudioByteLimit, seedanceAudioFormat, validateSeedanceAudio } from './seedanceAudio.ts';
+import { videoReferenceAudioByteLimit, videoReferenceAudioFormat, validateVideoReferenceAudio } from './videoReferenceAudio.ts';
 import { assetBlob } from './fileMedia.ts';
 import { assetResources } from './assetResources.ts';
 import { numberedMentionPrompt } from './promptMentionText.ts';
@@ -16,7 +16,7 @@ async function uploadReference(kind: 'videos' | 'audios', blob: Blob, filename: 
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(180000)]);
   if (kind === 'audios' && !key && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
     const response = await fetch('/api/apimart/audio-upload', { method: 'POST', body: blob,
-      headers: { 'Content-Type': filename.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }, signal: timeout });
+      headers: { 'Content-Type': filename.endsWith('.m4a') ? 'audio/mp4' : filename.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }, signal: timeout });
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error ?? 'APIMart 参考音频上传失败。');
     return videoReferenceUrl(data?.url);
@@ -36,16 +36,17 @@ async function uploadReference(kind: 'videos' | 'audios', blob: Blob, filename: 
 
 function validateMedia(composer: VideoComposer, images: FileAsset[], videos: FileAsset[], plan: ReturnType<typeof planVideoRequest>) {
   const { model } = composer;
+  const magi = model === 'magi';
   const min = model === 'minimax' ? 256 : 300;
   const max = model === 'seedance' ? 6000 : model === 'minimax' ? 5760 : Infinity;
-  if (images.some(({ width, height }) => width && height && (width < min || height < min || width > max || height > max || width / height < .4 || width / height > 2.5))) {
+  if (!magi && images.some(({ width, height }) => width && height && (width < min || height < min || width > max || height > max || width / height < .4 || width / height > 2.5))) {
     throw new Error(`参考图片的宽高需至少 ${min}px，宽高比需在 2:5 至 5:2 之间，并符合模型尺寸上限。`);
   }
   const minLength = model === 'kling' ? (plan.extending ? 0 : 3) : model === 'seedance' && plan.editing ? 4 : 2;
-  const maxLength = model === 'seedance' ? 30 : model === 'kling' ? (plan.extending ? Infinity : 20) : 15;
+  const maxLength = model === 'seedance' || magi ? 30 : model === 'kling' ? (plan.extending ? Infinity : 20) : 15;
   if (videos.some(({ duration, size, width, height }) => {
     if (size && size > videoCapabilities[model].videoMB * 1e6 || duration && (duration + .05 < minLength || duration > maxLength + .05)) return true;
-    if (!width || !height) return false;
+    if (magi || !width || !height) return false;
     if (model === 'kling') return !plan.extending && (Math.min(width, height) < 700 || Math.max(width, height) > 4553);
     return width < min || height < min || width > max || height > max || width / height < .4 || width / height > 2.5
       || model === 'seedance' && (width * height < 409600 || width * height > 8295044);
@@ -56,17 +57,21 @@ function validateMedia(composer: VideoComposer, images: FileAsset[], videos: Fil
 
 export async function generateApimartVideo(composer: VideoComposer, prompt: string, mentions: PromptMention[] | undefined,
   images: { nodeId: string; asset: FileAsset }[], videos: FileAsset[], audio: FileAsset[], signal: AbortSignal, onSubmitted: (taskId: string) => void) {
-  const options = videoOptions(composer);
-  const input = { model: composer.model, prompt, ratio: images.length || videos.length ? 'auto' : composer.ratio, seconds: composer.seconds, options };
+  const magi = composer.model === 'magi';
+  const settings = videoOptions(composer);
+  const options = magi && settings.imageMode === 'first-last' && images.length === 1 ? { ...settings, mode: 'first' as const } : settings;
+  const autoRatio = magi ? settings.imageMode === 'first-last' : Boolean(images.length || videos.length);
+  const input = { model: composer.model, prompt, ratio: autoRatio ? 'auto' : composer.ratio, seconds: composer.seconds, options };
   const preliminary = planVideoRequest(input, images.length, videos.length, audio.length);
   const imageRefs = images.map(({ nodeId, asset }) => ({ nodeId, url: asset.url }));
   input.prompt = numberedMentionPrompt(prompt, mentions, imageRefs, imageRefs.map(ref => ref.url), index => preliminary.frames
     ? (index === 1 ? '首帧' : '尾帧')
     : composer.model === 'kling' ? `@Image${index}` : `@图片${index}`);
+  if (magi && input.prompt !== prompt) planVideoRequest(input, images.length, videos.length, audio.length);
   validateMedia(composer, images.map(ref => ref.asset), videos, preliminary);
   const headers = apiCredentialHeaders('apimart');
   // Images stay in port order, including manually connected images and mentions.
-  const audioFormats = audio.map(seedanceAudioFormat);
+  const audioFormats = audio.map(asset => videoReferenceAudioFormat(asset, magi));
   const [imageBlobs, videoBlobs, audioBlobs] = await Promise.all([
     Promise.all(images.map(ref => assetBlob(ref.asset, signal))),
     Promise.all(videos.map(asset => assetBlob(asset, signal))),
@@ -86,13 +91,13 @@ export async function generateApimartVideo(composer: VideoComposer, prompt: stri
   const checkedAudio = await Promise.all(audio.map(async (asset, index) => {
     const blob = audioBlobs[index];
     let duration = asset.duration;
-    if (duration === undefined && blob.size > 0 && blob.size <= seedanceAudioByteLimit) {
+    if (duration === undefined && blob.size > 0 && blob.size <= videoReferenceAudioByteLimit) {
       const context = new OfflineAudioContext(1, 1, 12000);
       duration = await context.decodeAudioData(await blob.arrayBuffer()).then(decoded => decoded.duration, () => undefined);
     }
     return { ...asset, size: blob.size, duration };
   }));
-  validateSeedanceAudio(checkedAudio);
+  validateVideoReferenceAudio(checkedAudio);
   const imageUrls = await uploadApimartImages(imageBlobs, headers, signal);
   const videoUrls: string[] = [];
   for (const { blob, name } of videoFiles) videoUrls.push(await uploadReference('videos', blob, name, headers, signal));
