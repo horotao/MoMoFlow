@@ -280,3 +280,18 @@ test('Text passes ordered uploaded references in the selected provider format', 
     assert.throws(() => buildTextRequest({ ...input, model, images }));
   }
 });
+
+test('Text passes optional systemPrompt as system message for DeepSeek and instructions for OpenAI', async () => {
+  const deepSeek = buildTextRequest({ ...input, model: deepSeekFlashModel, systemPrompt: 'You are a prompt engineer.' });
+  assert.equal(deepSeek.provider, 'apimart');
+  assert.deepEqual(deepSeek.payload.messages, [
+    { role: 'system', content: 'You are a prompt engineer.' },
+    { role: 'user', content: input.prompt },
+  ]);
+  const openai = buildTextRequest({ ...input, systemPrompt: 'Be concise.' });
+  assert.equal(openai.provider, 'openai');
+  assert.equal(openai.payload.instructions, 'Be concise.');
+  for (const systemPrompt of [123, {}, 'x'.repeat(32001)]) {
+    assert.equal((await invoke(async () => { assert.fail('invalid systemPrompt must not reach provider'); }, { ...input, systemPrompt })).status, 400);
+  }
+});

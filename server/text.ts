@@ -13,6 +13,8 @@ export function buildTextRequest(value: unknown) {
   const input = value as Record<string, unknown>;
   if (!isTextModel(input.model)) throw new Error('请选择受支持的文本模型。');
   if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 128000) throw new Error('提示词不能为空，最多 128000 个字符。');
+  if (input.systemPrompt !== undefined && (typeof input.systemPrompt !== 'string' || input.systemPrompt.length > 32000)) throw new Error('系统提示词格式无效，最多 32000 个字符。');
+  const systemPrompt = typeof input.systemPrompt === 'string' && input.systemPrompt.trim() ? input.systemPrompt.trim() : undefined;
   if (!Array.isArray(input.images) || input.images.length > 16) throw new Error('最多接入 16 张图片。');
   const effort = input.reasoningEffort ?? 'low';
   if (!isTextReasoningEffort(effort)) throw new Error('请选择受支持的思考强度。');
@@ -26,11 +28,13 @@ export function buildTextRequest(value: unknown) {
   if (input.model === deepSeekFlashModel) {
     const reasoningEffort = textModelEffort(input.model, effort);
     const content = images.length ? [{ type: 'text', text: input.prompt }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : input.prompt;
-    return { provider: 'apimart' as const, payload: { model: input.model, messages: [{ role: 'user', content }],
+    const messages = [...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt }] : []), { role: 'user' as const, content }];
+    return { provider: 'apimart' as const, payload: { model: input.model, messages,
       reasoning_effort: reasoningEffort, stream: true, max_tokens: 16384 } };
   }
   return { provider: 'openai' as const, payload: {
-    model: input.model, input: [{ role: 'user' as const, content: [{ type: 'input_text' as const, text: input.prompt },
+    model: input.model, ...(systemPrompt ? { instructions: systemPrompt } : {}),
+    input: [{ role: 'user' as const, content: [{ type: 'input_text' as const, text: input.prompt },
       ...images.map(image => ({ type: 'input_image' as const, detail: 'auto' as const,
         ...(isOpenAIFileId(image) ? { file_id: image } : { image_url: image }) }))] }],
     reasoning: { effort }, ...(input.webSearch ? { tools: [{ type: 'web_search' as const }] } : {}),

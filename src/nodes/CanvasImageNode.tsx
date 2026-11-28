@@ -1,7 +1,7 @@
 import { routedEdges } from './router.ts';
 import { useCanvasImageReplacement } from './useCanvasImageReplacement';
 import { useCanvasMentions } from './CanvasMentionContext';
-import { useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Handle, Position, useEdges, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
@@ -28,8 +28,9 @@ import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageInpaint } from './useCanvasImageInpaint';
+import { enhanceImagePrompt } from './imagePromptEnhance';
 import type { CanvasText } from './types';
-import { isNodeLocked } from './types';
+import { isCanvasImageNode, isNodeLocked } from './types';
 import type { AppNode, CanvasImage, FileAsset, ImageComposerData } from './types';
 import './CanvasImageNode.css';
 
@@ -88,7 +89,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
 }) {
   const { composer, inpaint: inpaintInput } = data;
   const mentions = useCanvasMentions(id);
-  const { setEdges, updateNodeData } = useReactFlow<AppNode>();
+  const { setEdges, getNode, updateNodeData } = useReactFlow<AppNode>();
   const internals = useUpdateNodeInternals();
   const results = data.results ?? [];
   const tasks = useModelTasks();
@@ -107,6 +108,16 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const task = chosen ? activeTasks.find(item => item.id === chosen) : activeTasks[0];
   const [error, setError] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const enhanceRequest = useRef<AbortController>();
+  const [enhancing, setEnhancing] = useState(false);
+  useEffect(() => () => { enhanceRequest.current?.abort(); }, []);
+  useEffect(() => {
+    if (data.locked && enhanceRequest.current) {
+      enhanceRequest.current.abort();
+      enhanceRequest.current = undefined;
+      setEnhancing(false);
+    }
+  }, [data.locked]);
   const references = useMemo(() => edges.filter(edge => edge.target === id && isImageInputHandle(edge.targetHandle))
     .sort((a, b) => imageInputHandles.indexOf(a.targetHandle ?? '') - imageInputHandles.indexOf(b.targetHandle ?? '')), [edges, id]);
   const incoming = useMemo(() => textReferenceEdges(id, edges), [edges, id]);
@@ -166,6 +177,39 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     if (!inpaintInput && (change.ratio !== undefined || change.selection !== undefined || change.quantity !== undefined)) sunburstPreset.remember({ ...data, ...patch });
     updateNodeData(id, patch);
   }
+  async function handleEnhance() {
+    if (enhanceRequest.current) {
+      enhanceRequest.current.abort();
+      enhanceRequest.current = undefined;
+      setEnhancing(false);
+      return;
+    }
+    if (data.locked || Boolean(promptEdge) || !composer.prompt.trim()) return;
+    const controller = new AbortController();
+    enhanceRequest.current = controller;
+    setEnhancing(true);
+    setError('');
+    try {
+      const enhanced = await enhanceImagePrompt({
+        prompt: composer.prompt,
+        mentions: inpaintInput ? undefined : composer.mentions,
+        inpaint: Boolean(inpaintInput),
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      const current = getNode(id);
+      if (!current || !isCanvasImageNode(current) || current.data.locked) return;
+      updateNodeData(id, changeComposerSettings(current.data, { prompt: enhanced.prompt, mentions: enhanced.mentions }));
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : '提示词优化失败，请重试。');
+      }
+    } finally {
+      if (enhanceRequest.current === controller) {
+        enhanceRequest.current = undefined;
+        setEnhancing(false);
+      }
+    }
+  }
   const controls = {
     modelSelection: composerModelSelection(data),
     onModelSelectionChange: (selection: NonNullable<ImageComposerData['selection']>) => edit({ selection }),
@@ -180,6 +224,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     <ImagePromptNode {...controls} {...frame} editModeLabel={inpaint.active ? '局部重绘中' : undefined}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
+      enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
       quantity={composer.quantity} quantityRange={composerQuantityRange(data)} onQuantityChange={quantity => edit({ quantity })}
       onGenerate={() => window.dispatchEvent(new CustomEvent('describer-run', { detail: id }))}
       generation={task ? generationState(task) : null}
@@ -227,6 +272,6 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     />
     {crop.editor}{crop.error}{inpaint.editor}{inpaint.error}
     {previewOpen && active && <ImageAssetPreview asset={active} assets={results} onClose={() => setPreviewOpen(false)} />}
-    {error && <button type="button" role="alert" onClick={() => setError('')}>{error}</button>}
+    {error && <div className="canvas-image-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭提示" onClick={() => setError('')}>×</button></div>}
   </div>;
 }

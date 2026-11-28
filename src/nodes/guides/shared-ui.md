@@ -110,6 +110,8 @@ Image 左侧在 Image 上方提供 Prompt 端口。连入 Text 后，节点显�
 
 Text 与 Image 的正文编辑区统一使用 14px 字号、24px 行高，空态占位文字沿用同一行高；Image 紧凑提示词面板也使用此设置。Text 已有输出时顶部的 16px 提示词使用 26px 行高，结果正文为 14px／24px。提及胶囊与菜单保留自身尺寸。
 
+Image 底部操作栏的「Enhance prompt」按钮通过 [图片提示词优化](../imagePromptEnhance.ts) 调用 `/api/text`，默认使用 APIMart 的 `deepseek-v4.1-flash`（低思考强度）配合专用视觉提示词系统指令优化当前草稿，并保留原语言与 `@` 图片提及胶囊；局部重绘节点会按局部编辑语境优化。空提示词、锁定节点或连入上游只读 Prompt 时按钮禁用；优化期间编辑区只读、面板保持可见，再次点击可取消并保留原提示词，完成后单次写入节点数据以便一次撤销，失败时在节点下方展示可关闭的错误提示且不覆盖原草稿。
+
 ## 提及画布图片
 
 Image 与 Text 共用 [PromptMentionEditor](../../components/image-prompt-node/PromptMentionEditor.tsx)。点击底部 @ 在当前光标处插入 `@` 并打开与 Flora 一致的提及列表；直接键入 `@` 也可触发。列表按 Connected nodes／All nodes 分组，显示当前画布内除自身外的 Image（包括导入图与尚未出图的 Image），按用户要求排除 Text。输入名称筛选，方向键、Home／End 移动高亮，Enter／Tab 确认，Escape 或外部点击收起并保留输入文字；列表滚动不影响画布。

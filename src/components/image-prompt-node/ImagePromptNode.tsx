@@ -83,6 +83,7 @@ export interface ImagePromptNodeProps {
   onMentionEdit?: (edit: MentionEdit, sourceId?: MentionSources) => boolean;
   onDictate?: () => void;
   onEnhance?: () => void;
+  enhancing?: boolean;
   onImageInput?: () => void;
   onAddConnectedNode?: () => void;
   /** Frontend connection hosts may report their current port occupancy. */
@@ -103,7 +104,7 @@ export function ImagePromptNode({
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
   suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, generation = null, result, onPreviewImage, variants = [], activeVariant = 0, onVariantChange,
-  onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
+  onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
 }: ImagePromptNodeProps) {
@@ -256,7 +257,7 @@ export function ImagePromptNode({
     <>
       <section
         ref={ports.node}
-        className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly && !isText ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
+        className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly && !isText ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${enhancing ? ' is-enhancing' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
         aria-label={title}
         aria-busy={busy}
         tabIndex={hasReferences ? -1 : undefined}
@@ -295,7 +296,7 @@ export function ImagePromptNode({
             {referencesAbovePrompt && referenceStrip}
             <ScrollArea className="image-node-composer nowheel" viewportRef={promptScroll} viewportClassName="image-node-composer-viewport" onWheel={event => event.stopPropagation()}>
               <PromptMentionEditor ref={editor} allowMentions={kind !== 'audio'} kind={kind === 'text' ? 'text' : 'image'} prompt={prompt} mentions={promptMentions} candidates={mentionCandidates}
-                readOnly={locked || promptReadOnly || audioRunning} suggestion={suggestion} onChange={setPrompt} onEdit={onMentionEdit} />
+                readOnly={locked || promptReadOnly || audioRunning || enhancing} suggestion={suggestion} onChange={setPrompt} onEdit={onMentionEdit} />
               {!prompt && !promptReadOnly && <div className="image-node-suggestion" aria-hidden="true"><span className="image-node-suggestion-label">Try "{suggestion}"</span><kbd>tab</kbd></div>}
             </ScrollArea>
 
@@ -318,18 +319,18 @@ export function ImagePromptNode({
               onBlurCapture={leaveTooltip}
               onPointerDownCapture={leaveTooltip}
             >
-              {kind !== 'audio' && <button type="button" aria-label="Mention node" onPointerDown={event => event.preventDefault()} onClick={() => { hideTooltip(); editor.current?.mention(); onMention?.(); }} {...tooltipProps('Mention node')} disabled={locked || promptReadOnly}><ImagePromptIcon name="mention" /></button>}
+              {kind !== 'audio' && <button type="button" aria-label="Mention node" onPointerDown={event => event.preventDefault()} onClick={() => { hideTooltip(); editor.current?.mention(); onMention?.(); }} {...tooltipProps('Mention node')} disabled={locked || promptReadOnly || enhancing}><ImagePromptIcon name="mention" /></button>}
               {isText ? <button type="button" aria-label="Connected apps" aria-disabled="true" {...tooltipProps('Connected apps')}><ImagePromptIcon name="plug" /></button>
                 : kind === 'video' || kind === 'audio' ? (!playbackBelowActions && playback)
                 : <button type="button" aria-label="Reference Element" {...tooltipProps('No Elements available')} disabled><ImagePromptIcon name="hash" /></button>}
               <div className="image-node-actions-right">
                 {isText ? <div className="text-node-formats" role="group" aria-label="Output format">
                   {(['txt', 'md'] as const).map(format => <button type="button" key={format} aria-pressed={format === textFormat} disabled={locked} onClick={() => onTextFormatChange?.(format)}>{format.toUpperCase()}</button>)}
-                </div> : <button type="button" aria-label="Dictate prompt" onClick={kind === 'audio' && !onDictate ? e => showTooltip(e.currentTarget, true, '听写入口预览') : onDictate} {...tooltipProps('Dictate prompt')} disabled={locked || promptReadOnly || audioRunning}><ImagePromptIcon name="mic" /></button>}
-                <button type="button" aria-label="Enhance prompt" onClick={kind === 'audio' && !onEnhance ? e => showTooltip(e.currentTarget, true, '提示词优化入口预览') : onEnhance} {...tooltipProps('Enhance prompt')} disabled={!hasPrompt || locked || promptReadOnly || audioRunning}><ImagePromptIcon name="enhance" /></button>
+                </div> : <button type="button" aria-label="Dictate prompt" onClick={kind === 'audio' && !onDictate ? e => showTooltip(e.currentTarget, true, '听写入口预览') : onDictate} {...tooltipProps('Dictate prompt')} disabled={locked || promptReadOnly || audioRunning || enhancing}><ImagePromptIcon name="mic" /></button>}
+                <button type="button" className={enhancing ? 'is-enhancing' : undefined} aria-label={enhancing ? 'Cancel prompt enhancement' : 'Enhance prompt'} aria-busy={enhancing || undefined} onClick={kind === 'audio' && !onEnhance ? e => showTooltip(e.currentTarget, true, '提示词优化入口预览') : onEnhance} {...tooltipProps(enhancing ? 'Cancel enhance' : 'Enhance prompt')} disabled={enhancing ? locked : !hasPrompt || locked || promptReadOnly || audioRunning}><ImagePromptIcon name="enhance" /></button>
                 <ImagePromptGenerateControl quantity={quantity} quantityRange={kind === 'video' ? { min: 1, max: 1 } : quantityRange} onQuantityChange={updateQuantity}
-                  canChangeQuantity={kind !== 'video' && quantityEnabled && !locked && !audioRunning} canExpand={canGenerate && !locked}
-                  canSend={(canGenerate && !locked) || Boolean(cancelGeneration)}
+                  canChangeQuantity={kind !== 'video' && quantityEnabled && !locked && !audioRunning && !enhancing} canExpand={canGenerate && !locked && !enhancing}
+                  canSend={(canGenerate && !locked && !enhancing) || Boolean(cancelGeneration)}
                   sendLabel={cancelGeneration ? 'Cancel generation' : 'Generate'}
                   onSend={() => cancelGeneration ? cancelGeneration() : onGenerate?.({ prompt, quantity })} />
               </div>
