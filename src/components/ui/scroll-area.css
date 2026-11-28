@@ -4,16 +4,15 @@
 
 :root {
   --scrollbar-thumb-rgb: 238 238 236;
-  --scrollbar-thumb-rest: rgb(var(--scrollbar-thumb-rgb) / 0.24);
-  --scrollbar-thumb-hover: rgb(var(--scrollbar-thumb-rgb) / 0.42);
-  --scrollbar-thumb-active: rgb(var(--scrollbar-thumb-rgb) / 0.62);
-  --scrollbar-thumb-ring: rgb(var(--scrollbar-thumb-rgb) / 0.14);
-  --scrollbar-track-size: 12px;
+  --scrollbar-thumb-rest: rgb(var(--scrollbar-thumb-rgb) / 0.08);
+  --scrollbar-thumb-hover: rgb(var(--scrollbar-thumb-rgb) / 0.12);
+  --scrollbar-thumb-active: rgb(var(--scrollbar-thumb-rgb) / 0.16);
+  --scrollbar-track-size: 14px;
   --scrollbar-thumb-size: 4px;
   --scrollbar-thumb-hover-size: 6px;
-  --scrollbar-thumb-active-size: 8px;
-  --scrollbar-thumb-edge-inset: 2px;
-  --scrollbar-track-padding: 4px;
+  --scrollbar-thumb-active-size: 6px;
+  --scrollbar-thumb-edge-inset: 4px;
+  --scrollbar-track-padding: 8px;
 }
 
 :root[data-scrollbar-dragging='true'],
@@ -84,7 +83,7 @@
   cursor: grab;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease-out 80ms;
+  transition: opacity 120ms ease-out 160ms;
 }
 
 [data-slot='scroll-area-scrollbar'][data-visible] {
@@ -157,7 +156,6 @@
 [data-slot='scroll-area-scrollbar'][data-dragging='true'] > [data-slot='scroll-area-thumb'] {
   cursor: grabbing;
   background: var(--scrollbar-thumb-active);
-  box-shadow: 0 0 0 1px var(--scrollbar-thumb-ring);
 }
 
 [data-slot='scroll-area-scrollbar'][data-orientation='vertical']:active > [data-slot='scroll-area-thumb'],

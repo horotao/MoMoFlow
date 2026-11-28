@@ -171,7 +171,7 @@ export function SettingsMorphSelect({ value, choices, labels, label = 'Model', m
         }}>
         <motion.div ref={list} id={id} role="listbox" aria-label={menuLabel ?? label}
           aria-activedescendant={options[active] !== undefined ? `${id}-${active}` : undefined}
-          tabIndex={-1} className="settings-select-list shared-scroll-viewport" data-orientation="vertical" style={{ maxHeight: placement.maxListHeight }}
+          tabIndex={-1} className="settings-select-list shared-scroll-viewport fluid-scroll-fade" data-orientation="vertical" style={{ maxHeight: placement.maxListHeight }}
           layout={reduceMotion ? false : 'position'} transition={openMorph} onKeyDown={onListKeyDown}>
           {options.map((option, index) => <div key={option} id={`${id}-${index}`} role="option"
             aria-selected={option === value} data-active={index === active}

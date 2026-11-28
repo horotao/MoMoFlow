@@ -67,6 +67,7 @@ function ApiSettingsForm({ onClose, onTestConnection }: Omit<Props, 'open'>) {
   const formRef = useRef<HTMLFormElement>(null);
   const selectWrapRef = useRef<HTMLDivElement>(null);
   const selectTriggerRef = useRef<HTMLButtonElement>(null);
+  const providerMenuRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const fieldRefs = useRef<Partial<Record<FieldName, HTMLDivElement | null>>>({});
   const animations = useRef<Partial<Record<FieldName, Animation>>>({});
@@ -279,7 +280,7 @@ function ApiSettingsForm({ onClose, onTestConnection }: Omit<Props, 'open'>) {
     <>
       <form
         ref={formRef}
-        className="api-settings-form shared-scroll-viewport"
+        className="api-settings-form shared-scroll-viewport fluid-scroll-fade"
         data-orientation="vertical"
         onSubmit={save}
         noValidate
@@ -337,6 +338,7 @@ function ApiSettingsForm({ onClose, onTestConnection }: Omit<Props, 'open'>) {
               <AnimatePresence>
                 {menuOpen && (
                   <motion.div
+                    ref={providerMenuRef}
                     key="provider-menu"
                     className="api-settings-select-menu"
                     initial={
@@ -362,7 +364,8 @@ function ApiSettingsForm({ onClose, onTestConnection }: Omit<Props, 'open'>) {
                       aria-label="选择渠道商"
                       aria-activedescendant={`${id}-provider-opt-${activeOption}`}
                       tabIndex={-1}
-                      className="api-settings-select-list"
+                      className="api-settings-select-list shared-scroll-viewport fluid-scroll-fade"
+                      data-orientation="vertical"
                       onKeyDown={onListboxKeyDown}
                     >
                       {apiProviders.map((item, index) => {
@@ -393,6 +396,7 @@ function ApiSettingsForm({ onClose, onTestConnection }: Omit<Props, 'open'>) {
                         );
                       })}
                     </div>
+                    <OverlayScrollbars viewportRef={listboxRef} hostRef={providerMenuRef} />
                   </motion.div>
                 )}
               </AnimatePresence>

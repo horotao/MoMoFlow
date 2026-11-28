@@ -11,7 +11,8 @@
   animation: color-tag-picker-in 150ms cubic-bezier(.22,1,.36,1) both;
 }
 .image-tools-menu-scroll-area { flex: 1; min-height: 0; }
-.image-tools-menu-scroll { padding: 4px; }
+.image-tools-menu-scroll { --scroll-fade-size: 24px; padding: 4px; }
+.image-tools-menu-scroll:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 16px; }
 .image-node-tools-menu[data-state=closed] { animation: color-tag-picker-out 80ms cubic-bezier(.22,1,.36,1) both; }
 .image-node-tools-menu[data-keyboard=true] { animation: none; }
 @media (prefers-reduced-motion: reduce) { .image-node-tools-menu { animation: none !important; } }

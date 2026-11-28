@@ -100,7 +100,7 @@ export function ImagePromptAspectRatioMenu({ id, labelledBy, anchor, value, choi
       options[next].focus({ preventScroll: true });
       options[next].scrollIntoView({ block: 'nearest' });
     }}>
-    <ScrollArea className="image-aspect-scroll-area" viewportClassName="image-aspect-scroll">
+    <ScrollArea className="image-aspect-scroll-area" viewportClassName="image-aspect-scroll fluid-scroll-fade">
     {imagePromptAspectRatioGroups.filter(group => group.values.some(ratio => !choices || choices.includes(ratio))).map(group => <div role="group" aria-label={group.label} key={group.label}>
       <div className="image-aspect-group-label">{group.label}</div>
       {group.values.filter(ratio => !choices || choices.includes(ratio)).map(ratio => {

@@ -285,7 +285,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
     {picker && createPortal(<div ref={menu} id={listId} role="listbox" aria-label="Mention" data-kind={kind} className="image-mention-menu nodrag nopan nowheel"
       style={{ left: picker.x, top: picker.y, maxHeight: picker.maxHeight, transform: picker.above ? 'translateY(-100%)' : undefined }}
       onPointerDown={event => event.preventDefault()} onWheel={event => event.stopPropagation()}>
-      <div className="image-mention-clip"><ScrollArea className="image-mention-scroll-area" style={{ maxHeight: picker.maxHeight - 6 }} viewportRef={scrollArea} viewportClassName="image-mention-scroll">
+      <div className="image-mention-clip"><ScrollArea className="image-mention-scroll-area" style={{ maxHeight: picker.maxHeight - 6 }} viewportRef={scrollArea} viewportClassName="image-mention-scroll fluid-scroll-fade">
       {(['Connected nodes', 'All nodes'] as const).map((label, group) => {
         const grouped = items.filter(item => item.connected === (group === 0));
         return grouped.length > 0 && <div role="group" aria-label={label} key={label}>

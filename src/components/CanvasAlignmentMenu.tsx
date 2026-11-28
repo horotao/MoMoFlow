@@ -44,7 +44,7 @@ export function CanvasAlignmentMenu({ disabled, count, onAlign, onArrange, open,
         onPointerDown={event => event.stopPropagation()}
         onWheel={event => event.stopPropagation()}
         onKeyDown={event => event.stopPropagation()}>
-        <ScrollArea className="canvas-alignment-scroll-area" viewportClassName="canvas-alignment-scroll">
+        <ScrollArea className="canvas-alignment-scroll-area" viewportClassName="canvas-alignment-scroll fluid-scroll-fade">
         {groups.map(group => <Menu.Group key={group.label} aria-label={group.label}>
           <Menu.Label className="canvas-alignment-label">{group.label}</Menu.Label>
           {group.actions.map(({ key, label, icon: Icon, minimum = 2 }) => (

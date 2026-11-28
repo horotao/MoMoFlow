@@ -13,8 +13,8 @@
 }
 .inspector-card-scroll-area {
   flex: 1 1 auto; min-height: 0;
-  --scrollbar-track-padding: 8px;
 }
+.inspector-card-scroll { --scroll-fade-size: 24px; }
 .image-inspector > .image-generation-options .inspector-card-scroll { scroll-padding-top: 40px; }
 .image-inspector:not(.text-inspector) > .image-generation-options [data-slot='scroll-area-scrollbar'] { display: none; }
 .image-inspector:not(:has(> .image-inpaint-options)) > .image-information {

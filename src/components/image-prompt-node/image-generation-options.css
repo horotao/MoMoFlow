@@ -74,9 +74,13 @@
   outline: none; transform-origin: center;
 }
 .generation-option-menu .generation-option-viewport {
+  --scroll-fade-size: 24px;
   min-width: var(--radix-select-trigger-width); padding: 4px;
   max-height: min(310px, calc(var(--radix-select-content-available-height) - 10px));
   overscroll-behavior: contain;
+}
+.generation-option-menu .generation-option-viewport:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) {
+  padding-right: 16px;
 }
 .generation-option-item {
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px;

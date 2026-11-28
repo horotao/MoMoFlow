@@ -16,7 +16,7 @@ export function GenerationOptionsPanel({ children, label = '生成选项', icon,
     onWheel={event => event.stopPropagation()} onKeyDown={event => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') event.stopPropagation();
     }}>
-    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll">
+    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll fluid-scroll-fade">
       <h3><button type="button" className="generation-options-heading" aria-expanded={expanded} aria-controls={id}
         onClick={() => { setExpanded(!expanded); if (expanded) onCollapse?.(); }}>
         {icon ?? <HugeiconsIcon icon={CircleArrowUp01Icon} size={14} />}<span className="generation-options-label">{label}</span>

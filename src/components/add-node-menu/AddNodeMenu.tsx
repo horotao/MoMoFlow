@@ -153,7 +153,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         }} />
       <button type="button" aria-label="清空搜索" className="flora-add-node-clear" style={{ visibility: query ? 'visible' : 'hidden' }} onClick={() => { changeQuery(''); search.current?.focus(); }}><Icon name="close" /></button>
     </div>
-    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list" viewportProps={{ role: 'menu', 'aria-label': '节点和操作' }}>
+    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': '节点和操作' }}>
       {filtered.length > 0 && <div role="group" className="flora-add-node-group">
         {filtered.map(entry => {
           const quantity = normalizeQuantity(counts[entry.type] ?? '1');

@@ -27,7 +27,7 @@ export function GenerationOptionSelect({ label, value, choices, labels, disabled
         onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
         onEscapeKeyDown={event => { event.stopPropagation(); setKeyboard(true); }}
         onKeyDown={event => { event.stopPropagation(); setKeyboard(true); }}>
-        <Select.Viewport ref={viewportRef} className="generation-option-viewport shared-scroll-viewport">
+        <Select.Viewport ref={viewportRef} className="generation-option-viewport shared-scroll-viewport fluid-scroll-fade">
           <Select.Group>
             {options.map(option => <Select.Item className="generation-option-item" key={option} value={option} disabled={disabledChoices?.includes(option)}>
               <Select.ItemText>{text(option)}</Select.ItemText>

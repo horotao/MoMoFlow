@@ -9,7 +9,7 @@ export function MediaInformationCard({ label, name, rows, children }: {
   const detailsId = useId();
   const hasDetails = rows.length > 0;
   return <section className="image-information" aria-label={label}>
-    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll">
+    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll fluid-scroll-fade">
       <header><h3 title={name}>{name}</h3><button type="button" className="image-information-toggle" aria-label={label}
         disabled={!hasDetails} aria-expanded={hasDetails && expanded} aria-controls={hasDetails ? detailsId : undefined}
         onClick={() => setExpanded(value => !value)}><ImagePromptIcon name="metadata-info" /></button></header>

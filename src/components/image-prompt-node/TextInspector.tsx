@@ -50,7 +50,7 @@ function TextInformation({ nodeId, data, result }: { nodeId: string; data: Canva
     ['本次花费', textCostLabel(billing?.totalUsd)], ['创建者', '—'],
   ] : [];
   return <section className="image-information text-information" aria-label="文本信息">
-    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll">
+    <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll fluid-scroll-fade">
       <header><input key={name} aria-label="文本节点名称" defaultValue={name} title={name} disabled={data.locked} maxLength={256}
         onBlur={event => {
           const label = event.target.value.trim() || 'Text';

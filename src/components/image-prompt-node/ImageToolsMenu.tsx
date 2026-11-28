@@ -27,7 +27,7 @@ export function ImageToolsMenu({ onCrop, onInpaint, active, disabled = false }: 
     <DropdownMenu.Portal><DropdownMenu.Content className="image-node-tools-menu nodrag nopan nowheel" align="start" sideOffset={9} updatePositionStrategy="always"
       data-keyboard={keyboard} onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => { setKeyboard(true); event.stopPropagation(); }}
       onEscapeKeyDown={event => event.stopPropagation()} onCloseAutoFocus={event => { if (active || startingEdit.current) event.preventDefault(); startingEdit.current = false; }}>
-      <ScrollArea className="image-tools-menu-scroll-area" viewportClassName="image-tools-menu-scroll">
+      <ScrollArea className="image-tools-menu-scroll-area" viewportClassName="image-tools-menu-scroll fluid-scroll-fade">
         {tools.map(({ icon, label, action }) => <DropdownMenu.Item key={icon} disabled={disabled || !action} onSelect={() => {
           startingEdit.current = true;
           setOpen(false);

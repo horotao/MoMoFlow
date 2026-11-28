@@ -30,5 +30,5 @@ export function FullscreenImageInformation({ asset }: { asset: FileAsset }) {
     ['创建时间', created],
     ['创建者', '—'],
   ];
-  return <aside className="image-fullscreen-information" aria-label="图片信息"><ScrollArea className="image-fullscreen-information-scroll-area" viewportClassName="image-fullscreen-information-scroll"><dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></ScrollArea></aside>;
+  return <aside className="image-fullscreen-information" aria-label="图片信息"><ScrollArea className="image-fullscreen-information-scroll-area" viewportClassName="image-fullscreen-information-scroll fluid-scroll-fade"><dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></ScrollArea></aside>;
 }

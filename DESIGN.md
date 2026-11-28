@@ -210,3 +210,41 @@ MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有表面�
 - 通用按钮用 CSS `:has()` 或 props 自动补偿，不逐处手写；用 `:not(:last-child)` / `:not(:first-child)` 排除纯图标按钮。
 - 需保持文字左对齐（如原位编辑标题）时，优先缩减图标侧 `2px`。
 - 亚像素（`0.25px` / `0.5px`）在 HiDPI 屏有效，1x 屏易发虚，按尺寸取舍。
+
+---
+
+## Scrollbars & Scroll Fade
+
+所有可滚动列表、菜单、面板与节点内容区统一复用 [ScrollArea](src/components/ui/scroll-area.tsx) 与 [scroll-area.css](src/components/ui/scroll-area.css) 的覆盖层滚动条与滚动渐隐体系。滚动条在不触碰时保持安静，仅在交互时增强存在感；滚动边缘通过渐隐柔化截断边界。
+
+### Scrollbar Tokens
+
+参考 Fluid Functionalism Scrollbars 体系，基于暖白基色 `--scrollbar-thumb-rgb: 238 238 236`，滑块圆角统一为 `var(--radius-full)`：
+
+| State / Role | CSS Token | Value | 行为说明 |
+| --- | --- | --- | --- |
+| Rest（静默可见） | `--scrollbar-thumb-size` / `--scrollbar-thumb-rest` | `4px` / `rgb(238 238 236 / 8%)` | 默认窄而低对比度；无交互时自动隐藏（`opacity: 0`），悬停容器、点击或滚动时淡入（`160ms` 淡入 / 延迟 `160ms` 后 `120ms` 淡出，让滑块先缩回再淡出） |
+| Hover（悬停滑块） | `--scrollbar-thumb-hover-size` / `--scrollbar-thumb-hover` | `6px` / `rgb(238 238 236 / 12%)` | 悬停轨道时变宽、变深，光标切换为 `grab` |
+| Active（拖拽中） | `--scrollbar-thumb-active-size` / `--scrollbar-thumb-active` | `6px` / `rgb(238 238 236 / 16%)` | 按下拖动时保持 `6px` 并进一步加深对比度，全局锁定 `grabbing` |
+| Track Hit Area | `--scrollbar-track-size` | `14px` | 覆盖层轨道贴齐容器边缘的交互热区宽度，不占用内容布局宽度 |
+| Edge Inset | `--scrollbar-thumb-edge-inset` | `4px` | 滑块相对容器外缘内缩 `4px`（对齐 4px 栅格），轨道热区保持贴边 |
+| Track Padding | `--scrollbar-track-padding` | `8px` | 轨道首尾统一安全内缩，充分避让容器圆角 |
+
+### Scroll Fade Tokens
+
+通过 `.fluid-scroll-fade`（基于 CSS `mask-image` 与 `animation-timeline: scroll(self)`）在滚动视口边缘生成动态渐隐：滚离顶端时上缘渐隐，未滚到底端时下缘渐隐，抵达尽头或无溢出时自动收起。
+
+| Scene | Class / CSS Token | Value | 用途 |
+| --- | --- | --- | --- |
+| 常规长内容区 / 面板 | `.fluid-scroll-fade` / `--scroll-fade-size` | `48px` | 弹窗正文、侧边面板、长文本输出等默认渐隐范围 |
+| 长列表 / 下拉菜单 | `.fluid-scroll-fade` / `--scroll-fade-size` | `24px` | 节点添加菜单、模型列表、项目列表、右键菜单等紧凑列表 |
+
+### Rules
+
+- **统一 Token，禁止私造滚动条**：所有需要滚动条的长列表、下拉菜单、侧边面板与弹窗必须使用同一套 `ScrollArea` 与上述 Token；禁止在组件 CSS 中手写独立的 `::-webkit-scrollbar` 尺寸、颜色或私有间距变量。
+- **有滚动条必有滚动渐隐**：只要列表或菜单存在可滚动区域（出现滚动条），就必须在滚动视口（`viewportClassName`）上启用 `.fluid-scroll-fade`，禁止内容在容器上下边界生硬裁切。
+- **统一容器间距，禁止裁切滚动条**：
+  - 滚动条在所有容器中遵循同一套 `--scrollbar-thumb-edge-inset`（`4px`）与 `--scrollbar-track-padding`（`8px`），不得贴死边框或伸入圆角导致滑块两端被截断。
+  - 滚动视口内容区需按轨道热区预留一致的避让内边距（右侧留白对齐 `16px`，相对 `6px` 悬停滑块 + `4px` 边缘内缩保留 `6px` 呼吸间隙），避免滑块压住文字、勾选态或快捷键。
+  - `.fluid-scroll-fade` 的 `mask-image` 仅作用于内部滚动视口（`.shared-scroll-viewport`），绝不施加在包含覆盖层滚动条的外层容器上，确保滑块本身不被渐隐淡化或被外层 `overflow` 裁切。
+- **触屏与减少动态效果**：粗指针触屏设备回退原生惯性滚动；开启 `prefers-reduced-motion: reduce` 时取消滚动条显隐与宽度过渡动画。

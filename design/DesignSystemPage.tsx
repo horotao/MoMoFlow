@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Download, Play, Plus, SquarePen, Trash2 } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { ArrowLeft, ArrowRight, Check, Download, Play, Plus, SquarePen, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   AnimatedToastStack,
   type AnimatedToast,
@@ -116,6 +117,65 @@ const SAMPLE_TOASTS: Record<ToastStatus, Omit<AnimatedToast, 'id'>> = {
   },
 };
 
+const SCROLLBAR_STATES = [
+  {
+    name: 'Rest',
+    spec: '4px · 8%',
+    width: 'var(--scrollbar-thumb-size)',
+    bg: 'var(--scrollbar-thumb-rest)',
+  },
+  {
+    name: 'Hover',
+    spec: '6px · 12%',
+    width: 'var(--scrollbar-thumb-hover-size)',
+    bg: 'var(--scrollbar-thumb-hover)',
+  },
+  {
+    name: 'Active',
+    spec: '6px · 16%',
+    width: 'var(--scrollbar-thumb-active-size)',
+    bg: 'var(--scrollbar-thumb-active)',
+  },
+] as const;
+
+const SAMPLE_MENU_ITEMS = [
+  { id: 'flux-pro', label: 'FLUX.1 Pro Ultra', tag: 'Image' },
+  { id: 'gpt-image', label: 'GPT Image 1', tag: 'Image' },
+  { id: 'nano-banana', label: 'Nano Banana Pro', tag: 'Image' },
+  { id: 'seedream', label: 'Seedream 3.0', tag: 'Image' },
+  { id: 'imagen-4', label: 'Imagen 4 Ultra', tag: 'Image' },
+  { id: 'ideogram', label: 'Ideogram 3.0', tag: 'Type' },
+  { id: 'recraft-v3', label: 'Recraft V3 Vector', tag: 'SVG' },
+  { id: 'kling-2', label: 'Kling 2.0 Master', tag: 'Video' },
+  { id: 'veo-3', label: 'Veo 3 Fast', tag: 'Video' },
+  { id: 'claude-sonnet', label: 'Claude Sonnet 4', tag: 'Text' },
+  { id: 'gemini-pro', label: 'Gemini 2.5 Pro', tag: 'Text' },
+  { id: 'deepseek-r1', label: 'DeepSeek R1', tag: 'Text' },
+] as const;
+
+const SAMPLE_PANEL_NOTES = [
+  {
+    title: '01 · 静默存在感',
+    body: '滚动条默认隐藏，仅在悬停容器、点击或滚动时淡入；静默态宽 4px、透明度 8%，不干扰画布阅读。',
+  },
+  {
+    title: '02 · 渐进反馈',
+    body: '指针移至 14px 轨道热区时滑块增宽至 6px 并加深至 12%；按下拖拽时保持 6px、加深至 16%，松开后先缩回再淡出。',
+  },
+  {
+    title: '03 · 边缘渐隐',
+    body: '只要存在可滚动内容，滚动视口边缘就通过 mask-image 动态渐隐，滚至首尾尽头时自动恢复实色。',
+  },
+  {
+    title: '04 · 统一间距与防裁切',
+    body: '覆盖层轨道贴齐容器边缘，滑块向内缩进 4px、首尾留白 8px，且独立于渐隐遮罩之外避免被裁切。',
+  },
+  {
+    title: '05 · 跨容器一致',
+    body: '长列表下拉菜单使用 24px 渐隐，常规内容面板使用 48px 渐隐，两者共享同一套滚动条尺寸与色阶 Token。',
+  },
+] as const;
+
 function formatTimecode(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
@@ -126,6 +186,8 @@ export function DesignSystemPage() {
   const [showGuides, setShowGuides] = useState(false);
   const [opticalPadding, setOpticalPadding] = useState(true);
   const [opticalCentring, setOpticalCentring] = useState(true);
+  const [scrollFade, setScrollFade] = useState(true);
+  const [selectedModel, setSelectedModel] = useState<string>(SAMPLE_MENU_ITEMS[1].id);
   const [tick, setTick] = useState(14);
   const [toastStatus, setToastStatus] = useState<ToastStatus>('success');
 
@@ -176,6 +238,9 @@ export function DesignSystemPage() {
             </a>
             <a href="#optical" className="transition-colors hover:text-foreground">
               Optical
+            </a>
+            <a href="#scroll" className="transition-colors hover:text-foreground">
+              Scroll
             </a>
             <a href="#components" className="transition-colors hover:text-foreground">
               Components
@@ -735,6 +800,154 @@ export function DesignSystemPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Scrollbars & Scroll Fade */}
+        <section
+          id="scroll"
+          className="grid gap-8 border-t border-border/70 py-14 md:grid-cols-[152px_1fr]"
+        >
+          <div className="flex items-start justify-between md:flex-col md:justify-start md:gap-3">
+            <h2 className="text-xs font-medium text-muted-foreground">Scroll</h2>
+            <button
+              type="button"
+              onClick={() => setScrollFade((prev) => !prev)}
+              className="cursor-pointer text-micro font-medium text-foreground-subtle transition-colors hover:text-foreground"
+            >
+              {scrollFade ? '渐隐已开启' : '渐隐已关闭'}
+            </button>
+          </div>
+
+          <div className="space-y-10">
+            {/* Scrollbar Thumb States */}
+            <div className="flex flex-wrap items-center gap-6">
+              {SCROLLBAR_STATES.map((state) => (
+                <div key={state.name} className="flex items-center gap-3">
+                  <div className="relative flex h-12 w-3.5 items-center rounded-sm border border-border/70 bg-card">
+                    <span
+                      className="absolute right-[4px] h-7 rounded-full"
+                      style={{
+                        width: state.width,
+                        background: state.bg,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-foreground">{state.name}</div>
+                    <div className="text-micro font-medium text-foreground-subtle tabular-nums">
+                      {state.spec}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <div className="text-micro font-medium text-foreground-subtle tabular-nums">
+                track 14px · inset 4px · padding 8px
+              </div>
+            </div>
+
+            {/* Interactive Scrollbar + Scroll Fade Demos */}
+            <div className="grid gap-6 sm:grid-cols-2">
+              {/* Long List / Dropdown Menu (24px fade) */}
+              <div className="space-y-2.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs font-medium text-foreground">长列表菜单</span>
+                  <span className="text-micro font-medium text-foreground-subtle tabular-nums">
+                    fade 24px · inset 4px · pad 8px
+                  </span>
+                </div>
+                <div
+                  className="rounded-lg border border-border"
+                  style={{
+                    background: 'var(--surface-overlay)',
+                    backdropFilter: 'blur(var(--blur-md))',
+                    boxShadow: 'var(--shadow-overlay)',
+                  }}
+                >
+                  <ScrollArea
+                    className="h-56 rounded-lg"
+                    viewportClassName={
+                      scrollFade
+                        ? 'fluid-scroll-fade py-2 pl-2 pr-4'
+                        : 'py-2 pl-2 pr-4'
+                    }
+                    viewportProps={{
+                      role: 'listbox',
+                      'aria-label': '模型列表滚动渐隐示例',
+                      style: { '--scroll-fade-size': '24px' } as CSSProperties,
+                    }}
+                  >
+                    <div className="space-y-0.5">
+                      {SAMPLE_MENU_ITEMS.map((item) => {
+                        const active = selectedModel === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => setSelectedModel(item.id)}
+                            className={
+                              active
+                                ? 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm bg-accent px-2.5 text-left text-xs font-medium text-foreground'
+                                : 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2.5 text-left text-xs font-normal text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                            }
+                          >
+                            <span className="truncate">{item.label}</span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-micro font-medium text-foreground-subtle">
+                              {item.tag}
+                              {active && (
+                                <Check
+                                  size={12}
+                                  strokeWidth={2}
+                                  className="text-foreground"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
+                </div>
+              </div>
+
+              {/* Long Content Panel (48px fade) */}
+              <div className="space-y-2.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs font-medium text-foreground">长内容面板</span>
+                  <span className="text-micro font-medium text-foreground-subtle tabular-nums">
+                    fade 48px · inset 4px · pad 8px
+                  </span>
+                </div>
+                <div className="rounded-lg border border-border bg-card">
+                  <ScrollArea
+                    className="h-56 rounded-lg"
+                    viewportClassName={
+                      scrollFade
+                        ? 'fluid-scroll-fade py-3 pl-4 pr-4'
+                        : 'py-3 pl-4 pr-4'
+                    }
+                    viewportProps={{
+                      'aria-label': '长内容面板滚动渐隐示例',
+                      style: { '--scroll-fade-size': '48px' } as CSSProperties,
+                    }}
+                  >
+                    <div className="space-y-3.5">
+                      {SAMPLE_PANEL_NOTES.map((note) => (
+                        <div key={note.title} className="space-y-1">
+                          <div className="text-xs font-medium text-foreground">
+                            {note.title}
+                          </div>
+                          <p className="text-xs text-muted-foreground">{note.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </div>
               </div>
             </div>
           </div>

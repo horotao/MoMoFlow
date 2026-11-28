@@ -41,7 +41,7 @@
 .node-add-menu-search > img { flex-shrink: 0; display: block; max-width: none; }
 .node-add-menu-search button { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .node-add-menu-scroll-area { min-height: 0; flex: 1; }
-.node-add-menu-scroll { --scroll-fade-size: 24px; box-sizing: border-box; overscroll-behavior: contain; padding-right: 12px; padding-bottom: 4px; }
+.node-add-menu-scroll { --scroll-fade-size: 24px; box-sizing: border-box; overscroll-behavior: contain; padding-right: 16px; padding-bottom: 4px; }
 .node-add-menu-list { position: relative; isolation: isolate; }
 .node-add-menu-heading {
   min-height: var(--control-sm);

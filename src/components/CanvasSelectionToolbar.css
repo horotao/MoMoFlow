@@ -96,7 +96,8 @@
   user-select: none;
 }
 .canvas-alignment-scroll-area { flex: 1; min-height: 0; }
-.canvas-alignment-scroll { padding: 4px; }
+.canvas-alignment-scroll { --scroll-fade-size: 24px; padding: 4px; }
+.canvas-alignment-scroll:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 16px; }
 
 .canvas-alignment-label {
   padding: 8px 8px 4px;

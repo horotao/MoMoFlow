@@ -79,7 +79,8 @@
   animation: color-tag-picker-in 150ms cubic-bezier(.22,1,.36,1) both;
 }
 .color-tag-actions-scroll-area { flex: 1; min-height: 0; }
-.color-tag-actions-scroll { padding: 4px; }
+.color-tag-actions-scroll { --scroll-fade-size: 24px; padding: 4px; }
+.color-tag-actions-scroll:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 16px; }
 .color-tag-actions[data-state=closed] { animation: color-tag-picker-out 80ms cubic-bezier(.22,1,.36,1) both; }
 [data-radix-popper-content-wrapper]:has(> .color-tag-actions) { backdrop-filter: blur(var(--blur-md)); border-radius: var(--radius-lg); }
 .color-tag-action-grid { padding: 8px 12px; display: grid; grid-template-columns: max-content repeat(7, 14px); align-items: center; gap: 12px 8px; }

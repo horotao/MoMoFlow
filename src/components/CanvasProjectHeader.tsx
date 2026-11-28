@@ -141,7 +141,7 @@ export function CanvasProjectHeader({ project, projects, refresh, open: openProj
       {open && <div ref={menu} id={menuId} role="menu" aria-label="项目" aria-busy={busy}
         className="canvas-project-menu" style={{ transformOrigin: `${menuOrigin}px -6px` }} onKeyDown={navigate}>
         <div className="canvas-project-heading">项目</div>
-        <ScrollArea className="canvas-project-list-area" viewportClassName="canvas-project-list" viewportProps={{ role: 'group', 'aria-label': '项目列表' }}>
+        <ScrollArea className="canvas-project-list-area" viewportClassName="canvas-project-list fluid-scroll-fade" viewportProps={{ role: 'group', 'aria-label': '项目列表' }}>
           {projects.map(item => <div key={item.id} className="canvas-project-item" role="none">
             <button type="button" role="menuitemradio" tabIndex={-1}
               aria-checked={item.id === project.id} aria-disabled={busy} className="canvas-project-row" title={item.name}

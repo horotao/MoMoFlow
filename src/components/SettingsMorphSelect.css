@@ -6,7 +6,8 @@
 .settings-select-row img { display: block; flex-shrink: 0; }
 .settings-select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-select-popup { position: absolute; z-index: 3; overflow: hidden; }
-.settings-select-list { position: relative; box-sizing: border-box; padding: 4px; outline: none; }
+.settings-select-list { --scroll-fade-size: 24px; position: relative; box-sizing: border-box; padding: 4px; outline: none; }
+.settings-select-list:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 16px; }
 .settings-select-list [role=option] { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: var(--control-xs); padding: 0 8px; border-radius: var(--radius-xs); color: var(--muted-foreground); cursor: default; }
 .settings-select-list [role=option] svg { width: 14px; height: 14px; flex-shrink: 0; }
 .settings-select-list [role=option][aria-selected=true] { background: var(--accent); color: var(--foreground); }

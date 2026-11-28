@@ -184,7 +184,7 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
         <button id={multipleId} type="button" role="switch" aria-label="使用多个模型" aria-checked={selection.multiple} className="image-model-switch" onClick={() => onChange({ ...selection, autoSelect: false, multiple: !selection.multiple, modelIds: selection.multiple ? selection.modelIds.slice(0, 1) : selection.modelIds })}><span /></button>
       </div>
     </div>}
-    <ScrollArea className="image-model-scroll-area" viewportClassName="image-model-scroll">
+    <ScrollArea className="image-model-scroll-area" viewportClassName="image-model-scroll fluid-scroll-fade">
       {section('已置顶模型', '收藏置顶的模型会显示在这里。', filtered.filter(model => pinned.includes(model.id)))}
       {groups && !query.trim() ? <>
         {!pinned.length && <section><div className="image-model-section-heading">已置顶模型</div><p className="model-pins-empty">收藏的模型将显示在这里</p></section>}
@@ -199,7 +199,7 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
           <Menu.Portal><Menu.Content ref={providerPanel} className="image-model-menu model-provider-panel nodrag nopan nowheel" side="right" align="start"
             sideOffset={2} collisionPadding={8} updatePositionStrategy="always" aria-label={name} onWheel={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}
             onCloseAutoFocus={e => e.preventDefault()} onKeyDown={e => { e.stopPropagation(); if (e.key === 'ArrowLeft') setProvider(undefined); }}>
-            <ScrollArea className="model-provider-scroll-area" viewportClassName="model-provider-scroll">
+            <ScrollArea className="model-provider-scroll-area" viewportClassName="model-provider-scroll fluid-scroll-fade">
             {filtered.filter(model => model.brand === brand).map(model => <div className="image-model-row" key={model.id}>
               <Menu.Item asChild onSelect={() => select(model.id)}><button type="button" className="image-model-option">
                 <span className="image-model-brand"><ImagePromptModelBrand brand={brand} /></span>

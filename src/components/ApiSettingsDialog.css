@@ -353,13 +353,17 @@
 }
 
 .api-settings-select-list {
+  --scroll-fade-size: 24px;
   display: flex;
   flex-direction: column;
   gap: 2px;
   max-height: 220px;
-  overflow-y: auto;
   padding: 4px;
   outline: none;
+}
+
+.api-settings-select-list:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) {
+  padding-right: 16px;
 }
 
 .api-settings-select-option {

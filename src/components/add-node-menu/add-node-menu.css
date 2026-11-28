@@ -34,7 +34,8 @@
 .flora-add-node-search .flora-add-node-clear { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); }
 .flora-add-node-clear:hover { background: var(--accent); }
 .flora-add-node-list-area { flex: 1; min-height: 0; }
-.flora-add-node-list { min-height: 0; }
+.flora-add-node-list { --scroll-fade-size: 24px; min-height: 0; }
+.flora-add-node-list:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 12px; }
 .flora-add-node-group { padding: 4px; }
 .flora-add-node-divider { height: 1px; background: var(--border); }
 .flora-add-node-menu .flora-add-node-action {

@@ -159,7 +159,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
           event.preventDefault(); onClose(); void run('delete');
         }
       }}>
-      <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll">
+      <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll fluid-scroll-fade">
         {items.slice(0, 6).map(row)}<Menu.Separator />
         {row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8).map(row)}
       </ScrollArea>
