@@ -34,6 +34,13 @@ export function ConnectionLine(props: ConnectionLineComponentProps) {
       graph.nodes as AppNode[], graph.edges);
       port.dataset.connectionEligible = String(port.contains(origin ?? null) || Boolean(eligible));
     }
+    // The margin is in screen pixels, so ports appear before a node pans into view.
+    const hosts = root?.querySelectorAll('.react-flow__node') ?? [];
+    const visibility = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-wire-drag-visible', entry.isIntersecting);
+    }, { root, rootMargin: '48px' });
+    for (const host of hosts) visibility.observe(host);
+
     function draw(now: number) {
       const { pointer, fromX, fromY, toNode, toHandle, connectionStatus } = latest.current;
       const [x, y, zoom] = store.getState().transform;
@@ -62,6 +69,9 @@ export function ConnectionLine(props: ConnectionLineComponentProps) {
     draw(start);
     return () => {
       cancelAnimationFrame(frame);
+      visibility.disconnect();
+      visibility.takeRecords();
+      for (const host of hosts) host.removeAttribute('data-wire-drag-visible');
       root?.removeAttribute('data-wire-drag');
       for (const port of ports) delete port.dataset.connectionEligible;
       snapped?.closest('[data-connection-port]')?.removeAttribute('data-connection-snapped');

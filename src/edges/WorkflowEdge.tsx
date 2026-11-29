@@ -10,7 +10,7 @@ import './workflowWire.css';
 // A hidden port still has a layout box outside the card. Keep its input row
 // height, but draw the existing wire all the way to the visible card boundary.
 function wireEndpoint(port: Element | null | undefined, side: 'left' | 'right', inverse: DOMMatrix | undefined, fallback: { x: number; y: number }) {
-  const card = port?.closest('.canvas-node-ports-hidden .image-node, [data-wire-drag] .image-node:not(:has([data-connection-eligible=true]))')
+  const card = port?.closest('.canvas-node-ports-hidden .image-node, [data-wire-drag-visible] .image-node:not(:has([data-connection-eligible=true]))')
     ?.querySelector(':scope > .image-node-card');
   if (!port || !card || !inverse) return portCenter(port, inverse, fallback);
   const { top, height } = port.getBoundingClientRect();
@@ -107,7 +107,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     // With reduced motion, entering or leaving a card moves its ports without a transition event.
     const geometryEvents = ['transitionrun', 'pointerenter', 'pointerleave'];
     hosts.forEach(host => {
-      observer.observe(host, { attributes: true, attributeFilter: ['class', 'data-wire-hover'] });
+      observer.observe(host, { attributes: true, attributeFilter: ['class', 'data-wire-hover', 'data-wire-drag-visible'] });
       geometryEvents.forEach(type => host.addEventListener(type, wake));
     });
     const reveal = () => hosts.forEach(host => host.setAttribute('data-wire-hover', 'true'));
