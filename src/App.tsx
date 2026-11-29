@@ -255,8 +255,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     const style = document.createElement('style');
     style.textContent = `[data-zoom-scope="${CSS.escape(zoomScope)}"] :is(
       .image-node-heading, .image-node-toolbar-bridge, .image-node-port-ring, .image-node-port-dot,
-      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .image-crop-editor,
-      .image-inpaint-editor, .image-node-reference
+      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .image-edit-mode, .image-node-reference
     ) {}`;
     canvas.append(style);
     const rule = style.sheet!.cssRules[0] as CSSStyleRule;

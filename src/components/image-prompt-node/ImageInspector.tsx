@@ -11,6 +11,7 @@ import { ImageGenerationOptions } from './ImageGenerationOptions';
 import { MediaInformationCard } from './MediaInformationCard';
 import { ImageAssetPreview } from './ImageAssetPreview';
 import { ImagePromptIcon, type ImagePromptIconName } from './ImagePromptIcon';
+import { requestNodeCommand } from '../../nodes/nodeCommands';
 import { requestImageCrop } from '../../nodes/useCanvasImageCrop';
 import { requestImageRemoveBackground } from '../../nodes/useCanvasImageRemoveBackground';
 import './image-inspector.css';
@@ -29,6 +30,7 @@ export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') event.stopPropagation();
     }}>
     <ImageInformation key={`${selectedId}:${asset?.id ?? 'empty'}:${asset?.url ?? ''}`} asset={asset}
+      onOutpaint={selectedId && !data.locked ? () => requestNodeCommand(selectedId, 'outpaint') : undefined}
       onCrop={selectedId && !data.locked ? () => requestImageCrop(selectedId) : undefined}
       onRemoveBackground={selectedId && !data.locked ? () => requestImageRemoveBackground(selectedId) : undefined}
       name={data.label || asset?.name || 'Image'} generated={data.imageSource !== 'imported'} assets={data.results} />
@@ -42,7 +44,7 @@ const tools: { icon: ImagePromptIconName; label: string }[] = [
   { icon: 'metadata-remove-background', label: '移除背景' },
 ];
 
-function ImageInformation({ asset, name, generated, assets, onCrop, onRemoveBackground }: { asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[]; onCrop?: () => void; onRemoveBackground?: () => void }) {
+function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, onRemoveBackground }: { asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[]; onOutpaint?: () => void; onCrop?: () => void; onRemoveBackground?: () => void }) {
   const [measured, setMeasured] = useState(asset);
   const [preview, setPreview] = useState(false);
   const openingPreview = useRef(false);
@@ -90,8 +92,8 @@ function ImageInformation({ asset, name, generated, assets, onCrop, onRemoveBack
   ] : [];
   return <MediaInformationCard label="图片信息" name={name} rows={rows}>
     <footer>{tools.map(tool => {
-      const action = tool.icon === 'metadata-crop' ? onCrop : tool.icon === 'metadata-remove-background' ? onRemoveBackground : undefined;
-      const supported = tool.icon === 'metadata-crop' || tool.icon === 'metadata-remove-background';
+      const action = tool.icon === 'metadata-extend' ? onOutpaint : tool.icon === 'metadata-crop' ? onCrop : tool.icon === 'metadata-remove-background' ? onRemoveBackground : undefined;
+      const supported = tool.icon === 'metadata-extend' || tool.icon === 'metadata-crop' || tool.icon === 'metadata-remove-background';
       return <button key={tool.icon} type="button" disabled={!supported || !asset || !action}
         onClick={action} aria-label={supported ? tool.label : `${tool.label}（预留）`}
         title={supported ? tool.label : `${tool.label}（预留）`}><ImagePromptIcon name={tool.icon} /></button>;

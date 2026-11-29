@@ -5,20 +5,20 @@ import { NodeToolbarTooltip } from '../NodeToolbarTooltip';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-tools-menu.css';
 
-export function ImageToolsMenu({ onCrop, onRemoveBackground, onInpaint, active, disabled = false }: {
-  onCrop?: () => void; onRemoveBackground?: () => void; onInpaint?: () => void; active?: 'crop' | 'inpaint' | 'remove-background'; disabled?: boolean;
+export function ImageToolsMenu({ onCrop, onRemoveBackground, onInpaint, onOutpaint, active, disabled = false }: {
+  onCrop?: () => void; onRemoveBackground?: () => void; onInpaint?: () => void; onOutpaint?: () => void; active?: 'outpaint' | 'crop' | 'inpaint' | 'remove-background'; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const startingEdit = useRef(false);
   const tools: { icon: ImagePromptIconName; label: string; action?: () => void }[] = [
-    { icon: 'metadata-crop', label: '裁剪', action: active === 'inpaint' || active === 'remove-background' ? undefined : onCrop },
+    { icon: 'metadata-crop', label: '裁剪', action: active && active !== 'crop' ? undefined : onCrop },
     { icon: 'metadata-upscale', label: '放大图片' },
     { icon: 'metadata-remove-background', label: '移除背景', action: active ? undefined : onRemoveBackground },
-    { icon: 'metadata-edit', label: '局部重绘', action: active === 'crop' || active === 'remove-background' ? undefined : onInpaint },
-    { icon: 'metadata-extend', label: '扩图' },
+    { icon: 'metadata-edit', label: '局部重绘', action: active && active !== 'inpaint' ? undefined : onInpaint },
+    { icon: 'metadata-extend', label: '扩图', action: active ? undefined : onOutpaint },
   ];
-  const mode = active === 'crop' ? tools[0] : active === 'inpaint' ? tools[3]
+  const mode = active === 'outpaint' ? tools[4] : active === 'crop' ? tools[0] : active === 'inpaint' ? tools[3]
     : active === 'remove-background' ? { icon: 'metadata-remove-background' as const, label: '移除背景中' }
     : { icon: 'tools' as const, label: '工具' };
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>

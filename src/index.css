@@ -135,6 +135,9 @@
   --ring: rgb(250 250 242 / 32%);
 
   --success: #7bcfa0;
+  --outpaint-grip: #297d67;
+  --outpaint-fill: #213f29;
+  --outpaint-pattern: #70c982;
   --warning: #e1bc7c;
   --destructive: #f19797;
   --destructive-foreground: #111110;

@@ -1,14 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from 'react';
-import { constrainCrop, dragCrop, type CropHandle } from '../../nodes/imageCrop';
+import { constrainCrop, dragCrop, imageFrameHandles, type CropHandle } from '../../nodes/imageCrop';
 import type { FileAsset, ImageCropRect } from '../../nodes/types';
 import './image-crop.css';
-
-const handles: { id: CropHandle; label: string; x: number; y: number }[] = [
-  { id: 'nw', label: '左上', x: 0, y: 0 }, { id: 'n', label: '上', x: .5, y: 0 },
-  { id: 'ne', label: '右上', x: 1, y: 0 }, { id: 'e', label: '右', x: 1, y: .5 },
-  { id: 'se', label: '右下', x: 1, y: 1 }, { id: 's', label: '下', x: .5, y: 1 },
-  { id: 'sw', label: '左下', x: 0, y: 1 }, { id: 'w', label: '左', x: 0, y: .5 },
-];
 
 export function ImageCropEditor({ source, initial, saving, onApply, onCancel, onError }: {
   source: FileAsset; initial?: ImageCropRect; saving: boolean;
@@ -114,7 +107,7 @@ export function ImageCropEditor({ source, initial, saving, onApply, onCancel, on
     <svg className="image-crop-mask" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true"><path ref={mask} fillRule="evenodd" /></svg>
     <div ref={frame} className="image-crop-frame" role="group" onPointerDown={event => start(event, 'move')}>
       <div className="image-crop-grid" aria-hidden="true" />
-      {handles.map(handle => <button key={handle.id} type="button" className="image-crop-handle" data-handle={handle.id}
+      {imageFrameHandles.map(handle => <button key={handle.id} type="button" className="image-crop-handle" data-handle={handle.id}
         style={{ left: `${handle.x * 100}%`, top: `${handle.y * 100}%` }} aria-label={`裁剪${handle.label}手柄`} disabled={saving}
         onPointerDown={event => start(event, handle.id)} onKeyDown={event => {
           const amount = event.shiftKey ? 10 : 1;

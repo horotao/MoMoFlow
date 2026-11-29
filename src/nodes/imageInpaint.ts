@@ -1,5 +1,6 @@
 import { assetResources } from './assetResources';
 import { readExecutionAsset } from './executionAssets';
+import { outpaintGeometry, type Margins } from './imageOutpaintGeometry';
 import { defaultSunburstSettings } from './sunburst';
 import type { FileAsset, ImageInpaintInput } from './types';
 
@@ -52,29 +53,44 @@ function encodePng(canvas: HTMLCanvasElement) {
   }, 'image/png'));
 }
 
-export async function prepareInpaintInput(source: FileAsset, strokes: readonly InpaintStroke[],
+export type MaskedEdit = { mode: 'inpaint'; strokes: readonly InpaintStroke[] } | { mode: 'outpaint'; margins: Margins };
+
+export async function prepareMaskedEditInput(source: FileAsset, edit: MaskedEdit,
   view: { width: number; height: number }, signal: AbortSignal): Promise<ImageInpaintInput> {
+  const frame = edit.mode === 'outpaint' ? outpaintGeometry(view, edit.margins) : undefined;
   const { blob } = await readExecutionAsset(source.url, signal);
-  const bitmap = await createImageBitmap(blob);
-  const { width, height } = bitmap;
+  const original = new Image();
+  const objectUrl = URL.createObjectURL(blob);
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
   try {
+    original.src = objectUrl;
+    await original.decode();
     signal.throwIfAborted();
+    const width = frame?.width ?? original.naturalWidth;
+    const height = frame?.height ?? original.naturalHeight;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('无法准备局部重绘图片。');
     let image = blob;
-    if (blob.type !== 'image/png') {
-      context.drawImage(bitmap, 0, 0);
+    if (frame) {
+      const rect = frame.original;
+      context.drawImage(original, rect.x, rect.y, rect.width, rect.height);
       image = await encodePng(canvas);
+      context.clearRect(0, 0, width, height);
+      // Protect the whole original rectangle, including transparent source pixels.
+      context.fillRect(rect.x, rect.y, rect.width, rect.height);
+    } else if (edit.mode === 'inpaint') {
+      if (blob.type !== 'image/png') {
+        context.drawImage(original, 0, 0);
+        image = await encodePng(canvas);
+      }
+      context.clearRect(0, 0, width, height);
+      drawInpaintSelection(context, edit.strokes, view);
+      // The API edits transparent pixels, so fill the inverse of the selection.
+      context.globalCompositeOperation = 'source-out';
+      context.fillRect(0, 0, width, height);
     }
-    context.clearRect(0, 0, width, height);
-    drawInpaintSelection(context, strokes, view);
-    // The API edits transparent pixels, so fill the inverse of the selection.
-    context.globalCompositeOperation = 'source-out';
-    context.fillStyle = '#000';
-    context.fillRect(0, 0, width, height);
     const mask = await encodePng(canvas);
     signal.throwIfAborted();
     if (image.size > 32 * 1024 * 1024 || mask.size > 32 * 1024 * 1024 || image.size + mask.size > 46 * 1024 * 1024) {
@@ -92,7 +108,7 @@ export async function prepareInpaintInput(source: FileAsset, strokes: readonly I
       mask: asset(mask, `${name}-mask.png`),
     };
   } finally {
-    bitmap.close();
+    URL.revokeObjectURL(objectUrl);
     canvas.width = canvas.height = 0;
   }
 }

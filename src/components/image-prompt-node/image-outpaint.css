@@ -1,0 +1,55 @@
+.image-outpaint-editor {
+  --inpaint-zoom: var(--canvas-zoom, 1);
+  --inpaint-px: calc(1px / var(--inpaint-zoom));
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  outline: none;
+}
+.image-outpaint-frame {
+  position: absolute;
+  inset: calc(-1 * var(--outpaint-top)) calc(-1 * var(--outpaint-right)) calc(-1 * var(--outpaint-bottom)) calc(-1 * var(--outpaint-left));
+  outline: 2px solid var(--outpaint-grip);
+  background: var(--outpaint-fill);
+}
+.image-outpaint-fill { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.image-outpaint-fill path { stroke: var(--outpaint-pattern); stroke-width: 2; }
+.image-outpaint-frame > img { position: absolute; max-width: none; pointer-events: none; background: var(--background); }
+.image-outpaint-handle {
+  --reach: min(80px, 27%);
+  --thickness: max(14px, 4 * var(--inpaint-px));
+  position: absolute;
+  width: var(--reach);
+  height: var(--thickness);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--outpaint-grip);
+  touch-action: none;
+}
+.image-outpaint-handle:focus-visible { outline: 2px solid var(--foreground); }
+.image-outpaint-handle[data-handle=n] { translate: -50% -100%; cursor: ns-resize; }
+.image-outpaint-handle[data-handle=s] { translate: -50% 0; cursor: ns-resize; }
+.image-outpaint-handle:is([data-handle=e],[data-handle=w]) { height: var(--reach); width: var(--thickness); cursor: ew-resize; }
+.image-outpaint-handle[data-handle=e] { translate: 0 -50%; }
+.image-outpaint-handle[data-handle=w] { translate: -100% -50%; }
+.image-outpaint-handle:is([data-handle=nw],[data-handle=ne],[data-handle=sw],[data-handle=se]) {
+  width: var(--reach);
+  height: var(--reach);
+  clip-path: polygon(0 0, 100% 0, 100% var(--thickness), var(--thickness) var(--thickness), var(--thickness) 100%, 0 100%);
+}
+.image-outpaint-handle[data-handle=nw] { translate: calc(-1 * var(--thickness)) calc(-1 * var(--thickness)); cursor: nwse-resize; }
+.image-outpaint-handle[data-handle=ne] { translate: calc(-100% + var(--thickness)) calc(-1 * var(--thickness)); scale: -1 1; cursor: nesw-resize; }
+.image-outpaint-handle[data-handle=sw] { translate: calc(-1 * var(--thickness)) calc(-100% + var(--thickness)); scale: 1 -1; cursor: nesw-resize; }
+.image-outpaint-handle[data-handle=se] { translate: calc(-100% + var(--thickness)) calc(-100% + var(--thickness)); scale: -1 -1; cursor: nwse-resize; }
+.image-outpaint-frame > .image-outpaint-prompt.image-node-actions { border-radius: var(--radius-full); }
+.canvas-image-mount:has(> .image-outpaint-editor) .image-node-heading {
+  left: calc(-1 * var(--outpaint-left));
+  width: calc(100% + var(--outpaint-left) + var(--outpaint-right));
+  bottom: calc(100% + var(--outpaint-top) + max(14px, 4 * var(--heading-px)) + 4 * var(--heading-px));
+}
+.canvas-image-mount:has(> .image-outpaint-editor) .image-node-toolbar-bridge {
+  left: calc(50% + (var(--outpaint-right) - var(--outpaint-left)) / 2);
+  bottom: calc(100% + var(--outpaint-top) + 14px);
+}
+.canvas-image-mount:has(> .image-outpaint-editor) .image-node-ports { visibility: hidden; pointer-events: none; }

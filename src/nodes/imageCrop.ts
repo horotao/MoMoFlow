@@ -2,6 +2,13 @@ import { assetResources } from './assetResources.ts';
 import type { FileAsset, ImageCropRect } from './types';
 
 export type CropHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw' | 'move';
+export const imageFrameHandles: { id: Exclude<CropHandle, 'move'>; label: string; x: number; y: number }[] = [
+  { id: 'nw', label: '左上', x: 0, y: 0 }, { id: 'n', label: '上', x: .5, y: 0 },
+  { id: 'ne', label: '右上', x: 1, y: 0 }, { id: 'e', label: '右', x: 1, y: .5 },
+  { id: 'se', label: '右下', x: 1, y: 1 }, { id: 's', label: '下', x: .5, y: 1 },
+  { id: 'sw', label: '左下', x: 0, y: 1 }, { id: 'w', label: '左', x: 0, y: .5 },
+];
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export function constrainCrop(rect: ImageCropRect, width: number, height: number): ImageCropRect {

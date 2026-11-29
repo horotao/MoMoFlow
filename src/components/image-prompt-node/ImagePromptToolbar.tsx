@@ -38,6 +38,8 @@ export interface ImagePromptToolbarProps {
   onToolsClick?: () => void;
   onCrop?: () => void;
   onRemoveBackground?: () => void;
+  onOutpaint?: () => void;
+  outpaintActive?: boolean;
   onInpaint?: () => void;
   cropActive?: boolean;
   removeBackgroundActive?: boolean;
@@ -58,7 +60,7 @@ export function ImagePromptToolbar({
   onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
   className = '',
   textModelPicker, textHasOutput = false,
-  onCrop, onRemoveBackground, onInpaint, cropActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
+  onCrop, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
 }: ImagePromptToolbarProps) {
   const [selection, setSelection] = useControllableValue(modelSelection, defaultModelSelection, onModelSelectionChange);
   const [aspectRatio, setAspectRatio] = useControllableValue(aspectRatioValue, defaultAspectRatio, onAspectRatioChange);
@@ -100,8 +102,8 @@ export function ImagePromptToolbar({
     }
   }, [locked, hidden, menuOpen, aspectMenuOpen, closeMenu, closeAspectMenu]);
   if (hidden) return null;
-  const imageTools = <ImageToolsMenu onCrop={onCrop} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint}
-    active={cropActive ? 'crop' : inpaintActive ? 'inpaint' : removeBackgroundActive ? 'remove-background' : undefined} disabled={locked || cropDisabled} />;
+  const imageTools = <ImageToolsMenu onCrop={onCrop} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint} onOutpaint={onOutpaint}
+    active={outpaintActive ? 'outpaint' : cropActive ? 'crop' : inpaintActive ? 'inpaint' : removeBackgroundActive ? 'remove-background' : undefined} disabled={locked || cropDisabled} />;
   const modelPicker = <><NodeToolbarTooltip label="选择图像模型"><button ref={trigger} type="button" className="image-node-toolbar-label" aria-label={`选择图像模型：${label}`} aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} disabled={locked}
     onClick={() => { onModelClick?.(); if (menuOpen) closeMenu(); else openModelMenu(); }}
     onKeyDown={event => { if (event.key === 'ArrowDown' && !menuOpen) { event.preventDefault(); openModelMenu(); } }}>
@@ -116,15 +118,15 @@ export function ImagePromptToolbar({
     onDownload={downloadDisabled ? undefined : onDownload} />;
   return (
     <NodeToolbarTooltipScope><div className={`image-node-toolbar ${className}`} role="toolbar" aria-label={textModelPicker ? 'Text node tools' : 'Image node tools'} onKeyDown={stopToolbarNavigation}>
-      {textModelPicker ?? <>{modelPicker}
+      {!outpaintActive && (textModelPicker ?? <>{modelPicker}
       <span className="image-node-separator" />
       <NodeToolbarTooltip label="画面比例"><button ref={aspectTrigger} id={aspectTriggerId} type="button" className="image-node-toolbar-label" aria-label={`选择画面比例：${aspectRatio === 'auto' ? '自动' : aspectRatio}`} aria-haspopup="menu" aria-expanded={aspectMenuOpen} aria-controls={aspectMenuOpen ? aspectMenuId : undefined} disabled={locked}
         onClick={() => { onAspectRatioClick?.(); if (aspectMenuOpen) closeAspectMenu(); else openAspectMenu(); }}
         onKeyDown={event => { if (event.key === 'ArrowDown' && !aspectMenuOpen) { event.preventDefault(); openAspectMenu(); } }}>
         {aspectRatio === 'auto' ? '自动' : aspectRatio}<ImagePromptIcon name="chevron" />
       </button></NodeToolbarTooltip>
-      {aspectMenuOpen && !locked && <ImagePromptAspectRatioMenu id={aspectMenuId} labelledBy={aspectTriggerId} anchor={aspectTrigger} value={aspectRatio} choices={aspectRatioChoices} onChange={setAspectRatio} onClose={closeAspectMenu} />}</>}
-      <span className="image-node-separator" />
+      {aspectMenuOpen && !locked && <ImagePromptAspectRatioMenu id={aspectMenuId} labelledBy={aspectTriggerId} anchor={aspectTrigger} value={aspectRatio} choices={aspectRatioChoices} onChange={setAspectRatio} onClose={closeAspectMenu} />}</>)}
+      {!outpaintActive && <span className="image-node-separator" />}
       {textModelPicker ? <NodeToolbarTooltip label="工具"><button type="button" className="image-node-toolbar-label image-node-tools-label" aria-disabled="true" onClick={onToolsClick}><ImagePromptIcon name="tools" />Tools<ImagePromptIcon name="chevron" /></button></NodeToolbarTooltip>
         : imageTools}
       <span className="image-node-separator" />

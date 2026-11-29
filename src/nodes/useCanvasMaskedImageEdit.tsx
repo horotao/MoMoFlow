@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { ImageOutpaintEditor } from '../components/image-prompt-node/ImageOutpaintEditor';
 import { ImageInpaintEditor } from '../components/image-prompt-node/ImageInpaintEditor';
 import { ImageGenerationSettings } from '../components/image-prompt-node/ImageGenerationOptions';
 import { defaultImagePromptModelSelection, type ImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels';
@@ -9,7 +10,7 @@ import { selectedImageResult } from './annotationGraph';
 import { assetResources } from './assetResources';
 import { canvasImageBaseSize, canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
 import { measureAsset } from './fileMedia';
-import { inpaintSettings, prepareInpaintInput, type InpaintStroke } from './imageInpaint';
+import { inpaintSettings, prepareMaskedEditInput, type MaskedEdit } from './imageInpaint';
 import { changeComposerSettings, composerAspectRatios, composerModelSelection } from './imageComposerSettings';
 import { isCanvasImageNode, isNodeLocked, type AppNode, type CanvasImage, type FileAsset, type ImageInpaintInput } from './types';
 
@@ -18,10 +19,12 @@ const initialSettings: CanvasImage['data'] = {
   composer: { prompt: '', quantity: 1, ratio: 'auto', selection: defaultImagePromptModelSelection },
 };
 
-export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = false) {
+export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled = false) {
   const flow = useReactFlow<AppNode>();
   const internals = useUpdateNodeInternals();
-  const [source, setSource] = useState<FileAsset>();
+  const [session, setSession] = useState<{ source: FileAsset; mode: MaskedEdit['mode'] }>();
+  const source = session?.source;
+  const outpainting = session?.mode === 'outpaint';
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +38,7 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
   useEffect(() => {
     if (source && !active) {
       operation.current?.abort();
-      setSource(undefined);
+      setSession(undefined);
       setSaving(false);
     }
   }, [source, active]);
@@ -52,7 +55,7 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
     return displayed?.id === image.id && displayed.url === image.url;
   }
 
-  async function open() {
+  async function open(mode: MaskedEdit['mode']) {
     if (!asset || disabled || active) return;
     operation.current?.abort();
     const controller = new AbortController();
@@ -60,10 +63,10 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
     setError('');
     const measured = hasImageDimensions(asset) ? asset : await measureAsset(asset);
     if (controller.signal.aborted || !matches(asset)) return;
-    if (!hasImageDimensions(measured)) { setError('无法读取重绘图片，请重试。'); return; }
+    if (!hasImageDimensions(measured)) { setError('无法读取图片，请重试。'); return; }
     flow.setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     setSettings(initialSettings);
-    setSource(measured);
+    setSession({ source: measured, mode });
   }
 
   function close(restoreFocus = true) {
@@ -71,10 +74,10 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
     focus.current = restoreFocus;
     setSaving(false);
     setError('');
-    setSource(undefined);
+    setSession(undefined);
   }
 
-  async function submit(prompt: string, strokes: readonly InpaintStroke[], quantity: number) {
+  async function submit(prompt: string, edit: MaskedEdit, quantity: number) {
     if (!source || !size || !active || saving || operation.current === undefined || !matches(source)) return;
     const { signal } = operation.current;
     const release = assetResources.retain([source.url]);
@@ -83,21 +86,23 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
     let prepared: ImageInpaintInput | undefined;
     let committed = false;
     try {
-      prepared = await prepareInpaintInput(source, strokes, size, signal);
+      prepared = await prepareMaskedEditInput(source, edit, size, signal);
       if (signal.aborted || !matches(source)) return;
+      const targetSize = canvasImageSize('auto', prepared.image);
       const bounds = flow.getNodesBounds([id]);
       let x = bounds.x + bounds.width + 64;
       const y = bounds.y;
       const occupied = flow.getNodes().filter(node => !node.hidden && node.type !== 'canvas-group')
         .map(node => flow.getNodesBounds([node.id]));
       for (const other of occupied.sort((a, b) => a.x - b.x)) {
-        if (y < other.y + other.height && y + size.height > other.y && x < other.x + other.width + 32 && x + size.width + 32 > other.x) {
+        if (y < other.y + other.height && y + targetSize.height > other.y && x < other.x + other.width + 32 && x + targetSize.width + 32 > other.x) {
           x = other.x + other.width + 64;
         }
       }
-      const node = createLibraryNode('image', { x: x + (size.width - canvasImageBaseSize) / 2, y });
+      const node = createLibraryNode('image', { x: x + (targetSize.width - canvasImageBaseSize) / 2, y });
       node.data = {
-        ...settings, label: '局部重绘', inpaint: prepared,
+        ...settings, label: outpainting ? '扩图' : '局部重绘', inpaint: prepared,
+        ...(outpainting && { size: `${prepared.image.width}x${prepared.image.height}` }),
         composer: { ...settings.composer, prompt, quantity },
       };
       flushSync(() => {
@@ -108,7 +113,7 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
       committed = true;
       window.dispatchEvent(new CustomEvent('describer-run', { detail: node.id }));
     } catch (cause) {
-      if (!signal.aborted) setError(cause instanceof Error ? cause.message : '无法准备局部重绘，请重试。');
+      if (!signal.aborted) setError(cause instanceof Error ? cause.message : '无法准备图片编辑，请重试。');
     } finally {
       release();
       if (prepared && !committed) assetResources.discard([prepared.image.url, prepared.mask.url]);
@@ -117,7 +122,9 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
   }
 
   return {
-    open, active, size,
+    openInpaint: () => open('inpaint'), openOutpaint: () => open('outpaint'), active, size,
+    inpainting: active && !outpainting, outpainting: active && outpainting,
+    label: active ? (outpainting ? '扩图中' : '局部重绘中') : undefined,
     controls: {
       modelSelection: composerModelSelection(settings),
       onModelSelectionChange: (selection: ImagePromptModelSelection) => {
@@ -129,12 +136,14 @@ export function useCanvasImageInpaint(id: string, asset?: FileAsset, disabled = 
         if (!saving) setSettings(current => ({ ...current, ...changeComposerSettings(current, { ratio }) }));
       },
     },
-    editor: active && source && size ? <ImageInpaintEditor source={source} size={size} saving={saving} error={error}
+    editor: active && source && size && (outpainting ? <ImageOutpaintEditor source={source} size={size} saving={saving} error={error}
+      onSubmit={(prompt, margins, quantity) => void submit(prompt, { mode: 'outpaint', margins }, quantity)} onCancel={close}
+      onError={() => { close(); setError('无法显示扩图原图，请重试。'); }} /> : <ImageInpaintEditor source={source} size={size} saving={saving} error={error}
       generationOptions={(prompt, quantity) => <ImageGenerationSettings className="image-inpaint-draft-options" inpaintOnly referenceCount={1}
         data={{ ...settings, composer: { ...settings.composer, prompt, quantity }, locked: saving }}
         onChange={patch => setSettings(current => ({ ...current, ...patch }))} />}
-      onSubmit={(prompt, strokes, quantity) => void submit(prompt, strokes, quantity)} onCancel={close}
-      onError={() => { close(); setError('无法显示重绘图片，请重试。'); }} /> : null,
+      onSubmit={(prompt, strokes, quantity) => void submit(prompt, { mode: 'inpaint', strokes }, quantity)} onCancel={close}
+      onError={() => { close(); setError('无法显示重绘图片，请重试。'); }} />),
     error: !active && error ? <button className="nodrag nopan" type="button" role="alert" onClick={() => setError('')}>{error}</button> : null,
   };
 }

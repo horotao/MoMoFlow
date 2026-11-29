@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isCanvasAudio, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from './types';
 
-export function requestNodeCommand(id: string, command: 'rename' | 'replace') {
+export function requestNodeCommand(id: string, command: 'rename' | 'replace' | 'outpaint') {
   window.dispatchEvent(new Event(`momoflow:node:${id}:${command}`));
 }
 
-export function useNodeCommand(id: string | null, command: 'rename' | 'replace', run: () => void) {
+export function useNodeCommand(id: string | null, command: 'rename' | 'replace' | 'outpaint', run: () => void) {
   const latest = useRef(run);
   useLayoutEffect(() => { latest.current = run; }, [run]);
   useEffect(() => {

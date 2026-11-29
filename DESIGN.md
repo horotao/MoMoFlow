@@ -134,6 +134,7 @@ MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有表面�
 
 ### Content Palette（内容标记域，独立于 UI Chrome）
 
+- 扩图编辑区用 `--outpaint-grip` 绘制手柄与外框，`--outpaint-fill` 和 `--outpaint-pattern` 绘制扩展区域的深绿底与交错加号。
 - 节点颜色标签（[src/nodes/colorTags.ts](src/nodes/colorTags.ts)）与分组颜色（[src/nodes/CanvasGroupNode.tsx](src/nodes/CanvasGroupNode.tsx)）属于用户数据标记色，不混入 UI 系统色板。
 
 ### Rules

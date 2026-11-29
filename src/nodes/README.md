@@ -5,7 +5,7 @@
 | 节点 | 存储类型 | 组件 | 输入与输出 |
 | --- | --- | --- | --- |
 | Text | `text` | [CanvasTextNode](CanvasTextNode.tsx) | `text` 接收上游文本，`image-0` 至 `image-15` 接收图片；`text` 输出当前选中的已完成文本，可点击正文编辑并同步到下游；尚未生成时直接输出手写提示词。接入 GPT-6.2 Sol、GPT-6.1 Terra、GPT-6 Luna 和 APIMart 的 DeepSeek V4.1 Flash。GPT 模型可开启网络搜索并显示可点击来源。连入文本和图片时显示共用参考缩略图，每次可生成 1–20 份流式结果并进入历史；支持 @ 提及画布图片并自动连接；其余辅助图标为占位。 |
-| Image | `sunburst` | [CanvasImageNode](CanvasImageNode.tsx) | `prompt` 接收 Text，替代节点内提示词；最多接入 16 张参考图。`result` 输出当前选中的结果。局部重绘版本固定使用保存的原图与蒙版，输出沿用 `result`。 |
+| Image | `sunburst` | [CanvasImageNode](CanvasImageNode.tsx) | `prompt` 接收 Text，替代节点内提示词；最多接入 16 张参考图。`result` 输出当前选中的结果。局部重绘与扩图版本固定使用保存的底图与蒙版，输出沿用 `result`。 |
 | Video | `video` | [CanvasVideoNode](CanvasVideoNode.tsx) | 生成节点接收 Prompt，并按模型接收图片、视频和音频，经右侧 `video` 端口输出。接入 APIMart Seedance 2.5 Flash、Kling V4 Flash、MiniMax H3 和 MAGI-2。MAGI-2 支持最多 10 张参考图、5 段参考视频和 5 段参考音频，也可切换首尾帧模式，只接首帧或同时接入尾帧。选中节点后可调整生成选项，原始 MP4 下载完成后即随工作流保存，预览失败时可重试预览或下载原片。导入 MP4 节点仅提供视频输出。 |
 | Audio | `audio` | [CanvasAudioNode](CanvasAudioNode.tsx) | 左侧 `prompt` 接收 Text，右侧 `audio` 输出当前历史音轨，可连接 Seedance 2.5 Flash 和 MAGI-2 的参考音频输入。通过 APIMart Suno V6 从音乐描述生成人声或纯音乐。支持 MP3、M4A 和 WAV，多首结果随画布保存，可试听、定位、切换历史和下载。 |
 | 路由 | `router` | [CanvasRouterNode](CanvasRouterNode.tsx) | 左侧 `in` 接收一路文本、图片、视频或音频，右侧 `out` 将原始输出转接到一个或多个兼容节点。 |
