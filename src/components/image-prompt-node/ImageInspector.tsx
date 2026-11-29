@@ -12,6 +12,7 @@ import { MediaInformationCard } from './MediaInformationCard';
 import { ImageAssetPreview } from './ImageAssetPreview';
 import { ImagePromptIcon, type ImagePromptIconName } from './ImagePromptIcon';
 import { requestImageCrop } from '../../nodes/useCanvasImageCrop';
+import { requestImageRemoveBackground } from '../../nodes/useCanvasImageRemoveBackground';
 import './image-inspector.css';
 
 export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
@@ -29,6 +30,7 @@ export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
     }}>
     <ImageInformation key={`${selectedId}:${asset?.id ?? 'empty'}:${asset?.url ?? ''}`} asset={asset}
       onCrop={selectedId && !data.locked ? () => requestImageCrop(selectedId) : undefined}
+      onRemoveBackground={selectedId && !data.locked ? () => requestImageRemoveBackground(selectedId) : undefined}
       name={data.label || asset?.name || 'Image'} generated={data.imageSource !== 'imported'} assets={data.results} />
     <ImageGenerationOptions />
   </aside>;
@@ -40,7 +42,7 @@ const tools: { icon: ImagePromptIconName; label: string }[] = [
   { icon: 'metadata-remove-background', label: '移除背景' },
 ];
 
-function ImageInformation({ asset, name, generated, assets, onCrop }: { asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[]; onCrop?: () => void }) {
+function ImageInformation({ asset, name, generated, assets, onCrop, onRemoveBackground }: { asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[]; onCrop?: () => void; onRemoveBackground?: () => void }) {
   const [measured, setMeasured] = useState(asset);
   const [preview, setPreview] = useState(false);
   const openingPreview = useRef(false);
@@ -87,9 +89,13 @@ function ImageInformation({ asset, name, generated, assets, onCrop }: { asset?: 
     ['创建时间', imageDateLabel(imageCreatedAt(asset))],
   ] : [];
   return <MediaInformationCard label="图片信息" name={name} rows={rows}>
-    <footer>{tools.map(tool => <button key={tool.icon} type="button" disabled={tool.icon !== 'metadata-crop' || !asset || !onCrop}
-      onClick={tool.icon === 'metadata-crop' ? onCrop : undefined} aria-label={tool.icon === 'metadata-crop' ? tool.label : `${tool.label}（预留）`}
-      title={tool.icon === 'metadata-crop' ? tool.label : `${tool.label}（预留）`}><ImagePromptIcon name={tool.icon} /></button>)}
+    <footer>{tools.map(tool => {
+      const action = tool.icon === 'metadata-crop' ? onCrop : tool.icon === 'metadata-remove-background' ? onRemoveBackground : undefined;
+      const supported = tool.icon === 'metadata-crop' || tool.icon === 'metadata-remove-background';
+      return <button key={tool.icon} type="button" disabled={!supported || !asset || !action}
+        onClick={action} aria-label={supported ? tool.label : `${tool.label}（预留）`}
+        title={supported ? tool.label : `${tool.label}（预留）`}><ImagePromptIcon name={tool.icon} /></button>;
+    })}
       <DropdownMenu.Root modal={false}><DropdownMenu.Trigger asChild><button ref={more} type="button" disabled={!asset} className="image-information-more" aria-label="更多图片操作"><ImagePromptIcon name="metadata-more" /></button></DropdownMenu.Trigger>
         <DropdownMenu.Portal><DropdownMenu.Content className="image-information-menu nodrag nopan nowheel" align="end" sideOffset={6}
           onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => event.stopPropagation()}

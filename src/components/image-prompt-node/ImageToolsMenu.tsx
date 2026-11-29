@@ -5,20 +5,22 @@ import { NodeToolbarTooltip } from '../NodeToolbarTooltip';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-tools-menu.css';
 
-export function ImageToolsMenu({ onCrop, onInpaint, active, disabled = false }: {
-  onCrop?: () => void; onInpaint?: () => void; active?: 'crop' | 'inpaint'; disabled?: boolean;
+export function ImageToolsMenu({ onCrop, onRemoveBackground, onInpaint, active, disabled = false }: {
+  onCrop?: () => void; onRemoveBackground?: () => void; onInpaint?: () => void; active?: 'crop' | 'inpaint' | 'remove-background'; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const startingEdit = useRef(false);
   const tools: { icon: ImagePromptIconName; label: string; action?: () => void }[] = [
-    { icon: 'metadata-crop', label: '裁剪', action: active === 'inpaint' ? undefined : onCrop },
+    { icon: 'metadata-crop', label: '裁剪', action: active === 'inpaint' || active === 'remove-background' ? undefined : onCrop },
     { icon: 'metadata-upscale', label: '放大图片' },
-    { icon: 'metadata-remove-background', label: '移除背景' },
-    { icon: 'metadata-edit', label: '局部重绘', action: active === 'crop' ? undefined : onInpaint },
+    { icon: 'metadata-remove-background', label: '移除背景', action: active ? undefined : onRemoveBackground },
+    { icon: 'metadata-edit', label: '局部重绘', action: active === 'crop' || active === 'remove-background' ? undefined : onInpaint },
     { icon: 'metadata-extend', label: '扩图' },
   ];
-  const mode = active === 'crop' ? tools[0] : active === 'inpaint' ? tools[3] : { icon: 'tools' as const, label: '工具' };
+  const mode = active === 'crop' ? tools[0] : active === 'inpaint' ? tools[3]
+    : active === 'remove-background' ? { icon: 'metadata-remove-background' as const, label: '移除背景中' }
+    : { icon: 'tools' as const, label: '工具' };
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
     <NodeToolbarTooltip label={mode.label}><DropdownMenu.Trigger asChild><button type="button" className="image-node-toolbar-label image-node-tools-label" aria-label={mode.label}
       onPointerDown={() => setKeyboard(false)} onKeyDown={() => setKeyboard(true)}>

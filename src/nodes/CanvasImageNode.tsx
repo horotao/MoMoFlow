@@ -28,6 +28,7 @@ import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageInpaint } from './useCanvasImageInpaint';
+import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import { enhanceImagePrompt } from './imagePromptEnhance';
 import type { CanvasText } from './types';
 import { isCanvasImageNode, isNodeLocked } from './types';
@@ -141,6 +142,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const active = results.find(asset => asset.id === chosenAssetId) ?? results.find(asset => asset.id === data.activeResultId) ?? results[results.length - 1];
   const crop = useCanvasImageCrop(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0);
   const inpaint = useCanvasImageInpaint(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
+  const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || inpaint.active);
   usePublishVisibleImage(id, active);
   const [loadedSizes, setLoadedSizes] = useState<Record<string, { width: number; height: number }>>({});
   const dimensions = (asset?: FileAsset) => asset && (hasImageDimensions(asset) ? asset : loadedSizes[asset.url] ?? asset);
@@ -221,7 +223,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, showToolbar, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode {...controls} {...frame} editModeLabel={inpaint.active ? '局部重绘中' : undefined}
+    <ImagePromptNode {...controls} {...frame} editModeLabel={inpaint.active ? '局部重绘中' : removeBackground.active ? '移除背景中' : undefined}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
@@ -229,6 +231,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       onGenerate={() => window.dispatchEvent(new CustomEvent('describer-run', { detail: id }))}
       generation={task ? generationState(task) : null}
       result={active ? <img src={active.url} alt={active.name} onLoad={rememberSize(active)} /> : undefined}
+      resultOverlay={removeBackground.overlay}
       onPreviewImage={active ? () => setPreviewOpen(true) : undefined}
       variants={variants} activeVariant={task ? results.length + activeTasks.indexOf(task) : active ? results.indexOf(active) : 0}
       onVariantChange={index => {
@@ -267,10 +270,11 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       }}
       toolbar={!showToolbar ? null : <ImagePromptToolbar className="nodrag nopan" {...controls} {...(inpaint.active ? inpaint.controls : {})} hidden={toolbarHidden} downloadDisabled={!active}
         onCrop={crop.open} cropActive={crop.active} cropDisabled={!active || replacing || activeTasks.length > 0}
+        onRemoveBackground={removeBackground.start} removeBackgroundActive={removeBackground.active}
         onInpaint={inpaint.open} inpaintActive={inpaint.active} inpaintOnly={inpaint.active || Boolean(inpaintInput)}
         onDownload={() => { if (active) void downloadAsset(active).catch(() => setError('图片下载失败。')); }} />}
     />
-    {crop.editor}{crop.error}{inpaint.editor}{inpaint.error}
+    {crop.editor}{crop.error}{inpaint.editor}{inpaint.error}{removeBackground.error}
     {previewOpen && active && <ImageAssetPreview asset={active} assets={results} onClose={() => setPreviewOpen(false)} />}
     {error && <div className="canvas-image-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭提示" onClick={() => setError('')}>×</button></div>}
   </div>;

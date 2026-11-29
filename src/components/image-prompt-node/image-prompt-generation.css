@@ -33,6 +33,23 @@
 .image-node-estimate { color: var(--foreground); font-variant-numeric: tabular-nums; }
 .image-node-result { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .image-node-result-layers, .image-node-result-layer { position: absolute; inset: 0; }
+.image-node-background-removal-scan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--foreground);
+  backdrop-filter: blur(var(--blur-lg));
+  transition: opacity 800ms ease-in-out;
+}
+.image-node-background-removal-scan[data-finishing] {
+  opacity: 0;
+  transition-duration: 450ms;
+}
+@starting-style {
+  .image-node-background-removal-scan { opacity: 0; }
+}
 .image-node-result-layer[aria-hidden=true] { pointer-events: none; }
 .image-node-result-layer > img {
   display: block;
