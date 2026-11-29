@@ -18,7 +18,7 @@
 
 生成图与导入图均可从「工具 → 移除背景」或右侧图片信息栏的移除背景按钮触发 [useCanvasImageRemoveBackground](../useCanvasImageRemoveBackground.tsx)。触发后不创建文本节点，先通过 [imageRemoveBackground](../imageRemoveBackground.ts) 静默调用 APIMart 的 `deepseek-v4.1-flash`（低思考强度）配合专用主体／背景分割系统提示词分析当前图片，区分需要原样保留的主体与需要彻底清除的背景及内部镂空区域；点击后，24px 模糊层（`--blur-lg`）与全幅正弦干涉点阵同步淡入 800ms，底图由清晰过渡到模糊。等待时底图保持 24px 模糊，仅点阵持续扫描。开启减少动态效果时显示静态点阵。节点标题右上角与工具栏显示「移除背景中」，锁定、切换历史、裁剪或卸载时中止请求，失败则在节点下方展示可关闭的错误提示。
 
-分析完成后，点阵与模糊层一起淡出 450ms。过渡结束、原图恢复清晰后，在原图右侧空位新建「移除背景」Image 节点并自动连接原图到 `image-0`，按原图尺寸匹配最接近的画面比例；默认使用支持透明背景的 GPT Image 2.6 Sunburst（APIMart 标准渠道，若来源节点或预设已选 OpenAI 官方则沿用 OpenAI 官方）搭配 `background: 'transparent'` 与 PNG 输出，将 DeepSeek 生成的编辑提示词写入节点并立即加入任务队列生成透明背景图片。
+分析完成后，点阵与模糊层一起淡出 450ms。过渡结束、原图恢复清晰后，在原图右侧空位新建「移除背景」Image 节点并自动连接原图到 `image-0`，按原图尺寸匹配最接近的画面比例；新节点默认使用 APIMart EXT 渠道的 GPT Image 2.6 Sunburst，输出 PNG。DeepSeek 生成的编辑提示词要求保留主体并移除背景，节点创建后立即入队。EXT 请求通过提示词表达透明背景要求。
 
 ## 局部重绘
 

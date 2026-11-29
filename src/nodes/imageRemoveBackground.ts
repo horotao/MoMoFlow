@@ -1,6 +1,6 @@
 import { defaultImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels.ts';
 import { referenceRatioSettings } from './imageReferenceRatio.ts';
-import { apimartFixedSettings, defaultSunburstSettings, type SunburstProvider } from './sunburst.ts';
+import { apimartFixedSettings, defaultSunburstSettings } from './sunburst.ts';
 import { deepSeekFlashModel, type TextRequest } from './textGeneration.ts';
 import { requestText } from './textGenerationClient.ts';
 import type { CanvasImage } from './types.ts';
@@ -62,23 +62,18 @@ export function buildRemoveBackgroundNodeData(
   prompt: string,
   options: {
     dimensions?: { width?: number; height?: number };
-    sourceProvider?: SunburstProvider;
-    preset?: Pick<CanvasImage['data'], 'provider' | 'quality' | 'resolution'>;
+    preset?: Pick<CanvasImage['data'], 'quality' | 'resolution'>;
   } = {},
 ): CanvasImage['data'] {
-  const useOpenAI = options.sourceProvider === 'openai'
-    || (options.sourceProvider === undefined && options.preset?.provider === 'openai');
-  const provider: SunburstProvider = useOpenAI ? 'openai' : 'apimart';
   const base: CanvasImage['data'] = {
     ...defaultSunburstSettings,
     ...apimartFixedSettings,
     label: '移除背景',
-    provider,
-    channelModel: 'gpt-image-2.6',
+    provider: 'apimart',
+    channelModel: 'gpt-image-2.6-ext',
     variant: 'Sunburst',
     quality: options.preset?.quality ?? defaultSunburstSettings.quality,
     resolution: options.preset?.resolution ?? '1K',
-    background: 'transparent',
     outputFormat: 'png',
     size: 'auto',
     imageInputs: 16,

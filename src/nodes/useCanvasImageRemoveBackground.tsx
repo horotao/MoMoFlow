@@ -77,12 +77,8 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
         if (controller.signal.aborted || !matches(asset)) return;
       }
 
-      const sourceNode = flow.getNode(id);
-      if (!sourceNode || !isCanvasImageNode(sourceNode)) return;
-      const sourceProvider = sourceNode.data.imageSource === 'imported' ? undefined : sourceNode.data.provider;
       const data = buildRemoveBackgroundNodeData(prompt, {
         dimensions: hasImageDimensions(measured) ? measured : undefined,
-        sourceProvider,
         preset: sunburstPreset.newNodeData(),
       });
       const targetSize = canvasImageSize(data.composer.ratio, undefined, hasImageDimensions(measured) ? measured : undefined);
