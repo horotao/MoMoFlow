@@ -1,17 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { GenerationOptionsPanel } from '../components/image-prompt-node/GenerationOptionsPanel';
+import { GenerationOptionSelect } from '../components/image-prompt-node/GenerationOptionSelect';
+import { finishImageAnalysisScan } from '../components/image-prompt-node/finishImageAnalysisScan';
+import { analyzeOutpaint } from './imageOutpaintAnalysis';
+import { sunburstChannels, sunburstChannelLabels, type SunburstChannel } from './sunburst';
 import { ImageOutpaintEditor } from '../components/image-prompt-node/ImageOutpaintEditor';
 import { ImageInpaintEditor } from '../components/image-prompt-node/ImageInpaintEditor';
 import { ImageGenerationSettings } from '../components/image-prompt-node/ImageGenerationOptions';
-import { defaultImagePromptModelSelection, type ImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels';
+import { defaultImagePromptModelSelection, inpaintModels, type ImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels';
 import { createLibraryNode } from '../components/libraryCatalog';
 import { selectedImageResult } from './annotationGraph';
 import { assetResources } from './assetResources';
 import { canvasImageBaseSize, canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
 import { measureAsset } from './fileMedia';
 import { inpaintSettings, prepareMaskedEditInput, type MaskedEdit } from './imageInpaint';
-import { changeComposerSettings, composerAspectRatios, composerModelSelection } from './imageComposerSettings';
+import { changeComposerChannel, composerChannel, composerModelId, changeComposerSettings, composerAspectRatios, composerModelSelection } from './imageComposerSettings';
 import { isCanvasImageNode, isNodeLocked, type AppNode, type CanvasImage, type FileAsset, type ImageInpaintInput } from './types';
 
 const initialSettings: CanvasImage['data'] = {
@@ -26,6 +31,8 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
   const source = session?.source;
   const outpainting = session?.mode === 'outpaint';
   const [settings, setSettings] = useState(initialSettings);
+  const scanCanvas = useRef<HTMLCanvasElement>(null);
+  const [finishingScan, setFinishingScan] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const operation = useRef<AbortController>();
@@ -81,6 +88,7 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
     if (!source || !size || !active || saving || operation.current === undefined || !matches(source)) return;
     const { signal } = operation.current;
     const release = assetResources.retain([source.url]);
+    setFinishingScan(false);
     setSaving(true);
     setError('');
     let prepared: ImageInpaintInput | undefined;
@@ -88,6 +96,12 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
     try {
       prepared = await prepareMaskedEditInput(source, edit, size, signal);
       if (signal.aborted || !matches(source)) return;
+      if (edit.mode === 'outpaint') {
+        prompt = await analyzeOutpaint(source.url, size, edit.margins, prompt, signal);
+        if (signal.aborted || !matches(source)) return;
+        await finishImageAnalysisScan(scanCanvas.current, () => setFinishingScan(true));
+        if (signal.aborted || !matches(source)) return;
+      }
       const targetSize = canvasImageSize('auto', prepared.image);
       const bounds = flow.getNodesBounds([id]);
       let x = bounds.x + bounds.width + 64;
@@ -102,7 +116,7 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
       const node = createLibraryNode('image', { x: x + (targetSize.width - canvasImageBaseSize) / 2, y });
       node.data = {
         ...settings, label: outpainting ? '扩图' : '局部重绘', inpaint: prepared,
-        ...(outpainting && { size: `${prepared.image.width}x${prepared.image.height}` }),
+        ...(outpainting && { size: composerChannel(settings) === 'gpt-image-2.6-ext' ? 'auto' : `${prepared.image.width}x${prepared.image.height}` }),
         composer: { ...settings.composer, prompt, quantity },
       };
       flushSync(() => {
@@ -136,7 +150,20 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
         if (!saving) setSettings(current => ({ ...current, ...changeComposerSettings(current, { ratio }) }));
       },
     },
-    editor: active && source && size && (outpainting ? <ImageOutpaintEditor source={source} size={size} saving={saving} error={error}
+    editor: active && source && size && (outpainting ? <ImageOutpaintEditor scanCanvas={scanCanvas} finishingScan={finishingScan} source={source} size={size} saving={saving} error={error}
+      advancedOptions={<GenerationOptionsPanel label="高级参数" className="image-outpaint-options">
+        <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={composerChannel(settings)}
+          choices={sunburstChannels} labels={sunburstChannels.map(channel => sunburstChannelLabels[channel])} disabled={saving}
+          onChange={channel => setSettings(current => ({ ...current, ...changeComposerChannel(current, channel as SunburstChannel) }))} /></div>
+        <div className="generation-option-row"><span>模型</span><GenerationOptionSelect label="模型" value={composerModelId(settings)}
+          choices={inpaintModels.map(model => model.id)} labels={inpaintModels.map(model => model.name)} disabled={saving}
+          onChange={value => {
+            const model = inpaintModels.find(item => item.id === value);
+            if (model) setSettings(current => ({ ...current, ...changeComposerSettings(current, {
+              selection: { ...defaultImagePromptModelSelection, modelIds: [model.id] },
+            }) }));
+          }} /></div>
+      </GenerationOptionsPanel>}
       onSubmit={(prompt, margins, quantity) => void submit(prompt, { mode: 'outpaint', margins }, quantity)} onCancel={close}
       onError={() => { close(); setError('无法显示扩图原图，请重试。'); }} /> : <ImageInpaintEditor source={source} size={size} saving={saving} error={error}
       generationOptions={(prompt, quantity) => <ImageGenerationSettings className="image-inpaint-draft-options" inpaintOnly referenceCount={1}

@@ -17,7 +17,7 @@ export function composerModelSelection(data: SunburstNode['data']) {
 export const composerModelId = (data: SunburstNode['data']) => composerModelSelection(data).modelIds[0] ?? 'gpt-image-2-6';
 
 export function composerChannel(data: SunburstNode['data']): SunburstChannel {
-  if (data.inpaint) return 'openai';
+  if (data.inpaint && data.inpaint.mode !== 'outpaint') return 'openai';
   const migrated = migrateSunburstProvider(data.provider);
   if (migrated) return migrated.channelModel;
   return data.provider === 'apimart' ? data.channelModel ?? 'gpt-image-2.6-ext' : 'openai';

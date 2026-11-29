@@ -1,16 +1,22 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { BackgroundRemovalScan } from './BackgroundRemovalScan';
+import { ImageInspectorElement } from './ImageInspectorContext';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { imageFrameHandles } from '../../nodes/imageCrop';
 import { resizeMargins, zeroMargins, type Margins, type OutpaintHandle } from '../../nodes/imageOutpaintGeometry';
 import type { FileAsset } from '../../nodes/types';
 import { ImagePromptGenerateControl } from './ImagePromptGenerateControl';
 import './image-outpaint.css';
 
-export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onCancel, onError }: {
+export function ImageOutpaintEditor({ scanCanvas, finishingScan, source, size, saving, error, advancedOptions, onSubmit, onCancel, onError }: {
   source: FileAsset; size: { width: number; height: number }; saving: boolean; error: string;
+  advancedOptions: ReactNode;
+  scanCanvas: RefObject<HTMLCanvasElement>; finishingScan: boolean;
   onSubmit: (prompt: string, margins: Margins, quantity: number) => void;
   onCancel: (restoreFocus?: boolean) => void; onError: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const inspector = useContext(ImageInspectorElement);
   const pattern = useId();
   const [margins, setMargins] = useState(zeroMargins);
   const [prompt, setPrompt] = useState('');
@@ -31,11 +37,11 @@ export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onC
     const editor = root.current!;
     editor.focus({ preventScroll: true });
     function key(event: KeyboardEvent) {
-      if (document.querySelector('[role="menu"]:not([data-state="closed"]), dialog[open]')) return;
+      if (document.querySelector('[role="menu"]:not([data-state="closed"]), dialog[open], .generation-option-menu')) return;
       if (event.key === 'Escape') {
         event.preventDefault(); event.stopImmediatePropagation();
         actions.current.onCancel();
-      } else if (event.code === 'Space' && !drag.current && !(event.target instanceof Element && event.target.closest('textarea, input, [contenteditable]'))) {
+      } else if (event.code === 'Space' && !drag.current && !(event.target instanceof Element && event.target.closest('textarea, input, [contenteditable], .image-inspector'))) {
         editor.setAttribute('data-panning', 'true');
         event.preventDefault();
       }
@@ -43,7 +49,7 @@ export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onC
     function outside(event: globalThis.PointerEvent) {
       if (event.button !== 0 || drag.current || editor.hasAttribute('data-panning') || actions.current.saving) return;
       if (!(event.target instanceof Element) || editor.contains(event.target)
-        || event.target.closest('.image-inspector, .canvas-navigation, [role=menu]')
+        || event.target.closest('.image-inspector, .canvas-navigation, .generation-option-menu, [role=menu]')
         || editor.closest('.react-flow__node')?.contains(event.target)) return;
       actions.current.onCancel(false);
     }
@@ -88,6 +94,7 @@ export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onC
     aria-busy={saving} onDoubleClick={event => event.stopPropagation()}
     onPointerDown={event => { if (event.button === 0) event.stopPropagation(); }}
     onKeyDown={event => { if (event.code !== 'Space' || event.target instanceof HTMLTextAreaElement) event.stopPropagation(); }}>
+    {inspector && createPortal(advancedOptions, inspector)}
     <div className="image-outpaint-frame">
       <svg className="image-outpaint-fill" aria-hidden="true">
         <defs><pattern id={pattern} width="60" height="30" patternUnits="userSpaceOnUse">
@@ -110,8 +117,8 @@ export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onC
           setMargins(current => resizeMargins(current, id, dx, dy));
         }} />)}
       {expanded && <form className="image-outpaint-prompt image-inpaint-prompt image-node-actions nodrag nopan nowheel"
-        onSubmit={event => { event.preventDefault(); if (!saving) onSubmit(prompt.trim() || 'Fill this expanded area', margins, quantity); }}>
-        <div className="image-inpaint-text"><textarea aria-label="扩图提示词" placeholder="描述要填充的内容（可留空）" rows={1}
+        onSubmit={event => { event.preventDefault(); if (!saving) onSubmit(prompt.trim(), margins, quantity); }}>
+        <div className="image-inpaint-text"><textarea aria-label="扩图提示词" placeholder="想补充什么？留空将自动延展画面" rows={1}
           value={prompt} maxLength={32000} disabled={saving} onChange={event => setPrompt(event.target.value)}
           onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -119,9 +126,10 @@ export function ImageOutpaintEditor({ source, size, saving, error, onSubmit, onC
             }
           }} /></div>
         <ImagePromptGenerateControl quantity={quantity} onQuantityChange={setQuantity} canChangeQuantity={!saving}
-          canSend={!saving} sendType="submit" sendLabel="生成扩图" />
+          canSend={!saving} sendType="submit" sendLabel={error ? '重试分析' : '生成扩图'} />
         {error && <p className="image-inpaint-error" role="alert">{error}</p>}
       </form>}
     </div>
+    {saving && <BackgroundRemovalScan canvasRef={scanCanvas} finishing={finishingScan} />}
   </div>;
 }

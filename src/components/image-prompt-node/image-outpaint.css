@@ -53,3 +53,5 @@
   bottom: calc(100% + var(--outpaint-top) + 14px);
 }
 .canvas-image-mount:has(> .image-outpaint-editor) .image-node-ports { visibility: hidden; pointer-events: none; }
+
+.image-inspector:has(> .image-outpaint-options) > .image-generation-options:not(.image-outpaint-options) { display: none; }

@@ -80,6 +80,17 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
             if (total + mask.size > 46 * 1024 * 1024) throw new Error('输入图片总大小不能超过 46 MiB。');
           }
         }
+        if (maskMode === 'outpaint' && request.background === 'auto') {
+          // The mask protects the original rectangle, including its transparent pixels.
+          context.globalCompositeOperation = 'copy';
+          context.drawImage(first, 0, 0);
+          const frame = context.getImageData(0, 0, first.width, first.height).data;
+          let opaque = true;
+          for (let alpha = 3; alpha < frame.length; alpha += 4) {
+            if (pixels[alpha] && frame[alpha] < 255) { opaque = false; break; }
+          }
+          if (opaque) request.background = 'opaque';
+        }
         if (!transparent) throw new Error('Mask 需要透明区域，透明部分表示要编辑的区域。');
       } finally { bitmap.close(); }
     } finally { first.close(); }

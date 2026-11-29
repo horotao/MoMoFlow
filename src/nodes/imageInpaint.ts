@@ -102,6 +102,7 @@ export async function prepareMaskedEditInput(source: FileAsset, edit: MaskedEdit
       width, height, size: file.size, mimeType: 'image/png',
     });
     return {
+      ...(edit.mode === 'outpaint' && { mode: edit.mode }),
       image: blob === image && source.url.startsWith('blob:')
         ? { ...source, crop: undefined, width, height, mimeType: 'image/png' }
         : asset(image, `${name}.png`),

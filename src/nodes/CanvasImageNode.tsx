@@ -226,7 +226,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, showToolbar, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode {...controls} {...frame} editModeLabel={maskedEdit.label ?? (removeBackground.active ? '移除背景中' : undefined)}
+    <ImagePromptNode {...controls} {...frame} editModeLabel={maskedEdit.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}

@@ -19,7 +19,11 @@ export function imageOutput(node: AppNode | undefined, handle?: string | null): 
 
 export function effectiveSunburstSettings({ data }: SunburstNode) {
   return { ...sunburstParameterDefaults, ...data, ...migrateSunburstProvider(data.provider), ...apimartFixedSettings,
-    ...(data.inpaint && { provider: 'openai' as const }) };
+    ...(data.inpaint && data.inpaint.mode !== 'outpaint' && { provider: 'openai' as const }) };
+}
+
+export function usesReferenceOutpaint(data: SunburstNode['data']) {
+  return data.inpaint?.mode === 'outpaint' && data.provider === 'apimart' && data.channelModel === 'gpt-image-2.6-ext';
 }
 
 export function resolveSunburstEditPrompt(id: string, nodes: AppNode[], edges: Edge[], isApimartExt: boolean) {
@@ -61,7 +65,8 @@ export function prepareSunburstRun(nodes: AppNode[], edges: Edge[], ids: string[
       const maskEdge = inputs.find(edge => edge.targetHandle === 'mask');
       const original = inpaint?.image ?? edit?.original;
       if (edit?.markupMarks) validateSunburstMarkup(settings.outputFormat, true, Boolean(maskEdge));
-      validateSunburstImageInputs(settings.outputFormat, Boolean(original || imageEdges.length), Boolean(inpaint || maskEdge), provider, settings.channelModel);
+      const referenceOutpaint = usesReferenceOutpaint(node.data);
+      validateSunburstImageInputs(settings.outputFormat, Boolean(original || imageEdges.length), Boolean((inpaint && !referenceOutpaint) || maskEdge), provider, settings.channelModel);
       const references = imageEdges.flatMap(edge => {
         const input = pinnedResultInput(edge, promptEdge?.source, nodes, edges) ?? edge;
         const assets = imageOutput(nodes.find(item => item.id === input.source), input.sourceHandle);
@@ -70,8 +75,9 @@ export function prepareSunburstRun(nodes: AppNode[], edges: Edge[], ids: string[
       });
       const images = (original ? [original, ...references.filter(asset => !sameAnnotationImage(asset, original))] : references).map(asset => asset.url);
       if (images.length > 16) throw new Error('最多支持 16 张参考图片。');
-      let mask = inpaint?.mask.url;
-      let maskMode: SunburstRequest['maskMode'];
+      let mask = referenceOutpaint ? undefined : inpaint?.mask.url;
+      let maskMode: SunburstRequest['maskMode'] = inpaint?.mode === 'outpaint' && provider === 'apimart' && !referenceOutpaint
+        ? 'outpaint' : undefined;
       if (maskEdge) {
         const origin = resolveOutputSource(nodes.find(item => item.id === maskEdge.source), maskEdge.sourceHandle);
         const source = origin?.node;

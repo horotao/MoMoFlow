@@ -116,8 +116,8 @@ export type SunburstRequest = SunburstSettings & {
   prompt: string; images: string[]; mask?: string;
   // The browser renders these marks on a transparent PNG at the first image's size.
   markupMarks?: SunburstMarkupMark[];
-  // Client-only hint: convert opaque Invert masks; preserve existing alpha masks.
-  maskMode?: 'luminance';
+  // Client-only: convert luminance masks or inspect the original area of an outpaint frame.
+  maskMode?: 'luminance' | 'outpaint';
 };
 
 export function validateSunburstSettings(value: unknown): SunburstSettings {

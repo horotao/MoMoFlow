@@ -15,7 +15,7 @@ import { defaultSeedreamSettings, validateSeedreamSettings } from './seedream.ts
 import { hasSplitSeedreamPrompt, prepareSeedreamRun } from './seedreamRun.ts';
 import { defaultNanoBananaSettings, validateNanoBananaSettings } from './nanoBanana.ts';
 import { resolveTextValue } from './textVariables.ts';
-import { effectiveSunburstSettings, prepareSunburstRun, resolveSunburstEditPrompt } from './sunburstRun.ts';
+import { usesReferenceOutpaint, effectiveSunburstSettings, prepareSunburstRun, resolveSunburstEditPrompt } from './sunburstRun.ts';
 import { prepareNanoBananaRun } from './nanoBananaRun.ts';
 import { outputKind } from './outputPort.ts';
 import { imageTaskRequest, type PreviewTask } from './taskQueue.ts';
@@ -307,7 +307,7 @@ function validateKnownModelInputs(node: AppNode, graph: ExecutionGraph, targets:
       else if (!prompt || prompt.length > 32000) throw new Error('请连接非空提示词，最多 32000 个字符。');
     }
     const inpaint = isCanvasImageNode(node) && node.data.inpaint;
-    const masked = Boolean(inpaint) || inputs.some(edge => edge.targetHandle === 'mask');
+    const masked = Boolean(inpaint && isCanvasImageNode(node) && !usesReferenceOutpaint(node.data)) || inputs.some(edge => edge.targetHandle === 'mask');
     const images = inputs.filter(edge => /^image-\d+$/.test(edge.targetHandle ?? ''));
     if (grok) {
       if (images.length > grokImageMaxReferences) throw new Error('Grok Imagine 2.0 最多支持 5 张参考图。');

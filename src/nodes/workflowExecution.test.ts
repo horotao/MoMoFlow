@@ -292,6 +292,33 @@ test('both inpaint models use OpenAI with the saved image and mask', async () =>
   } finally { h.engine.dispose(); }
 });
 
+for (const channelModel of ['gpt-image-2.6', 'gpt-image-2.6-ext'] as const) {
+  test(`restored outpaint uses ${channelModel} with its saved frame and protection mask`, async () => {
+    const ext = channelModel === 'gpt-image-2.6-ext';
+    const node = createLibraryNode('image', { x: 0, y: 0 }) as CanvasImage;
+    const image: FileAsset = { id: 'frame', kind: 'image', name: 'frame.png', url: 'blob:frame' };
+    const mask = { ...image, id: 'mask', url: 'blob:mask' };
+    Object.assign(node.data, { provider: 'apimart', channelModel, size: ext ? 'auto' : '1280x800',
+      inpaint: { mode: 'outpaint', image, mask } });
+    node.data.composer = { prompt: 'Extend', quantity: 1, ratio: 'auto',
+      selection: { modelIds: ['gpt-image-2-6-flare'], multiple: false, autoSelect: false } };
+    const nodes = mapAssets([node], asset => ({ ...asset, url: asset.url + '-restored' }));
+    const h = harness({ nodes, edges: [] });
+    try {
+      assert.ok(await h.engine.run([node.id], 1));
+      const [{ model, imageRequest }] = h.requests;
+      assert.equal(model, ext ? channelModel : 'gpt-image-2.6-flare');
+      assert.equal(imageRequest?.variant, 'Flare');
+      assert.equal(imageRequest?.provider, 'apimart');
+      assert.equal(imageRequest?.channelModel, channelModel);
+      assert.equal(imageRequest?.size, ext ? 'auto' : '1280x800');
+      assert.deepEqual(imageRequest?.images, ['blob:frame-restored']);
+      assert.equal(imageRequest?.mask, ext ? undefined : 'blob:mask-restored');
+      assert.equal(imageRequest?.maskMode, ext ? undefined : 'outpaint');
+    } finally { h.engine.dispose(); }
+  });
+}
+
 test('selection execution needs existing unselected image output and returns whether it produced a result', async () => {
   const source = createLibraryNode('image', { x: 0, y: 0 }) as CanvasImage;
   const target = createLibraryNode('image', { x: 500, y: 0 }) as CanvasImage;

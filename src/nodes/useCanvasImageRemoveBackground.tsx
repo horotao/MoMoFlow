@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow } from '@xyflow/react';
+import { finishImageAnalysisScan } from '../components/image-prompt-node/finishImageAnalysisScan';
 import { BackgroundRemovalScan } from '../components/image-prompt-node/BackgroundRemovalScan';
 import { createLibraryNode } from '../components/libraryCatalog';
 import { sunburstPreset } from '../components/imageNodePresets';
@@ -58,24 +59,8 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
       const prompt = await analyzeImageForBackgroundRemoval(asset.url, controller.signal);
       if (controller.signal.aborted || !matches(asset)) return;
 
-      if (!document.hidden) {
-        flushSync(() => setPhase('finishing'));
-        const fade = scanCanvas.current?.getAnimations().find(animation =>
-          animation instanceof CSSTransition && animation.transitionProperty === 'opacity');
-        if (fade) {
-          const finishWhenHidden = () => { if (document.hidden) fade.finish(); };
-          document.addEventListener('visibilitychange', finishWhenHidden);
-          try {
-            // Removing the source also cancels its CSS transition.
-            await fade.finished.catch(() => {});
-            // Let the browser paint the clear source before adding the result.
-            if (!document.hidden && !controller.signal.aborted) await new Promise(resolve => window.setTimeout(resolve, 0));
-          } finally {
-            document.removeEventListener('visibilitychange', finishWhenHidden);
-          }
-        }
-        if (controller.signal.aborted || !matches(asset)) return;
-      }
+      await finishImageAnalysisScan(scanCanvas.current, () => setPhase('finishing'));
+      if (controller.signal.aborted || !matches(asset)) return;
 
       const data = buildRemoveBackgroundNodeData(prompt, {
         dimensions: hasImageDimensions(measured) ? measured : undefined,
