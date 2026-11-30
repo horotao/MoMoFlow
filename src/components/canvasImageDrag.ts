@@ -1,11 +1,11 @@
 import type { DragEvent } from 'react';
 import type { Node } from '@xyflow/react';
 
-/** Composer Image nodes can move from the result without changing lock/tool flags. */
+/** Composer nodes share a draggable card. Interactive children opt out with nodrag. */
 export function withCanvasImageDrag<T extends Node>(node: T): T & { dragHandle?: string } {
   return node.data.composer || node.data.textComposer || node.data.videoComposer || node.type === 'audio' ? {
     ...node,
-    dragHandle: '.image-node-heading, .image-node-toolbar-bridge, .image-node-result',
+    dragHandle: '.image-node-heading, .image-node-toolbar-bridge, .image-node-card',
   } : node;
 }
 

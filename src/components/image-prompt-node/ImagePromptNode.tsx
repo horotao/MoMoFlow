@@ -307,7 +307,7 @@ export function ImagePromptNode({
             <div className="image-node-footer">
             {!referencesAbovePrompt && referenceStrip}
 
-            <div className="image-node-actions" onClick={event => event.stopPropagation()}
+            <div className="image-node-actions nodrag" onClick={event => event.stopPropagation()}
               onPointerOver={event => {
                 if (event.pointerType === 'touch' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
                 const target = (event.target as HTMLElement).closest<HTMLElement>('[data-tooltip]');
