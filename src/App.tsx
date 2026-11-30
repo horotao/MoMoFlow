@@ -74,6 +74,7 @@ import { migrateLegacyImageGraph } from './persistence/legacyImageMigration';
 import { useWorkflowPersistence } from './persistence/useWorkflowPersistence';
 import { ProjectLibrary, type CanvasProject } from './persistence/projectLibrary';
 import { ProjectNameContext } from './components/ProjectNameContext';
+import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
 import { CanvasProjectHeader } from './components/CanvasProjectHeader';
 
 const defaultEdgeOptions = { type: 'default' };
@@ -524,7 +525,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
   }, [getNodes, getEdges, setNodes, setEdges]);
 
   return (
-    <CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><ReactFlow
+    <CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><ReactFlow
       ref={canvasRef}
       data-zoom-scope={zoomScope}
       tabIndex={0}
@@ -728,7 +729,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       <TextInspector />
       <CanvasNavigation pendingZoom={pendingZoom} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
-    </ReactFlow></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>
+    </ReactFlow></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>
   );
 }
 

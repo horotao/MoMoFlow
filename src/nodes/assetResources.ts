@@ -1,3 +1,4 @@
+import { isCanvasBatch } from './types.ts';
 import { isCanvasAudio, isCanvasVideo, isFileNode, isImageGeneratorNode, isInteractiveEditNode } from './types.ts';
 import { imageTaskRequest, type PreviewTask } from './taskQueue.ts';
 import type { AppNode, FileAsset } from './types';
@@ -76,7 +77,9 @@ export function nodeAssetUrls(nodes: Iterable<AppNode>): Set<string> {
     if (asset.crop) urls.add(asset.crop.source.url);
   };
   for (const node of nodes) {
-    if (isFileNode(node)) {
+    if (isCanvasBatch(node)) {
+      for (const item of node.data.uploads ?? []) if ('asset' in item) add(item.asset);
+    } else if (isFileNode(node)) {
       const { data } = node;
       if (data.asset) add(data.asset);
       for (const asset of data.assets ?? []) add(asset);
@@ -84,6 +87,7 @@ export function nodeAssetUrls(nodes: Iterable<AppNode>): Set<string> {
       for (const result of node.data.audioHistory ?? []) if (result.asset) add(result.asset);
     } else if (isCanvasVideo(node)) {
       if (node.data.asset) add(node.data.asset);
+      for (const video of node.data.batchVideos ?? []) add(video);
       if (node.data.lastFrame) add(node.data.lastFrame);
     } else if (isInteractiveEditNode(node)) {
       if (node.data.baseImage) add(node.data.baseImage);

@@ -90,6 +90,7 @@ export interface ImagePromptNodeProps {
   /** Frontend connection hosts may report their current port occupancy. */
   imageInputCount?: number;
   imageInputLimit?: number;
+  batchReference?: Pick<ImagePromptReference, 'id' | 'batchCount' | 'url'>;
   references?: readonly ImagePromptReference[];
   onRemoveReference?: (id: string) => void;
   onReorderReferences?: (ids: string[]) => void;
@@ -107,7 +108,7 @@ export function ImagePromptNode({
   suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange,
   onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
-  references = [], onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
+  references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
 }: ImagePromptNodeProps) {
   const nodeTags = useNodeColorTags();
   const tags = colorTags.filter(tag => nodeTags.tags?.includes(tag.id));
@@ -167,7 +168,7 @@ export function ImagePromptNode({
   const hasReferences = !assetKind && references.length > 0;
   const hasImageInput = kind !== 'audio' && imageInputLimit > 0;
   const ports = useMagneticPorts(Boolean(videoInput), Boolean(frameInputs), Boolean(audioInput), hasImageInput);
-  const referenceStrip = hasReferences && <ImagePromptReferences references={references} onRemove={locked ? undefined : onRemoveReference}
+  const referenceStrip = hasReferences && <ImagePromptReferences references={batchReference ? references.map(ref => ref.id === batchReference.id ? { ...ref, ...batchReference } : ref) : references} onRemove={locked ? undefined : onRemoveReference}
     onReorder={locked ? undefined : onReorderReferences} scale={referenceScale}
     restoreFocus={() => ports.node.current?.focus({ preventScroll: true })} />;
 
@@ -258,7 +259,7 @@ export function ImagePromptNode({
     <>
       <section
         ref={ports.node}
-        className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly && !isText ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${enhancing ? ' is-enhancing' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
+        className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${enhancing ? ' is-enhancing' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
         aria-label={title}
         aria-busy={busy}
         tabIndex={hasReferences ? -1 : undefined}
@@ -332,6 +333,7 @@ export function ImagePromptNode({
                 <ImagePromptGenerateControl quantity={quantity} quantityRange={kind === 'video' ? { min: 1, max: 1 } : quantityRange} onQuantityChange={updateQuantity}
                   canChangeQuantity={kind !== 'video' && quantityEnabled && !locked && !audioRunning && !enhancing} canExpand={canGenerate && !locked && !enhancing}
                   canSend={(canGenerate && !locked && !enhancing) || Boolean(cancelGeneration)}
+                  batchCount={cancelGeneration ? undefined : batchReference?.batchCount}
                   sendLabel={cancelGeneration ? 'Cancel generation' : 'Generate'}
                   onSend={() => cancelGeneration ? cancelGeneration() : onGenerate?.({ prompt, quantity })} />
               </div>

@@ -1,6 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { useReactFlow, type Edge, type XYPosition } from '@xyflow/react';
-import { Check, ClipboardPaste, Copy, CopyPlus, Download, Eraser, Image, ImageUp, PencilLine, Tag, Trash2 } from 'lucide-react';
+import { Check, ClipboardPaste, Copy, CopyPlus, Download, Eraser, Lock, Unlock, Image, ImageUp, PencilLine, Tag, Trash2 } from 'lucide-react';
 import { useContext, useEffect, useState, type RefObject } from 'react';
 import { selectedImageResult } from '../nodes/annotationGraph';
 import { selectedAudioAsset } from '../nodes/audioPreview';
@@ -32,7 +32,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
   node: AppNode; nodes: AppNode[]; edges: Edge[]; location: NodeMenuLocation | null; canvas: RefObject<HTMLDivElement>;
   onClose: () => void; onPaste: (screen: XYPosition) => Promise<void>; onError: (message: string) => void;
 }) {
-  const { setNodes, setEdges, deleteElements } = useReactFlow<AppNode>();
+  const { setNodes, setEdges, deleteElements, updateNodeData } = useReactFlow<AppNode>();
   const history = useContext(CanvasHistoryContext);
   const running = useNodeGenerationRunning(node.id);
   const tasks = useModelTasks();
@@ -45,7 +45,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
   const groupFiles = group ? canvasDownloadContents(nodes.filter(member => member.parentId === node.id)) : undefined;
   const disabled: Partial<Record<Action, boolean>> = {
     png: !image, download: !(asset || text || groupFiles?.assets.length || groupFiles?.extraFiles.length),
-    rename: locked, tag: locked || group || node.type === 'export' || node.type === 'router', delete: locked || (group && nodes.some(member => member.parentId === node.id && isNodeLocked(member))),
+    rename: locked, tag: locked || group || node.type === 'batch' || node.type === 'export' || node.type === 'router', delete: locked || (group && nodes.some(member => member.parentId === node.id && isNodeLocked(member))),
     clear: locked || busy || !hasNodeContents(node), replace: locked || busy || !isCanvasImageNode(node),
   };
   const [colorIndex, setColorIndex] = useState(0);
@@ -161,7 +161,9 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
       }}>
       <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll fluid-scroll-fade">
         {items.slice(0, 6).map(row)}<Menu.Separator />
-        {row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8).map(row)}
+        {node.type === 'batch' ? <Menu.Item className="canvas-node-action" onSelect={() => updateNodeData(node.id, { locked: !locked })}>
+          <span className="canvas-node-action-icon">{locked ? <Unlock size={12} /> : <Lock size={12} />}</span>{locked ? '解锁节点' : '锁定节点'}
+        </Menu.Item> : row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8).map(row)}
       </ScrollArea>
     </Menu.Content></Menu.Portal>
   </Menu.Root>;

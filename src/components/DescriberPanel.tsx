@@ -114,7 +114,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
         try {
           const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
             ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
-          void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId);
+          void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { batchBinding: task.batchBinding } });
           clearToasts();
         } catch (error) { showToast(executionErrorToast(error, '无法重试任务')); }
       }}

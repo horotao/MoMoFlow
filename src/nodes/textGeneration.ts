@@ -1,3 +1,4 @@
+import { consumerBatch } from './batch.ts';
 import { routedEdges } from './router.ts';
 import type { TextBilling, TextUsage } from './textPricing.ts';
 import { estimateTextCost } from './textPricing.ts';
@@ -141,7 +142,16 @@ export function estimateCanvasTextCost(id: string, nodes: AppNode[], edges: Edge
     if (!source || !isCanvasTextNode(source)) return [];
     return [textOutputValue(source.data)];
   });
-  return estimateTextCost(model, [...upstream, composer.prompt].join('\n\n'),
+  const batch = consumerBatch(id, { nodes, edges });
+  const prompts = batch ? batch.entries.map(e => e.item && 'text' in e.item ? e.item.text : '') : [''];
+  const estimate = (text: string) => estimateTextCost(model, [text, ...upstream, composer.prompt].filter(Boolean).join('\n\n'),
     edges.filter(edge => edge.target === id && isImageInputHandle(edge.targetHandle)).length,
     composer.quantity, textModelEffort(model, composer.reasoningEffort ?? 'low'), model !== deepSeekFlashModel && Boolean(composer.webSearch));
+  let total = 0;
+  for (const prompt of prompts) {
+    const cost = estimate(prompt);
+    if (cost === undefined) return;
+    total += cost;
+  }
+  return total;
 }

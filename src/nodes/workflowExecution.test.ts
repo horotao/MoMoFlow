@@ -718,3 +718,20 @@ test('Image Prompt runs only the image with authored or selected Text output acr
   assert.throws(() => preflight(invalid, [target.id], 1), /非空/);
   assert.throws(() => prepareModel(invalid, target.id), /非空/);
 });
+
+test('Batch runs each prompt on the same target and retries only the chosen item', async () => {
+  const batch = createLibraryNode('batch', { x: 0, y: 0 });
+  batch.data.uploads = ['cat', 'dog'].map(text => ({ id: text, text }));
+  const image = createLibraryNode('image', { x: 0, y: 0 });
+  const h = harness({ nodes: [batch, image], edges: [edge(batch.id, image.id, 'prompt', 'batch')] });
+  try {
+    assert.ok(await h.engine.run([image.id], 1));
+    assert.deepEqual(h.requests.map(task => task.imageRequest?.prompt).sort(), ['cat', 'dog']);
+    const retryBinding = h.store.getSnapshot()[1].batchBinding;
+    assert.ok(retryBinding);
+    assert.throws(() => h.engine.run([image.id], 1, undefined, { retry: {} }), /已接入 Batch/);
+    assert.ok(await h.engine.run([image.id], 1, undefined, { retry: { batchBinding: retryBinding } }));
+    assert.equal(h.requests.length, 3);
+    assert.equal(h.requests[2].imageRequest?.prompt, retryBinding.item);
+  } finally { h.engine.dispose(); }
+});

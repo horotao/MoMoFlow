@@ -1,4 +1,6 @@
+import { isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
+import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
 import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
 import { acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, videoImageHandles, videoInputHandles } from './videoComposer.ts';
@@ -11,6 +13,8 @@ export function isImageWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandl
   return connection.sourceHandle === 'result' && isImageInputHandle(connection.targetHandle);
 }
 export function isCanvasWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
+  if (batchSlots.includes(connection.targetHandle ?? '')) return isBatchKind(connection.sourceHandle);
+  if (connection.sourceHandle === 'batch') return isBatchKind(expectedSourceHandle(connection.targetHandle));
   if (connection.targetHandle === 'in') return connection.sourceHandle === 'out' || relayHandles.some(handle => handle === connection.sourceHandle);
   if (connection.sourceHandle === 'out') return Boolean(expectedSourceHandle(connection.targetHandle));
   return connection.sourceHandle === 'audio' && videoAudioHandles.includes(connection.targetHandle ?? '')
@@ -51,8 +55,18 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   const target = nodes.find(node => node.id === connection.target);
   if (!source || !target || isImportedCanvasImage(target) || isNodeLocked(source) || isNodeLocked(target)) return false;
   if (isCanvasImageNode(target) && target.data.inpaint) return false;
-  const handle = canvasOutputHandle(source);
-  if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== handle) return false;
+  if (isCanvasBatch(target)) {
+    const kind = canvasOutputHandle(source);
+    const required = batchKind(target, edges);
+    return isBatchKind(kind) && connection.sourceHandle === kind && (!required || required === kind)
+      && batchSlots.includes(connection.targetHandle ?? '') && !edges.some(e => e.target === target.id && (e.source === source.id || e.targetHandle === connection.targetHandle))
+      && edges.filter(e => e.target === target.id).length + (target.data.uploads?.length ?? 0) < batchSlots.length && !createsImageCycle(connection, edges);
+  }
+  const batch = source.type === 'batch';
+  const handle = batch ? batchKind(source, edges) ?? expectedSourceHandle(connection.targetHandle) : canvasOutputHandle(source);
+  if (batch && (!isBatchKind(handle) || target.type === 'router' || target.type === 'export'
+    || withoutReplacedInput(connection, edges).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
+  if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== (batch ? 'batch' : handle)) return false;
   const input = connection.targetHandle;
   if (target.type === 'router') {
     if (input !== 'in') return false;

@@ -13,17 +13,19 @@ export type TextBatchItem = {
   id: string;
   state: 'queued' | 'running' | 'completed' | 'failed';
   text: string;
+  prompt?: string;
   startedAt?: number;
   result?: TextGenerationResult;
   error?: string;
 };
 export type TextExecutor = (signal: AbortSignal, onText: (text: string) => void) => Promise<TextResult>;
 
-export async function runTextBatch(ids: readonly string[], prompt: string, execute: TextExecutor, signal: AbortSignal, callbacks: {
+export async function runTextBatch(ids: readonly string[], prompt: string | ((index: number) => string), execute: (signal: AbortSignal, onText: (text: string) => void, index: number) => Promise<TextResult>, signal: AbortSignal, callbacks: {
   onChange: (items: TextBatchItem[]) => void;
   onCompleted: (result: TextGenerationResult) => void;
 }) {
-  const items: TextBatchItem[] = ids.map(id => ({ id, state: 'queued', text: '' }));
+  const resolvePrompt = typeof prompt === 'function' ? prompt : () => prompt;
+  const items: TextBatchItem[] = ids.map((id, index) => ({ id, state: 'queued', text: '', prompt: resolvePrompt(index) }));
   const publish = () => { if (!signal.aborted) callbacks.onChange(items.map(item => ({ ...item }))); };
   let next = 0;
   async function worker() {
@@ -35,9 +37,9 @@ export async function runTextBatch(ids: readonly string[], prompt: string, execu
         const output = await execute(signal, text => {
           if (signal.aborted) return;
           item.text = text; publish();
-        });
+        }, index);
         if (signal.aborted) return;
-        const result = { ...output, id: item.id, prompt, createdAt: Date.now() };
+        const result = { ...output, id: item.id, prompt: item.prompt ?? '', createdAt: Date.now() };
         item.state = 'completed'; item.text = output.text; item.result = result;
         callbacks.onCompleted(result);
       } catch (error) {

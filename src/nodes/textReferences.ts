@@ -1,6 +1,6 @@
 import type { Edge } from '@xyflow/react';
 import type { ImagePromptReference } from '../components/image-prompt-node/ImagePromptReferences';
-import type { SunburstNode, CanvasText } from './types.ts';
+import type { SunburstNode, CanvasText, CanvasBatch } from './types.ts';
 import { selectedImageResult } from './annotationGraph.ts';
 import { imageInputHandles, isImageInputHandle } from './connectionRules.ts';
 
@@ -11,7 +11,7 @@ export function textReferenceEdges(id: string, edges: Edge[]) {
     .sort((a, b) => slot(a) - slot(b));
 }
 
-export function textInputReferences(edges: Edge[], sources: readonly Pick<SunburstNode | CanvasText, 'id' | 'type' | 'data'>[]): ImagePromptReference[] {
+export function textInputReferences(edges: Edge[], sources: readonly Pick<SunburstNode | CanvasText | CanvasBatch, 'id' | 'type' | 'data'>[]): ImagePromptReference[] {
   return edges.map(edge => {
     const source = sources.find(node => node.id === edge.source);
     if ((edge.targetHandle === 'text' || edge.targetHandle === 'prompt')) return { id: edge.id, kind: 'text', name: source?.data.label || '上游 Text' };

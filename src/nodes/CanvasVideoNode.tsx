@@ -1,3 +1,6 @@
+import { useBatchReference } from './useBatchReference';
+import { batchBindings, batchGraph } from './batch';
+import type { CanvasBatch } from './types';
 import { routedEdges } from './router.ts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -25,6 +28,35 @@ import { selectedImageResult } from './annotationGraph';
 import { usePublishNodeGeneration } from './visibleCanvasText';
 import { isCanvasAudio, isCanvasTextNode, isCanvasVideo, isImageGeneratorNode, isNodeLocked, type AppNode, type CanvasAudio, type CanvasImage, type CanvasText, type CanvasVideo, type FileAsset, type VideoComposer } from './types';
 
+function videoRunInput(id: string, config: VideoComposer, graph: { nodes: AppNode[]; edges: import('@xyflow/react').Edge[] }) {
+  const liveEdges = graph.edges.filter(edge => edge.target === id);
+  const textEdge = liveEdges.find(edge => edge.targetHandle === 'prompt');
+  const upstream = textEdge ? graph.nodes.find(node => node.id === textEdge.source) : undefined;
+  const runPrompt = textEdge ? upstream && isCanvasTextNode(upstream) ? textOutputValue(upstream.data) : '' : config.prompt;
+  const inputs = (handles: string[], resolve: (node: AppNode | undefined) => FileAsset | undefined) => handles.flatMap(handle => {
+    const edge = liveEdges.find(edge => edge.targetHandle === handle);
+    if (!edge) return [];
+    const asset = resolve(graph.nodes.find(node => node.id === edge.source));
+    if (!asset) throw new Error('有连接的参考素材尚未就绪，请先生成或导入素材。');
+    return [{ nodeId: edge.source, asset }];
+  });
+  const useFrames = videoOptions(config).imageMode === 'first-last';
+  if (useFrames && liveEdges.some(edge => videoImageHandles.includes(edge.targetHandle ?? '') || videoInputHandles.includes(edge.targetHandle ?? ''))) {
+    throw new Error(`首尾帧模式只接收帧图片。请断开普通参考素材，或切换到${config.model === 'magi' ? '「参考素材」' : ' Auto'}。`);
+  }
+  if (useFrames) {
+    if (config.model === 'magi') {
+      if (!liveEdges.some(edge => edge.targetHandle === 'first-frame')) throw new Error('请连接首帧图片，尾帧可选。');
+    } else if (!videoFrameHandles.every(handle => liveEdges.some(edge => edge.targetHandle === handle))) {
+      throw new Error('请分别连接首帧和尾帧图片。');
+    }
+  }
+  const images = inputs([...videoFrameHandles, ...videoImageHandles], node => isImageGeneratorNode(node) ? selectedImageResult(node) : undefined);
+  const videos = inputs(videoInputHandles, node => isCanvasVideo(node) ? node.data.asset : undefined).map(ref => ref.asset);
+  const audio = inputs(videoAudioHandles, node => isCanvasAudio(node) ? selectedAudioAsset(node.data) : undefined).map(ref => ref.asset);
+  return { runPrompt, mentions: textEdge ? undefined : config.mentions, images, videos, audio };
+}
+
 function inputSlots(handles: string[], occupied: Set<string | null | undefined>, enabled: boolean, limit = handles.length) {
   const free = handles.slice(0, limit).find(handle => !occupied.has(handle));
   return handles.filter(handle => handle === free || occupied.has(handle)).map(handle =>
@@ -33,7 +65,8 @@ function inputSlots(handles: string[], occupied: Set<string | null | undefined>,
 }
 
 export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps<CanvasVideo>) {
-  const { getNode, getEdges, updateNodeData, setNodes, setEdges } = useReactFlow<AppNode>();
+  const batchReference = useBatchReference(id);
+  const { getNodes, getNode, getEdges, updateNodeData, setNodes, setEdges } = useReactFlow<AppNode>();
   const hideToolbar = useStore(state => state.userSelectionActive || state.nodes.filter(node => node.selected).length > 1
     || (!selected && state.transform[2] <= .14));
   const canvas = useStore(state => state.domNode);
@@ -55,10 +88,10 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const incoming = useMemo(() => edges.filter(edge => edge.target === id), [edges, id]);
   const occupied = new Set(incoming.map(edge => edge.targetHandle));
   const sourceIds = useMemo(() => incoming.map(edge => edge.source), [incoming]);
-  const sources = useNodesData<CanvasAudio | CanvasImage | CanvasText | CanvasVideo>(sourceIds);
+  const sources = useNodesData<CanvasBatch | CanvasAudio | CanvasImage | CanvasText | CanvasVideo>(sourceIds);
   const promptEdge = incoming.find(edge => edge.targetHandle === 'prompt');
   const promptSource = sources.find(source => source.id === promptEdge?.source);
-  const prompt = promptEdge ? promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
+  const prompt = promptEdge ? promptSource?.type === 'batch' ? (batchReference?.prompt ?? '') : promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const mentions = useCanvasMentions(id);
   const frameMode = videoOptions(composer).imageMode === 'first-last';
   const magiFrames = composer.model === 'magi' && frameMode;
@@ -132,10 +165,6 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     const nodeAtStart = getNode(id);
     if (!isCanvasVideo(nodeAtStart) || isNodeLocked(nodeAtStart) || imported || busy || job.current) return false;
     const config = normalizeVideoComposer(nodeAtStart.data.videoComposer ?? defaultVideoComposer);
-    const liveEdges = routedEdges(getEdges()).filter(edge => edge.target === id);
-    const textEdge = liveEdges.find(edge => edge.targetHandle === 'prompt');
-    const upstream = textEdge ? getNode(textEdge.source) : undefined;
-    const runPrompt = textEdge ? upstream && isCanvasTextNode(upstream) ? textOutputValue(upstream.data) : '' : config.prompt;
     const controller = new AbortController();
     job.current = controller;
     submittedTask.current = undefined;
@@ -143,37 +172,33 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     const startedAt = Date.now();
     setGeneration({ id: startedAt, startedAt, estimatedSeconds: 120, ratio: nextRatio });
     try {
-      const inputs = (handles: string[], resolve: (node: AppNode | undefined) => FileAsset | undefined) => handles.flatMap(handle => {
-        const edge = liveEdges.find(edge => edge.targetHandle === handle);
-        if (!edge) return [];
-        const asset = resolve(getNode(edge.source));
-        if (!asset) throw new Error('有连接的参考素材尚未就绪，请先生成或导入素材。');
-        return [{ nodeId: edge.source, asset }];
-      });
-      const useFrames = videoOptions(config).imageMode === 'first-last';
-      if (useFrames && liveEdges.some(edge => videoImageHandles.includes(edge.targetHandle ?? '') || videoInputHandles.includes(edge.targetHandle ?? ''))) {
-        throw new Error(`首尾帧模式只接收帧图片。请断开普通参考素材，或切换到${config.model === 'magi' ? '「参考素材」' : ' Auto'}。`);
-      }
-      if (useFrames) {
-        if (config.model === 'magi') {
-          if (!liveEdges.some(edge => edge.targetHandle === 'first-frame')) throw new Error('请连接首帧图片，尾帧可选。');
-        } else if (!videoFrameHandles.every(handle => liveEdges.some(edge => edge.targetHandle === handle))) {
-          throw new Error('请分别连接首帧和尾帧图片。');
+      const graph = { nodes: getNodes(), edges: routedEdges(getEdges()) };
+      const bindings = batchBindings(id, graph);
+      const plans = bindings.map(binding => videoRunInput(id, config, batchGraph(graph, binding)));
+      const release = assetResources.retain(plans.flatMap(p => [...p.images.map(ref => ref.asset), ...p.videos, ...p.audio].map(a => a.url)));
+      const accepted = new Set([nodeAtStart.data.asset?.id]);
+      try {
+        for (const plan of plans) {
+          controller.signal.throwIfAborted();
+          submittedTask.current = undefined;
+          const result = await generateApimartVideo(config, plan.runPrompt, plan.mentions, plan.images, plan.videos, plan.audio,
+            controller.signal, taskId => { submittedTask.current = taskId; });
+          const node = getNode(id);
+          if (controller.signal.aborted || !isCanvasVideo(node) || node.data.locked || !accepted.has(node.data.asset?.id) || input.current?.closest('[inert]')) {
+            assetResources.discard([result.url]);
+            return false;
+          }
+          accepted.add(result.id);
+          pendingUrls.current.push(result.url);
+          updateNodeData(id, current => {
+            if (!isCanvasVideo(current)) return {};
+            const history = current.data.batchVideos ?? (current.data.asset ? [current.data.asset] : []);
+            return { asset: result, lastFrame: undefined, videoComposer: current.data.videoComposer ?? config,
+              ...(bindings[0] || current.data.batchVideos ? { batchVideos: [...history, result] } : {}),
+              label: current.data.label === 'Video' ? result.name.replace(/\.(mp4|mov)$/i, '') : current.data.label };
+          });
         }
-      }
-      const images = inputs([...videoFrameHandles, ...videoImageHandles], node => isImageGeneratorNode(node) ? selectedImageResult(node) : undefined);
-      const videos = inputs(videoInputHandles, node => isCanvasVideo(node) ? node.data.asset : undefined).map(ref => ref.asset);
-      const audio = inputs(videoAudioHandles, node => isCanvasAudio(node) ? selectedAudioAsset(node.data) : undefined).map(ref => ref.asset);
-      const result = await generateApimartVideo(config, runPrompt,
-        textEdge ? undefined : config.mentions, images, videos, audio, controller.signal, taskId => { submittedTask.current = taskId; });
-      const node = getNode(id);
-      if (controller.signal.aborted || !isCanvasVideo(node) || node.data.locked || node.data.asset?.id !== nodeAtStart.data.asset?.id || input.current?.closest('[inert]')) {
-        assetResources.discard([result.url]);
-        return false;
-      }
-      pendingUrls.current = [result.url];
-      updateNodeData(id, { asset: result, lastFrame: undefined, videoComposer: node.data.videoComposer ?? config,
-        label: node.data.label === 'Video' ? result.name.replace(/\.(mp4|mov)$/i, '') : node.data.label });
+      } finally { release(); }
       return true;
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : '视频生成失败。');
@@ -195,7 +220,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       }
       pendingUrls.current = [replacement.url];
       const asImport = imported || !asset && !getEdges().some(edge => edge.target === id) && !node.data.videoComposer?.prompt;
-      updateNodeData(id, { asset: replacement, lastFrame: undefined, videoComposer: asImport ? undefined : node.data.videoComposer ?? composer,
+      updateNodeData(id, { asset: replacement, batchVideos: node.data.batchVideos?.map(item => item.id === asset?.id ? replacement : item), lastFrame: undefined, videoComposer: asImport ? undefined : node.data.videoComposer ?? composer,
         label: asImport && (!asset || node.data.label === asset.name) ? replacement.name : node.data.label });
     } catch (cause) {
       if (input.current === picker) setError(cause instanceof Error ? cause.message : '无法读取视频。');
@@ -226,7 +251,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const connectable = isConnectable && !locked;
   const imageInputCount = frameMode ? mediaInputs.filter(ref => ref.videoImageRole === 'Ref').length : pictureCount;
   return <div className="canvas-image-mount" style={size}>
-    <ImagePromptNode kind="video" assetKind={imported ? 'video' : undefined} className={imported ? 'canvas-imported-video' : 'canvas-generated-video'}
+    <ImagePromptNode batchReference={batchReference} kind="video" assetKind={imported ? 'video' : undefined} className={imported ? 'canvas-imported-video' : 'canvas-generated-video'}
       title={label} selected={selected} locked={locked} modelLabel={model.label} modelBrand={model.brand}
       onTitleChange={value => { if (!isNodeLocked(getNode(id))) updateNodeData(id, { label: value }); }}
       onSelectedChange={value => {
@@ -263,6 +288,12 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
         <Handle key={handle} type="target" position={Position.Left} id={handle} isConnectable={false} style={{ pointerEvents: 'none' }} />)}
         {inputSlots(videoImageHandles, occupied, connectable && !magiFrames && (frameMode || pictureCount < cap.imageMax), cap.imageMax)}</>,
         output: <Handle type="source" position={Position.Right} id="video" isConnectable={connectable} /> }}
+      variants={data.batchVideos?.map((video, i) => ({ id: video.id, thumbnail: <span>{i + 1}</span> }))}
+      activeVariant={data.batchVideos?.findIndex(video => video.id === asset?.id)}
+      onVariantChange={index => {
+        const next = data.batchVideos?.[index];
+        if (next && !locked && !job.current) updateNodeData(id, { asset: next });
+      }}
       result={asset && <CanvasVideoPlayer key={asset.id} asset={asset} playerRef={player} onMetadata={saveVideoMetadata} onDownload={onDownload} controlsHost={imported ? undefined : controlsHost} />}
       toolbar={hideToolbar ? null : imported ? <ImportedMediaToolbar kind="video" className="nodrag nopan" replaceDisabled={busy || locked}
         onReplace={onReplace} onDownload={onDownload} onPreview={onFullscreen} /> :

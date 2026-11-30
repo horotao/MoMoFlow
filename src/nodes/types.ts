@@ -67,7 +67,7 @@ export interface VideoComposer {
   modelOptions?: Partial<Record<VideoModelId, import('./apimartVideo').VideoOptions>>;
   selection?: { modelIds: VideoModelId[]; autoSelect: boolean; multiple: boolean };
 }
-export type CanvasVideo = Node<{ videoComposer?: VideoComposer; label: string; locked?: boolean; colorTags?: ColorTag[]; asset?: FileAsset; lastFrame?: FileAsset }, 'video'>;
+export type CanvasVideo = Node<{ videoComposer?: VideoComposer; label: string; locked?: boolean; colorTags?: ColorTag[]; asset?: FileAsset; batchVideos?: FileAsset[]; lastFrame?: FileAsset }, 'video'>;
 export const isCanvasVideo = (node?: AppNode): node is CanvasVideo => node?.type === 'video';
 export const isVideoComposerNode = (node?: AppNode): node is CanvasVideo => isCanvasVideo(node) && Boolean(node.data.videoComposer || !node.data.asset);
 export type CanvasAudio = Node<{ label: string; locked?: boolean; colorTags?: ColorTag[];
@@ -78,6 +78,11 @@ export const isCanvasAudio = (node?: AppNode): node is CanvasAudio => node?.type
 export type CanvasMediaNode = CanvasVideo | CanvasAudio;
 export const isCanvasMediaNode = (node: AppNode): node is CanvasMediaNode => node.type === 'video' || node.type === 'audio';
 
+export type BatchUpload = { id: string; text: string } | { id: string; asset: FileAsset };
+export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: BatchUpload[]; order?: string[] }, 'batch'>;
+
+export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
+
 export type CanvasExport = Node<{ label: string; locked?: boolean; naming?: import('./exportNames').ExportNaming }, 'export'>;
 export const isCanvasExport = (node?: AppNode): node is CanvasExport => node?.type === 'export';
 export type CanvasRouter = Node<{ label: string; labelEdited?: boolean; locked?: boolean }, 'router'>;
@@ -86,6 +91,6 @@ export const isCanvasRouter = (node?: AppNode): node is CanvasRouter => node?.ty
 export type CanvasGroup = Node<{ label: string; color?: string; locked?: boolean }, 'canvas-group'>;
 export const isCanvasGroup = (node: AppNode | undefined): node is CanvasGroup => node?.type === 'canvas-group';
 
-export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
+export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
 
 export const isNodeLocked = (node: AppNode | undefined): boolean => Boolean(node && 'locked' in node.data && node.data.locked);

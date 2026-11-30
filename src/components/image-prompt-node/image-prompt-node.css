@@ -252,6 +252,35 @@
 .image-node-generate .image-node-icon { width: var(--control-lg); height: var(--control-lg); }
 .image-node-actions .image-node-generate:hover:enabled { background: transparent; }
 .image-node-actions .image-node-generate:disabled { color: var(--foreground-subtle); }
+.image-node-generate-group.is-batch,
+.image-node-generate-group.is-batch:not(.is-disabled):is(:hover, :focus-within) {
+  width: auto;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+.image-node-actions .image-node-generate.is-batch {
+  width: auto;
+  height: var(--control-lg);
+  gap: 6px;
+  padding-inline: 12px 14px;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--type-body-size);
+  line-height: 1;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.image-node-actions .image-node-generate.is-batch:hover:enabled {
+  background: var(--primary);
+  opacity: .9;
+}
+.image-node-actions .image-node-generate.is-batch:disabled {
+  color: var(--primary-foreground);
+  opacity: .5;
+}
 
 .image-node-tooltip-position {
   position: fixed;

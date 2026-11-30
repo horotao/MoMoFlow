@@ -1,3 +1,4 @@
+import { consumerBatch } from '../../nodes/batch';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useReactFlow, useStore } from '@xyflow/react';
@@ -35,22 +36,25 @@ function GenerationOptions({ nodeId }: { nodeId: string }) {
     const edge = state.edges.find(edge => edge.target === nodeId && edge.targetHandle === 'prompt');
     return edge ? resolveTextValue(edge.source, state.nodes as AppNode[], state.edges) : undefined;
   });
+  const batchPrompts = useStore(state => consumerBatch(nodeId, { nodes: state.nodes as AppNode[], edges: state.edges })?.entries
+    .map(entry => entry.item && 'text' in entry.item ? entry.item.text : undefined), (a, b) => a === b || Boolean(a && b && a.length === b.length && a.every((v, i) => v === b[i])));
   const referenceCount = useStore(state => state.edges.filter(edge => edge.target === nodeId && isImageInputHandle(edge.targetHandle)).length);
   const { updateNodeData } = useReactFlow<AppNode>();
   if (!data?.composer) return null;
-  return <ImageGenerationSettings data={data} prompt={data.inpaint ? undefined : upstreamPrompt} referenceCount={data.inpaint ? 1 : referenceCount} inpaintOnly={Boolean(data.inpaint)} onChange={patch => {
+  return <ImageGenerationSettings data={data} batchPrompts={batchPrompts} prompt={data.inpaint ? undefined : upstreamPrompt} referenceCount={data.inpaint ? 1 : referenceCount} inpaintOnly={Boolean(data.inpaint)} onChange={patch => {
     if (!data.inpaint) sunburstPreset.remember({ ...data, ...patch });
     updateNodeData(nodeId, patch);
   }} />;
 }
 
-export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, prompt, referenceCount = 0, className }: {
+export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, prompt, batchPrompts, referenceCount = 0, className }: {
   data: SunburstNode['data'];
   onChange: (patch: Partial<SunburstNode['data']>) => void;
   inpaintOnly?: boolean;
   className?: string;
   prompt?: string;
   referenceCount?: number;
+  batchPrompts?: (string | undefined)[];
 }) {
   const [modelOpen, setModelOpen] = useState(false);
   const [pinned, setPinned] = useState<ImagePromptModelId[]>(() => [...defaultPinnedImageModelIds]);
@@ -83,9 +87,12 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const seedreamResolution = seedream && !selection.autoSelect
     ? seedreamChoices.resolution.find(value => value === settings.resolution) : undefined;
   const seedreamPrice = seedreamResolution && seedreamOutputCredits[seedreamResolution];
-  const estimate = seedreamPrice !== undefined ? composer.quantity * (seedreamPrice + referenceCount * seedreamReferenceCredits)
-    : isGpt && (standard || channel === 'openai')
-    ? estimator(data, prompt ?? composer.prompt, referenceCount, composer.quantity) : undefined;
+  const prompts = batchPrompts ?? [prompt];
+  const count = composer.quantity * prompts.length;
+  const costs = isGpt && (standard || channel === 'openai')
+    ? prompts.map(text => estimator(data, text ?? prompt ?? composer.prompt, referenceCount, composer.quantity)) : undefined;
+  const estimate = seedreamPrice !== undefined ? count * (seedreamPrice + referenceCount * seedreamReferenceCredits)
+    : costs?.every(cost => cost !== undefined) ? costs.reduce((sum, cost) => sum + cost, 0) : undefined;
   const estimateLabel = estimate === undefined ? '按实际用量' : (standard || seedream)
     ? `≈${estimate.toLocaleString('en-US', { maximumFractionDigits: 4 })} 积分` : textCostLabel(estimate, true);
   const autoPrecharge = isGpt && standard && data.quality === 'auto';
@@ -94,8 +101,8 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const autoSize = standard ? '自动比例暂按当前分辨率的 1:1。' : '自动尺寸暂按 1024×1024。';
   const autoQuality = standard ? '自动画质按最高画质预扣，完成后按实际用量退差额。' : '自动画质暂按中等。';
   const estimateTip = seedreamPrice !== undefined
-    ? `APIMart 黄金价。每张输出 ${seedreamPrice} 积分，每次生成使用 ${referenceCount} 张参考图，每张参考图 ${seedreamReferenceCredits} 积分。共生成 ${composer.quantity} 张。`
-    : `${model?.name} 共 ${composer.quantity} 张，按${rate}估算。提示词按长度估算，${referenceCount} 张参考图按每张约 1536 tokens 计入。图片输出按尺寸与画质估算。${data.size === 'auto' ? autoSize : ''}${data.quality === 'auto' ? autoQuality : ''}实际费用以账单为准。`;
+    ? `APIMart 黄金价。每张输出 ${seedreamPrice} 积分，每次生成使用 ${referenceCount} 张参考图，每张参考图 ${seedreamReferenceCredits} 积分。共生成 ${count} 张。`
+    : `${model?.name} 共 ${count} 张，按${rate}估算。提示词按长度估算，${referenceCount} 张参考图按每张约 1536 tokens 计入。图片输出按尺寸与画质估算。${data.size === 'auto' ? autoSize : ''}${data.quality === 'auto' ? autoQuality : ''}实际费用以账单为准。`;
   const showBackground = !nano && !kling && !grok && (seedream || channel !== 'gpt-image-2.6-ext');
   const transparent = showBackground && settings.background === 'transparent';
   const automaticSize = Boolean(gptImageVariants[modelId]) && channel === 'openai' && composer.ratio === 'auto';

@@ -3,6 +3,7 @@ import { selectedImageResult } from './annotationGraph.ts';
 import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry.ts';
 import { composerAspectRatio } from './imageComposerSettings.ts';
 import { imageInputHandles } from './connectionRules.ts';
+import { batchSlots } from './batch.ts';
 import { portChoices, type ConnectionChoice } from './connectionRecommendations.ts';
 import { canvasOutputHandle } from './router.ts';
 import { isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
@@ -14,6 +15,7 @@ type SelectionChoice = ConnectionChoice & { links: SourceLink[] };
 
 function targetSlots(choice: ConnectionChoice) {
   switch (choice.handleId) {
+    case 'item-0': return batchSlots;
     case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;
     case 'audio-0': return videoAudioHandles;
     case 'video-0': return videoInputHandles.slice(0, videoCapabilities.seedance.videoMax);
@@ -27,11 +29,13 @@ export function selectionConnectionChoices(nodes: AppNode[], sourceIds: string[]
   const byId = new Map(nodes.map(node => [node.id, node]));
   const sources = sourceIds.map(id => {
     const node = byId.get(id);
-    const handleId = node?.type === 'router' ? 'out' : canvasOutputHandle(node) ?? null;
+    const handleId = node?.type === 'batch' ? 'batch' : node?.type === 'router' ? 'out' : canvasOutputHandle(node) ?? null;
     return { id, handleId, choices: portChoices({ direction: 'source', handleId }, node, edges, nodes) };
   });
+  if (sources.filter(source => source.handleId === 'batch').length > 1) return [];
   const result: SelectionChoice[] = [];
   for (const first of sources[0].choices) {
+    if (first.itemId === 'batch' && sources.some(s => s.handleId !== sources[0].handleId)) continue;
     const occupied = new Set<string | null>();
     const links: SourceLink[] = [];
     for (const source of sources) {

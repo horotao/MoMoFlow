@@ -1,3 +1,4 @@
+import { isCanvasBatch } from '../nodes/types.ts';
 import { isCanvasAudio, isCanvasVideo, isFileNode, isImageGeneratorNode, isInteractiveEditNode } from '../nodes/types.ts';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources.ts';
 import { hasLegacyImageGraph, migrateLegacyImageGraph } from './legacyImageMigration.ts';
@@ -51,6 +52,9 @@ export function mapAssets(nodes: AppNode[], map: (asset: FileAsset) => FileAsset
   };
   return nodes.map(node => {
 
+    if (isCanvasBatch(node)) return { ...node, data: { ...node.data,
+      uploads: node.data.uploads?.map(item => 'asset' in item ? { ...item, asset: visit(item.asset) } : item),
+    } };
     if (isFileNode(node)) {
       const { data } = node;
       return { ...node, data: {
@@ -64,6 +68,7 @@ export function mapAssets(nodes: AppNode[], map: (asset: FileAsset) => FileAsset
       audioHistory: node.data.audioHistory.map(result => result.asset ? { ...result, asset: visit(result.asset) } : result),
     } };
     if (isCanvasVideo(node)) return { ...node, data: { ...node.data, asset: node.data.asset ? visit(node.data.asset) : undefined,
+      ...(node.data.batchVideos && { batchVideos: node.data.batchVideos.map(visit) }),
       lastFrame: node.data.lastFrame ? visit(node.data.lastFrame) : undefined } };
     if (isInteractiveEditNode(node)) return { ...node, data: { ...node.data,
       baseImage: node.data.baseImage ? visit(node.data.baseImage) : undefined,

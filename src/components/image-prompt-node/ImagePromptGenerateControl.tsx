@@ -1,8 +1,9 @@
+import { BatchIcon } from '../BatchIcon';
 import { ImagePromptIcon } from './ImagePromptIcon';
 
 export function ImagePromptGenerateControl({
   quantity, onQuantityChange, canChangeQuantity, canSend, canExpand = canSend,
-  sendLabel, onSend, sendType = 'button', quantityRange = { min: 1, max: 20 },
+  sendLabel, onSend, sendType = 'button', quantityRange = { min: 1, max: 20 }, batchCount,
 }: {
   quantity: number;
   onQuantityChange: (quantity: number) => void;
@@ -13,10 +14,20 @@ export function ImagePromptGenerateControl({
   onSend?: () => void;
   sendType?: 'button' | 'submit';
   quantityRange?: { min: number; max: number };
+  batchCount?: number;
 }) {
   const { min, max } = quantityRange;
   function setQuantity(value: number) {
     onQuantityChange(Math.max(min, Math.min(max, Math.trunc(value) || min)));
+  }
+
+  if (batchCount !== undefined) {
+    return <div className={`image-node-generate-group is-batch${canSend ? '' : ' is-disabled'}`}>
+      <button className="image-node-generate is-batch" type={sendType} aria-label={`${sendLabel} (${batchCount}x)`} disabled={!canSend} onClick={onSend}>
+        <BatchIcon size={16} />
+        <span>Run {batchCount}x</span>
+      </button>
+    </div>;
   }
 
   return <div className={`image-node-generate-group${quantity > 1 ? ' is-expanded' : ''}${canExpand ? '' : ' is-disabled'}`}>

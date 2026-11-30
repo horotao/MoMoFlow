@@ -139,3 +139,37 @@
 .image-node-reference[data-sortable=true] .image-node-reference-thumbnail { cursor: grab; }
 .image-node-reference[data-dragging=true] { z-index: 2; }
 .image-node-reference[data-dragging=true] .image-node-reference-thumbnail { cursor: grabbing; }
+
+.image-node-reference[data-batch=true][data-expanded=true] .image-node-reference-card {
+  padding-right: 14px;
+}
+.image-node-reference[data-batch=true] .image-node-reference-media {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.image-node-reference-batch-icon {
+  flex: none;
+  pointer-events: none;
+}
+.image-node-reference-batch-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  box-shadow: var(--shadow-overlay);
+  color: var(--foreground);
+  font-size: var(--type-micro-size);
+  line-height: 1;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

@@ -1,3 +1,6 @@
+import { useBatchReference } from './useBatchReference';
+import { assetResources } from './assetResources';
+import { batchBindings, batchGraph } from './batch';
 import { routedEdges } from './router.ts';
 import { useCanvasMentions } from './CanvasMentionContext';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +33,7 @@ interface TextBatchState {
 }
 
 export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<CanvasText>) {
+  const batchReference = useBatchReference(id);
   const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
   const edges = routedEdges(useEdges());
   const mentions = useCanvasMentions(id);
@@ -63,6 +67,7 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
   const occupied = new Set(references.map(edge => edge.targetHandle));
   const available = imageInputHandles.find(handle => !occupied.has(handle));
   const connectedText = edges.some(edge => edge.target === id && edge.targetHandle === 'text');
+  const batchTextEdge = batchReference && edges.find(edge => edge.id === batchReference.id && edge.targetHandle === 'text');
   const connectable = isConnectable && !data.locked;
   useLayoutEffect(() => { internals(id); }, [id, internals, connectedText, references.length, available]);
   useEffect(() => () => { request.current?.abort(); clearTimeout(revealTimer.current); }, []);
@@ -104,24 +109,47 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
   }, [id]);
   async function generate(fromSelection = false) {
     if (request.current || batch || data.locked) return;
-    let plan;
-    try { plan = textGenerationInput(id, getNodes(), getEdges()); }
+    let plans: ReturnType<typeof textGenerationInput>[];
+    try {
+      const graph = { nodes: getNodes(), edges: routedEdges(getEdges()) };
+      plans = batchBindings(id, graph).map(binding => {
+        const item = batchGraph(graph, binding);
+        return textGenerationInput(id, item.nodes, item.edges);
+      });
+    }
     catch (error) { setError(error instanceof Error ? error.message : '请检查输入。'); return; }
     const controller = new AbortController();
     request.current = controller;
     const previousHistory = history;
     const prompt = composer.prompt;
-    const { quantity, ...input } = plan;
-    const ids = Array.from({ length: quantity }, () => crypto.randomUUID());
+    const { quantity, ...input } = plans[0];
+    const release = assetResources.retain(plans.flatMap(plan => plan.images));
+    const ids = Array.from({ length: quantity * plans.length }, () => crypto.randomUUID());
+    const promptFor = (index: number) => (batchTextEdge ? plans[Math.floor(index / quantity)]?.prompt : undefined) ?? prompt;
     const initial: TextBatchState = { id: crypto.randomUUID(), prompt, model: input.model, previousResultId: active?.id,
       settings: { reasoningEffort: input.reasoningEffort, webSearch: input.webSearch },
-      items: ids.map(id => ({ id, state: 'queued', text: '' })) };
+      items: ids.map((itemId, index) => ({ id: itemId, state: 'queued', text: '', prompt: promptFor(index) })) };
     follow.current = true;
     clearTimeout(revealTimer.current); setRevealingResult(undefined);
     setError(''); viewing.current = undefined; setViewing(undefined); setBatch(initial);
     try {
-      const execute = await prepareTextRequest(input, controller.signal);
-      const items = await runTextBatch(ids, prompt, execute, controller.signal, {
+      const executors = new Map<number, ReturnType<typeof prepareTextRequest>>();
+      const execute = async (signal: AbortSignal, onText: (text: string) => void, index: number) => {
+        const group = Math.floor(index / quantity);
+        let prepared = executors.get(group);
+        if (!prepared) {
+          const { model, prompt, images, reasoningEffort, webSearch } = plans[group];
+          prepared = prepareTextRequest({ model, prompt, images, reasoningEffort, webSearch }, signal);
+          executors.set(group, prepared);
+        }
+        return (await prepared)(signal, onText);
+      };
+      const preservePrompt = Boolean(batchTextEdge);
+      const applySelection = (current: CanvasText['data'], result: Parameters<typeof selectTextResult>[1]) => {
+        const selected = selectTextResult(current, result);
+        return preservePrompt ? { ...selected, textComposer: { ...selected.textComposer, prompt: current.textComposer.prompt, mentions: current.textComposer.mentions } } : selected;
+      };
+      const items = await runTextBatch(ids, promptFor, execute, controller.signal, {
         onChange: items => {
           if (request.current === controller && !controller.signal.aborted) setBatch({ ...initial, items });
         },
@@ -134,10 +162,12 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
           }
           // React Flow may publish getNode() a frame later. Functional node
           // updates keep simultaneous completions from overwriting siblings.
-          setNodes(nodes => nodes.map(node => node.id === id && isCanvasTextNode(node) ? {
-            ...node, data: { ...node.data, ...completeTextBatchResult({ ...node.data,
-              textHistory: node.data.textHistory?.length ? node.data.textHistory : previousHistory }, result, ids, select) },
-          } : node));
+          setNodes(nodes => nodes.map(node => {
+            if (node.id !== id || !isCanvasTextNode(node)) return node;
+            const next = completeTextBatchResult({ ...node.data,
+              textHistory: node.data.textHistory?.length ? node.data.textHistory : previousHistory }, result, ids, select);
+            return { ...node, data: { ...node.data, ...next, ...(select ? applySelection(node.data, result) : {}) } };
+          }));
         },
       });
       if (controller.signal.aborted || !getNode(id)) return;
@@ -152,7 +182,7 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
         let finished = node.data;
         for (const result of completed) finished = { ...finished, ...completeTextBatchResult(finished, result, ids, false) };
         const result = completed.find(result => result.id === finalResultId) ?? textHistory(finished).find(result => result.id === finalResultId);
-        return { ...node, data: { ...finished, ...(result ? selectTextResult(finished, result) : {}) } };
+        return { ...node, data: { ...finished, ...(result ? applySelection(finished, result) : {}) } };
       }));
       if (fromSelection) flushSync(finish);
       else finish();
@@ -163,6 +193,7 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
     } catch (error) {
       if (!controller.signal.aborted) { setBatch(null); setError(error instanceof Error ? error.message : '文本生成失败，请检查网络后手动重试。'); }
     } finally {
+      release();
       if (request.current === controller) request.current = undefined;
     }
   }
@@ -189,11 +220,14 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
         estimatedSeconds: 20, progress: item.state === 'queued' ? 0 : undefined }} fillOnly /></div>
       : item.error ? <span title={item.error}><ImagePromptIcon name="info" /></span> : <ImagePromptIcon name="history-text" /> })) ?? []),
   ];
+  const displayedPrompt = batchTextEdge
+    ? ((item ? (item.result?.prompt ?? item.prompt) : active?.prompt) || batchReference?.prompt || '')
+    : composer.prompt;
   const format = composer.format;
   const model = textModelDisplay(composer.selection);
   const controls = { locked: Boolean(data.locked), onLockedChange: (locked: boolean) => updateNodeData(id, { locked }) };
   return <div className="canvas-image-mount canvas-text-mount" style={{ width: 384, height: 384 }}>
-    <ImagePromptNode kind="text" {...controls} title={data.label || 'Text'} modelLabel={model.label} modelBrand={model.brand}
+    <ImagePromptNode batchReference={batchReference} kind="text" {...controls} title={data.label || 'Text'} modelLabel={model.label} modelBrand={model.brand}
       onTitleChange={label => {
         const node = getNode(id);
         if (node && !isNodeLocked(node)) updateNodeData(id, { label });
@@ -201,9 +235,9 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
       selected={selected} onSelectedChange={value => {
         if (selected !== value) setNodes(nodes => nodes.map(node => node.id === id ? { ...node, selected: value } : value ? { ...node, selected: false } : node));
       }}
-      promptMentions={composer.mentions} mentionCandidates={mentions.candidates} onMentionEdit={mentions.onEdit}
-      prompt={composer.prompt} onPromptChange={prompt => edit({ prompt })} suggestion="Short film logline and synopsis"
-      quantity={composer.quantity} onQuantityChange={quantity => edit({ quantity })} onGenerate={() => { void generate(); }} onCancelGeneration={cancel} canGenerateWithoutPrompt={connectedText}
+      promptMentions={batchTextEdge ? [] : composer.mentions} mentionCandidates={mentions.candidates} onMentionEdit={batchTextEdge ? undefined : mentions.onEdit}
+      prompt={displayedPrompt} promptReadOnly={Boolean(batchTextEdge)} onPromptChange={prompt => edit({ prompt })} suggestion="Short film logline and synopsis"
+      quantity={composer.quantity} onQuantityChange={quantity => edit({ quantity })} onGenerate={() => { void generate(); }} onCancelGeneration={cancel} canGenerateWithoutPrompt={connectedText && !batchTextEdge}
       textFormat={format} onTextFormatChange={format => edit({ format })}
       generation={showingRun ? generation : null}
       variants={variants} activeVariant={Math.max(0, variants.findIndex(variant => variant.id === outputId))}
@@ -215,8 +249,12 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
         viewing.current = variant.id; setViewing(variant.id);
         const batchItem = batch?.items.find(item => item.id === variant.id);
         const result = history.find(result => result.id === variant.id) ?? batchItem?.result;
-        if (result) setNodes(nodes => nodes.map(node => node.id === id && isCanvasTextNode(node)
-          ? { ...node, data: { ...node.data, ...selectTextResult(node.data, result) } } : node));
+        if (result) setNodes(nodes => nodes.map(node => {
+          if (node.id !== id || !isCanvasTextNode(node)) return node;
+          const next = selectTextResult(node.data, result);
+          return { ...node, data: { ...node.data, ...next,
+            ...(batchTextEdge ? { textComposer: { ...next.textComposer, prompt: node.data.textComposer.prompt, mentions: node.data.textComposer.mentions } } : {}) } };
+        }));
         else if (batch) {
           follow.current = true;
           setNodes(nodes => nodes.map(node => {

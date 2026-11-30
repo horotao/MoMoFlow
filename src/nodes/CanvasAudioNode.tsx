@@ -1,3 +1,6 @@
+import { useBatchReference } from './useBatchReference';
+import { batchBindings, batchGraph } from './batch';
+import type { CanvasBatch } from './types';
 import { routedEdges } from './router.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,7 +23,8 @@ import { usePublishNodeGeneration } from './visibleCanvasText';
 import './CanvasAudioNode.css';
 
 export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps<CanvasAudio>) {
-  const { getNode, getEdges, updateNodeData, setNodes, setEdges } = useReactFlow<AppNode>();
+  const batchReference = useBatchReference(id);
+  const { getNodes, getNode, getEdges, updateNodeData, setNodes, setEdges } = useReactFlow<AppNode>();
   const canvas = useStore(state => state.domNode);
   const hideTools = useStore(state => state.userSelectionActive || state.nodes.filter(n => n.selected).length > 1 || (!selected && state.transform[2] <= .14));
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null);
@@ -38,8 +42,8 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
   const busy = startedAt !== null;
   const edges = routedEdges(useEdges());
   const edge = edges.find(e => e.target === id && e.targetHandle === 'prompt');
-  const source = useNodesData<CanvasText>(edge?.source ?? '');
-  const prompt = edge ? source?.type === 'text' ? textOutputValue(source.data) : '' : composer.prompt;
+  const source = useNodesData<CanvasText | CanvasBatch>(edge?.source ?? '');
+  const prompt = edge ? source?.type === 'batch' ? (batchReference?.prompt ?? '') : source?.type === 'text' ? textOutputValue(source.data) : '' : composer.prompt;
   const connectable = isConnectable && !locked;
   usePublishNodeGeneration(id, busy);
   const stop = useCallback(() => {
@@ -55,10 +59,18 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
     const node = getNode(id);
     if (!isCanvasAudio(node) || node.data.locked || pending.current) return false;
     const config = node.data.audioComposer ?? defaultAudioComposer;
-    const input = routedEdges(getEdges()).find(e => e.target === id && e.targetHandle === 'prompt');
-    const upstream = input && getNode(input.source);
-    const submitted = input ? upstream && isCanvasTextNode(upstream) ? textOutputValue(upstream.data) : '' : config.prompt;
-    if (!submitted.trim()) return false;
+    let prompts: string[];
+    try {
+      const graph = { nodes: getNodes(), edges: routedEdges(getEdges()) };
+      prompts = batchBindings(id, graph).map(binding => {
+        const item = batchGraph(graph, binding);
+        const input = item.edges.find(e => e.target === id && e.targetHandle === 'prompt');
+        const source = input && item.nodes.find(n => n.id === input.source);
+        const prompt = input ? source && isCanvasTextNode(source) ? textOutputValue(source.data) : '' : config.prompt;
+        if (!prompt.trim()) throw new Error('请先填写音乐描述。');
+        return prompt;
+      });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : '请检查输入。'); return false; }
     if (!Number.isInteger(config.quantity) || config.quantity < 1 || config.quantity > 20) {
       setError('生成数量须为 1–20 之间的整数。');
       return false;
@@ -77,11 +89,13 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
         && (current.data.activeAudioId === originalId || (firstId !== undefined && current.data.activeAudioId === firstId));
     }
     try {
-      for (let i = 0; i < config.quantity; i++) {
+      const total = prompts.length * config.quantity;
+      for (let i = 0; i < total; i++) {
+        const submitted = prompts[Math.floor(i / config.quantity)];
         if (!stillCurrent()) return false;
         task.current = undefined;
         await generateSunoAudio(submitted, config.suno ?? defaultSunoOptions, controller.signal,
-          taskId => { task.current = taskId; }, fraction => setProgress((i + fraction) / config.quantity), result => {
+          taskId => { task.current = taskId; }, fraction => setProgress((i + fraction) / total), result => {
             if (!stillCurrent()) {
               assetResources.discard([result.asset.url]);
               throw new Error('节点状态已改变，已停止接收生成结果。');
@@ -94,7 +108,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
                 audioHistory: [...(current.data.audioHistory ?? []), result], activeAudioId };
             });
           });
-        setProgress((i + 1) / config.quantity);
+        setProgress((i + 1) / total);
       }
       return true;
     } catch (cause) {
@@ -103,7 +117,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
     } finally {
       if (pending.current === controller) { pending.current = undefined; setStartedAt(null); }
     }
-  }, [id, getNode, getEdges, updateNodeData]);
+  }, [id, getNode, getNodes, getEdges, updateNodeData]);
   useEffect(() => {
     function start(event: Event) {
       const detail = (event as CustomEvent<ComposerRunRequest>).detail;
@@ -120,7 +134,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
   }
   const settings = { composer, disabled: locked || busy, edit };
   return <div ref={mount} className="canvas-image-mount" style={canvasImageSize('1:1')}>
-    <ImagePromptNode kind="audio" className="canvas-audio-node" title={data.label} locked={locked} selected={selected}
+    <ImagePromptNode batchReference={batchReference} kind="audio" className="canvas-audio-node" title={data.label} locked={locked} selected={selected}
       modelLabel={audioModel.name} modelBrand={audioModel.brand}
       onTitleChange={label => { if (!locked) updateNodeData(id, { label }); }}
       onSelectedChange={value => { if (value !== selected) setNodes(nodes => nodes.map(node => node.id === id

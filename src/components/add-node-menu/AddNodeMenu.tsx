@@ -1,6 +1,7 @@
 import { ClipboardPaste, Download, Merge } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { BatchIcon } from '../BatchIcon';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
 import { ScrollArea } from '../ui/scroll-area';
 import './add-node-menu.css';
@@ -34,7 +35,8 @@ const icons = {
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'export' | 'router' }) {
+function Icon({ name }: { name: keyof typeof icons | 'export' | 'router' | 'batch' }) {
+  if (name === 'batch') return <BatchIcon size={14} />;
   if (name === 'export') return <Download size={14} aria-hidden="true" />;
   if (name === 'router') return <Merge size={14} style={{ rotate: '90deg' }} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;
@@ -59,18 +61,25 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   const actions = canvasActions ? canvasEntries.filter(entry => (entry.type + entry.label + entry.description).toLowerCase().includes(term)) : [];
   const filtered = rows.filter(entry => `${entry.type} ${entry.label} ${entry.description}`.toLowerCase().includes(term));
   const exportInActions = Boolean(canvasActions);
-  const topNodes = exportInActions ? filtered.filter(entry => entry.type !== 'export') : filtered;
+  const isUtilityNode = (type: AddNodeType) => type === 'batch' || type === 'router';
+  const topNodes = filtered.filter(entry => !isUtilityNode(entry.type) && (!exportInActions || entry.type !== 'export'));
+  const utilityNodes = filtered.filter(entry => isUtilityNode(entry.type));
   const exportEntry = exportInActions ? filtered.find(entry => entry.type === 'export') : undefined;
   const importAction = actions.find(entry => entry.type === 'import');
   const pasteAction = actions.find(entry => entry.type === 'paste');
-  const hasBottomGroup = Boolean(importAction || exportEntry || pasteAction);
+  const hasActionGroup = Boolean(importAction || exportEntry || pasteAction);
+  const hasUtilityGroup = utilityNodes.length > 0;
   const width = Math.min(352, Math.max(0, viewport.width - 16));
   const nodeHeight = topNodes.length ? 8 + topNodes.length * 48 : 0;
-  const actionHeight = hasBottomGroup
+  const actionHeight = hasActionGroup
     ? 8 + (importAction ? 48 : 0) + (exportEntry ? 48 : 0) + (pasteAction ? 48 : 0)
     : 0;
-  const divider = topNodes.length > 0 && hasBottomGroup;
-  const height = nodeHeight || actionHeight ? 46 + nodeHeight + actionHeight + Number(divider) : 110;
+  const utilityHeight = hasUtilityGroup ? 8 + utilityNodes.length * 48 : 0;
+  const actionDivider = topNodes.length > 0 && hasActionGroup;
+  const utilityDivider = (topNodes.length > 0 || hasActionGroup) && hasUtilityGroup;
+  const height = nodeHeight || actionHeight || utilityHeight
+    ? 46 + nodeHeight + actionHeight + utilityHeight + Number(actionDivider) + Number(utilityDivider)
+    : 110;
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const left = Math.max(8, Math.min(position.x, viewport.width - width - 8));
   const top = Math.max(8, Math.min(position.y, viewport.height - Math.min(height, viewport.height - 16) - 8));
@@ -202,6 +211,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
           else if (importAction) selectAction(importAction.type);
           else if (exportEntry) select(exportEntry);
           else if (pasteAction) selectAction(pasteAction.type);
+          else if (utilityNodes[0]) select(utilityNodes[0]);
         }} />
       <button type="button" aria-label="清空搜索" className="flora-add-node-clear" style={{ visibility: query ? 'visible' : 'hidden' }} onClick={() => { changeQuery(''); search.current?.focus(); }}><Icon name="close" /></button>
     </div>
@@ -209,13 +219,17 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
       {topNodes.length > 0 && <div role="group" className="flora-add-node-group">
         {topNodes.map(renderNodeRow)}
       </div>}
-      {divider && <div role="separator" className="flora-add-node-divider" />}
-      {hasBottomGroup && <div role="group" aria-label="画布操作" className="flora-add-node-group">
+      {actionDivider && <div role="separator" className="flora-add-node-divider" />}
+      {hasActionGroup && <div role="group" aria-label="画布操作" className="flora-add-node-group">
         {importAction && renderActionRow(importAction)}
         {exportEntry && renderNodeRow(exportEntry)}
         {pasteAction && renderActionRow(pasteAction)}
       </div>}
-      {!topNodes.length && !hasBottomGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
+      {utilityDivider && <div role="separator" className="flora-add-node-divider" />}
+      {hasUtilityGroup && <div role="group" aria-label="流程工具" className="flora-add-node-group">
+        {utilityNodes.map(renderNodeRow)}
+      </div>}
+      {!topNodes.length && !hasActionGroup && !hasUtilityGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
     </ScrollArea>
   </div>, document.body);
 }

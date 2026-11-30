@@ -1,3 +1,5 @@
+import { useBatchReference } from './useBatchReference';
+import type { CanvasBatch } from './types';
 import { useNodeCommand } from './nodeCommands';
 import { routedEdges } from './router.ts';
 import { useCanvasImageReplacement } from './useCanvasImageReplacement';
@@ -14,7 +16,7 @@ import { ImagePromptToolbar } from '../components/image-prompt-node/ImagePromptT
 import { ImageAssetPreview } from '../components/image-prompt-node/ImageAssetPreview';
 import { sunburstPreset } from '../components/imageNodePresets';
 import { useModelTasks } from '../components/useModelTasks';
-import { isActiveTask, type PreviewTask } from './taskQueue';
+import { imageTaskRequest, isActiveTask, type PreviewTask } from './taskQueue';
 import { downloadAsset } from './fileMedia';
 import { savedImagePrompt } from './generationRecord';
 import { imageInputHandles, isImageInputHandle } from './connectionRules';
@@ -89,6 +91,7 @@ export function CanvasImageNode({ id, data, selected, isConnectable }: NodeProps
 function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   id: string; data: CanvasImage['data']; edges: Edge[]; connectable: boolean; chrome: CanvasImageChrome;
 }) {
+  const batchReference = useBatchReference(id);
   const { composer, inpaint: inpaintInput } = data;
   const mentions = useCanvasMentions(id);
   const { setEdges, getNode, updateNodeData } = useReactFlow<AppNode>();
@@ -124,10 +127,9 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     .sort((a, b) => imageInputHandles.indexOf(a.targetHandle ?? '') - imageInputHandles.indexOf(b.targetHandle ?? '')), [edges, id]);
   const incoming = useMemo(() => textReferenceEdges(id, edges), [edges, id]);
   const referenceSources = useMemo(() => incoming.map(edge => edge.source), [incoming]);
-  const sourceNodes = useNodesData<CanvasImage | CanvasText>(referenceSources);
+  const sourceNodes = useNodesData<CanvasImage | CanvasText | CanvasBatch>(referenceSources);
   const promptEdge = incoming.find(edge => edge.targetHandle === 'prompt');
   const promptSource = sourceNodes.find(node => node.id === promptEdge?.source);
-  const prompt = promptEdge ? promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const inputs = references.map(edge => {
     const source = sourceNodes.find(node => node.id === edge.source);
     const asset = source?.type === 'sunburst' ? selectedImageResult(source) : undefined;
@@ -141,6 +143,8 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   for (const asset of results) if (asset.generation?.taskId) lastResultByTask.set(asset.generation.taskId, asset.id);
   const chosenAssetId = chosen && (lastResultByTask.get(chosen) ?? chosen);
   const active = results.find(asset => asset.id === chosenAssetId) ?? results.find(asset => asset.id === data.activeResultId) ?? results[results.length - 1];
+  const batchPrompt = (task ? imageTaskRequest(task)?.prompt : active ? savedImagePrompt(active) : undefined) ?? batchReference?.prompt ?? '';
+  const prompt = promptEdge ? promptSource?.type === 'batch' ? batchPrompt : promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const crop = useCanvasImageCrop(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0);
   const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
   const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || maskedEdit.active);
@@ -226,7 +230,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, showToolbar, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode {...controls} {...frame} editModeLabel={maskedEdit.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
+    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}

@@ -1,3 +1,4 @@
+import { isCanvasBatch } from './types.ts';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isCanvasAudio, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from './types';
 
@@ -18,6 +19,7 @@ export function useNodeCommand(id: string | null, command: 'rename' | 'replace' 
 }
 
 export function hasNodeContents(node: AppNode) {
+  if (isCanvasBatch(node)) return Boolean(node.data.uploads?.length);
   if (isCanvasImageNode(node)) return Boolean(node.data.results?.length || node.data.composer.prompt);
   if (isCanvasTextNode(node)) return Boolean(node.data.text || node.data.textHistory?.length || node.data.textComposer.prompt);
   if (isCanvasVideo(node)) return Boolean(node.data.asset || node.data.lastFrame || node.data.videoComposer?.prompt);
@@ -26,11 +28,12 @@ export function hasNodeContents(node: AppNode) {
 
 export function clearNodeContents(node: AppNode): AppNode {
   if (isNodeLocked(node) || !hasNodeContents(node)) return node;
+  if (isCanvasBatch(node)) return { ...node, data: { ...node.data, uploads: [] } };
   if (isCanvasImageNode(node)) return { ...node, data: { ...node.data, results: [], activeResultId: undefined,
     sourceSignature: undefined, annotations: undefined, composer: { ...node.data.composer, prompt: '', mentions: undefined } } };
   if (isCanvasTextNode(node)) return { ...node, data: { ...node.data, text: '', content: undefined, textHistory: [],
     textGeneration: undefined, activeTextResultId: undefined, textComposer: { ...node.data.textComposer, prompt: '', mentions: undefined } } };
-  if (isCanvasVideo(node)) return { ...node, data: { ...node.data, asset: undefined, lastFrame: undefined,
+  if (isCanvasVideo(node)) return { ...node, data: { ...node.data, asset: undefined, batchVideos: undefined, lastFrame: undefined,
     videoComposer: node.data.videoComposer && { ...node.data.videoComposer, prompt: '', mentions: undefined } } };
   if (isCanvasAudio(node)) return { ...node, data: { ...node.data, audioHistory: [], activeAudioId: undefined,
     audioComposer: node.data.audioComposer && { ...node.data.audioComposer, prompt: '' } } };

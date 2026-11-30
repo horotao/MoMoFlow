@@ -1,3 +1,4 @@
+import { batchBindings, batchGraph, type BatchBinding } from './batch.ts';
 import { routedEdges } from './router.ts';
 import { grokImageModel } from './grokImage.ts';
 import { annotationOutput, storedAnnotationResult } from './annotationGraph.ts';
@@ -25,10 +26,11 @@ export type ExecutionIO = {
   patch: (id: string, data: Record<string, unknown>, publishImmediately?: boolean) => void;
   onImageGenerated?: (prompt: string) => Promise<void>;
 };
-type Root = { refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
+type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
 type Flight = { nodeId: string; tasks: string[]; controller: AbortController; consumers: Set<AbortSignal>; promise: Promise<Record<string, unknown>> };
 type ModelAttempt = { prepared: PreviewTask; signature: string };
 type RunOptions = {
+  retry?: { batchBinding?: BatchBinding };
   existingImagesOnly?: boolean;
   additions?: { sourceId: string; graph: ExecutionGraph; publish: () => void };
 };
@@ -83,7 +85,7 @@ export class WorkflowExecution {
     const graph = { ...snapshot, edges: routedEdges(snapshot.edges) };
     this.graph = graph;
     for (const root of this.roots) {
-      try { if (graphGuard({ ...graph, refreshImages: root.refreshImages }, root.id, true) !== root.guard) root.controller.abort('输入或输出选择已变化，请重新运行。'); }
+      try { if (graphGuard({ ...batchGraph(graph, root.binding), refreshImages: root.refreshImages }, root.id, true) !== root.guard) root.controller.abort('输入或输出选择已变化，请重新运行。'); }
       catch { root.controller.abort('依赖节点已删除或连接失效。'); }
     }
   }
@@ -91,11 +93,12 @@ export class WorkflowExecution {
     this.graph = { ...this.graph, nodes: this.graph.nodes.map(node => node.id === id ? { ...node, data: { ...node.data, ...data } } as AppNode : node) };
     // Only an engine-owned successful commit advances edit guards. Cancelled
     // roots stay cancelled, even when undo later restores the same input hash.
-    for (const root of this.roots) if (!root.controller.signal.aborted) root.guard = graphGuard({ ...this.graph, refreshImages: root.refreshImages }, root.id, true);
+    for (const root of this.roots) if (!root.controller.signal.aborted) root.guard = graphGuard({ ...batchGraph(this.graph, root.binding), refreshImages: root.refreshImages }, root.id, true);
     this.io.patch(id, data, publishImmediately);
   }
   private graphFor(root: Root): ExecutionGraph {
-    const graph = { ...this.graph, refreshImages: root.refreshImages, nodes: this.graph.nodes.map(node => {
+    const projected = batchGraph(this.graph, root.binding);
+    const graph = { ...projected, refreshImages: root.refreshImages, nodes: projected.nodes.map(node => {
       const output = root.outputs.get(node.id);
       if (!output) return node;
       const results = output.results as FileAsset[] | undefined;
@@ -118,7 +121,7 @@ export class WorkflowExecution {
       return snapshot ? { ...asset, url: snapshot.url, contentHash: snapshot.contentHash ?? asset.contentHash } : asset;
     }) };
   }
-  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions }: RunOptions = {}) {
+  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions, retry }: RunOptions = {}) {
     if (this.stopped) throw new Error('执行器已关闭。');
     const requested = new Set(ids);
     if (!requested.size) return Promise.resolve(false);
@@ -132,16 +135,26 @@ export class WorkflowExecution {
     const refreshImages = new Set(graph.nodes.filter(node => isImageGeneratorNode(node)
       && (!selectedResult(node) || targets.includes(node.id) || running.has(node.id))).map(node => node.id));
     const plannedGraph = { ...graph, refreshImages, existingImagesOnly };
-    preflight(plannedGraph, targets, runs);
+    const bindings = targets.flatMap(id => {
+      if (!retry) return batchBindings(id, graph).map(binding => ({ id, binding }));
+      if (!retry.batchBinding && graph.edges.some(e => e.target === id && e.sourceHandle === 'batch')) {
+        throw new Error('节点已接入 Batch，请从节点启动新的批次。');
+      }
+      return [{ id, binding: retry.batchBinding }];
+    });
+    if (bindings.some(plan => plan.binding)) {
+      for (const { id, binding } of bindings) preflight(batchGraph(plannedGraph, binding), [id], runs);
+    } else preflight(plannedGraph, targets, runs);
     const batchId = crypto.randomUUID();
-    const planned = targets.map(id => {
+    const planned = bindings.map(({ id, binding }) => {
       const node = graph.nodes.find(item => item.id === id)!;
-      const firstTask = this.placeholder(node, batchId, Boolean(additions));
+      const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions)), batchBinding: binding });
+      const firstTask = placeholder();
       const tasks = firstTask.model === klingImageModel ? [firstTask]
-        : [firstTask, ...Array.from({ length: runs - 1 }, () => this.placeholder(node, batchId, Boolean(additions)))];
+        : [firstTask, ...Array.from({ length: runs - 1 }, placeholder)];
       const root: Root = {
-        refreshImages, existingImagesOnly, id, sourceId, batchId, tasks: tasks.map(task => task.id),
-        controller: new AbortController(), guard: graphGuard(plannedGraph, id, true),
+        binding, refreshImages, existingImagesOnly, id, sourceId, batchId, tasks: tasks.map(task => task.id),
+        controller: new AbortController(), guard: graphGuard(batchGraph(plannedGraph, binding), id, true),
         memo: new Map(), remote: new Map(), outputs: new Map(), releases: [],
       };
       return { root, tasks };

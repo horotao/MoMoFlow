@@ -6,6 +6,7 @@ import type { KlingImageRequest } from './klingImage';
 import { imageModelName } from './imageMetadata.ts';
 export type TaskState = 'Queued' | 'Running' | 'Done' | 'Cancelled' | 'Failed' | 'TimedOut';
 export type PreviewTask = {
+  batchBinding?: import('./batch').BatchBinding;
   id: string; batchId: string; nodeId: string; model: string; createdAt: number;
   grokImageRequest?: GrokImageRequest;
   imageRequest?: SunburstRequest; nanoBananaRequest?: NanoBananaRequest; seedreamRequest?: SeedreamRequest; klingImageRequest?: KlingImageRequest;

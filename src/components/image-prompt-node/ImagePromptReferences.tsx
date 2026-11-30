@@ -2,12 +2,14 @@ import { useState, type Dispatch, type SetStateAction, type ReactEventHandler } 
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { useReducedMotion } from 'motion/react';
+import { BatchIcon } from '../BatchIcon';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import './image-prompt-references.css';
 
 export type ImagePromptReference = {
   id: string;
   name: string;
+  batchCount?: number;
   videoImageRole?: 'First' | 'Last' | 'Ref';
   url?: string;
   kind?: 'image' | 'text' | 'video' | 'audio';
@@ -83,14 +85,15 @@ function SortableReference({ reference, expanded, setExpanded, keyboard, setKeyb
     id: reference.id, disabled, transition: reduceMotion || keyboard ? null : { duration: 200, easing: 'ease' },
   });
   const open = expanded === reference.id || isDragging;
+  const isBatch = reference.batchCount !== undefined;
   const text = reference.kind === 'text';
   const role = reference.videoImageRole;
   const roleLabel = role === 'Ref' ? 'Reference' : role && `${role} frame`;
-  const label = roleLabel ?? (text ? '参考文本' : reference.kind === 'audio' ? '参考音频' : reference.kind === 'video' ? '参考视频' : '参考图');
+  const label = roleLabel ?? (isBatch ? 'Batch' : text ? '参考文本' : reference.kind === 'audio' ? '参考音频' : reference.kind === 'video' ? '参考视频' : '参考图');
   // dnd kit measures screen pixels; CSS transforms inside a zoomed canvas use canvas units.
   const zoom = scale ?? 'var(--canvas-zoom, 1)';
   const translate = transform ? `translate3d(calc(${transform.x}px / ${zoom}), calc(${transform.y}px / ${zoom}), 0)` : undefined;
-  return <li ref={setNodeRef} {...listeners} className="image-node-reference" data-kind={reference.kind ?? 'image'} data-expanded={open}
+  return <li ref={setNodeRef} {...listeners} className="image-node-reference" data-kind={reference.kind ?? 'image'} data-batch={isBatch || undefined} data-expanded={open}
     data-sortable={!disabled} data-dragging={isDragging} style={{ transform: translate, transition }}
     onPointerEnter={event => {
       if (event.pointerType === 'mouse' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -138,7 +141,7 @@ function SortableReference({ reference, expanded, setExpanded, keyboard, setKeyb
             setExpanded(open ? null : reference.id);
           }
         }}>
-        <span className="image-node-reference-media">{text ? <svg className="image-node-reference-text-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <span className="image-node-reference-media">{isBatch ? <BatchIcon size={18} className="image-node-reference-batch-icon" /> : text ? <svg className="image-node-reference-text-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6" />
         </svg> : reference.kind === 'audio' ? <ImagePromptIcon name="audio" /> : reference.kind === 'video' ? reference.url ? <video src={reference.url} muted playsInline preload="metadata" /> : <ImagePromptIcon name="video" /> : reference.url
           ? <img key={reference.url} src={reference.url} alt="" draggable={false} onLoad={reference.onLoad} />
@@ -147,8 +150,9 @@ function SortableReference({ reference, expanded, setExpanded, keyboard, setKeyb
       </button>
       <span className="image-node-reference-details" aria-hidden={!open}>
         <span className="image-node-reference-name" title={reference.name}>{reference.name}</span>
-        <span className="image-node-reference-type">{roleLabel ?? (text ? 'Text' : reference.kind === 'audio' ? 'Audio' : reference.kind === 'video' ? 'Video' : reference.url ? 'Image' : '等待上游图片')}</span>
+        <span className="image-node-reference-type">{roleLabel ?? (isBatch ? 'Batch' : text ? 'Text' : reference.kind === 'audio' ? 'Audio' : reference.kind === 'video' ? 'Video' : reference.url ? 'Image' : '等待上游图片')}</span>
       </span>
+      {isBatch && <span className="image-node-reference-batch-count">{reference.batchCount}</span>}
       {onRemove && <button type="button" className="image-node-reference-remove" aria-label={`移除${label}：${reference.name}`}
         aria-hidden={!open} disabled={!open}
         onPointerDown={event => event.stopPropagation()}

@@ -22,7 +22,11 @@ export function selectedGenerationNodes(nodes: AppNode[]) {
 export function runGenerationSelection(ids: string[], edges: Edge[], start: (id: string) => Promise<boolean>,
   runs = new Map<string, Promise<boolean>>()) {
   const prerequisites = new Map(ids.map(id => [id, new Set<string>()]));
-  for (const { source, target } of routedEdges(edges)) {
+  const routed = routedEdges(edges);
+  for (const { source, sourceHandle, target } of routed) {
+    if (sourceHandle === 'batch' && prerequisites.has(target)) {
+      for (const input of routed) if (input.target === source && prerequisites.has(input.source)) prerequisites.get(target)!.add(input.source);
+    }
     if (prerequisites.has(source)) prerequisites.get(target)?.add(source);
   }
   const scheduled: string[] = [];

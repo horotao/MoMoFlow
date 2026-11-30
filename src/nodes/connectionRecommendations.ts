@@ -3,6 +3,8 @@ import type { AppNode } from './types';
 import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
 import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
 import { canvasOutputHandle, relayHandles, routedEdges, routerSize, routerTypes } from './router.ts';
+import { batchKind, batchSlots, isBatchKind } from './batch.ts';
+import { expectedSourceHandle } from './router.ts';
 import { isImageInputHandle } from './connectionRules.ts';
 import { selectedImageResult } from './annotationGraph.ts';
 import { canvasImageBaseSize, canvasImageSize, hasImageDimensions } from './canvasImageGeometry.ts';
@@ -16,7 +18,7 @@ export type PendingConnection = {
 };
 export type ConnectionChoice = {
   id: string;
-  itemId: 'text' | 'image' | 'video' | 'audio' | 'export' | 'router';
+  itemId: 'text' | 'image' | 'video' | 'audio' | 'export' | 'batch' | 'router';
   handleId: string | null;
   portX: number;
   portY: number;
@@ -38,9 +40,23 @@ export function portChoices(pending: Pick<PendingConnection, 'direction' | 'hand
   const forward = pending.direction === 'source';
   const router: ConnectionChoice = { id: forward ? 'router:in' : 'router:out', itemId: 'router',
     handleId: forward ? 'in' : 'out', portX: forward ? -24 : routerSize.width + 28, portY: routerSize.height / 2 };
+  const batchInput: ConnectionChoice = { id: 'batch:item-0', itemId: 'batch', handleId: 'item-0', portX: -24, portY: 192 };
+  const batchOutput: ConnectionChoice = { id: 'batch:output', itemId: 'batch', handleId: 'batch', portX: 412, portY: 192 };
+  if (node.type === 'batch') {
+    const kind = batchKind(node, edges);
+    const kinds = kind ? [kind] : ['result', 'text', 'video'] as const;
+    if (!forward) return batchSlots.includes(pending.handleId ?? '') ? kinds.map(outputChoice) : [];
+    if (pending.handleId !== 'batch') return [];
+    const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export'));
+    return choices.filter((c, index) => choices.findIndex(other => other.itemId === c.itemId) === index);
+  }
   if (node.type !== 'router') {
     const choices = directChoices(pending, node);
-    return choices.length ? [...choices, router] : [];
+    if (!choices.length) return [];
+    if (forward && isBatchKind(pending.handleId)) return [...choices, batchInput, router];
+    if (!forward && node.type !== 'export' && isBatchKind(expectedSourceHandle(pending.handleId))
+      && !edges.some(e => e.target === node.id && e.targetHandle !== pending.handleId && e.sourceHandle === 'batch')) return [...choices, batchOutput, router];
+    return [...choices, router];
   }
   if (pending.handleId !== (forward ? 'out' : 'in')) return [];
   const relevant = forward ? edges : edges.filter(edge => edge.target !== node.id);
