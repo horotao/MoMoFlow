@@ -1,9 +1,9 @@
 import { useReactFlow, useStore, type ReactFlowState } from '@xyflow/react';
 import { animate } from 'motion';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { NodeIcon } from '../nodes/NodeIcon';
 import { nodeIcons } from '../nodes/nodeIcons';
-import { findMapFocus, fitMapCamera, mapPointToCanvas, minimapSize, projectMapRect, type MapCamera } from './minimapGeometry';
+import { findMapFocus, fitMapCamera, mapPointToCanvas, minimapSize, projectMapRect, type MapCamera, type MapRect } from './minimapGeometry';
 
 function selectMap(state: ReactFlowState) {
   const [x, y, zoom] = state.transform;
@@ -31,6 +31,24 @@ const equalMap = (a: ReturnType<typeof selectMap>, b: ReturnType<typeof selectMa
   });
 
 type MapMotion = { duration: number; ease: (value: number) => number };
+
+const MapNode = memo(function MapNode({ x, y, width, height, type, focused, selected, weight }: MapRect & {
+  type?: string; focused: boolean; selected?: boolean; weight: number;
+}) {
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const w = width * 0.735;
+  const h = height * 0.735;
+  const iconSize = Math.min(10, w * 0.7, h * 0.7);
+  const nodeType = type && type in nodeIcons ? type as keyof typeof nodeIcons : 'file';
+  return <g className="navigation-map-node" data-selected={selected}
+    data-focused={focused} style={{ transform: `scale(${1 + 0.2 * weight})` }}>
+    <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={1} />
+    <g transform={`translate(${cx - iconSize / 2} ${cy - iconSize / 2}) scale(${iconSize / 24})`}>
+      <NodeIcon nodeType={nodeType} />
+    </g>
+  </g>;
+});
 
 export function CanvasMinimap({ motion, minZoom, maxZoom }: {
   motion: MapMotion;
@@ -171,22 +189,9 @@ export function CanvasMinimap({ motion, minZoom, maxZoom }: {
         x2={target.x + target.width / 2} y2={target.y + target.height / 2} /> : null;
     })}
     {nodes.filter(node => node.type !== 'canvas-group')
-      .sort((a, b) => Number(a.id === focusedId) - Number(b.id === focusedId)).map(node => {
-      const rect = projectMapRect(node, camera);
-      const width = rect.width * 0.735;
-      const height = rect.height * 0.735;
-      const cx = rect.x + rect.width / 2;
-      const cy = rect.y + rect.height / 2;
-      const type = node.type && node.type in nodeIcons ? node.type as keyof typeof nodeIcons : 'file';
-      const iconSize = Math.min(10, width * 0.7, height * 0.7);
-      return <g key={node.id} className="navigation-map-node" data-selected={node.selected}
-        data-focused={node.id === focusedId} style={{ transform: `scale(${1 + 0.2 * (focusWeights[node.id] ?? 0)})` }}>
-        <rect x={cx - width / 2} y={cy - height / 2} width={width} height={height} rx={1} />
-        <g transform={`translate(${cx - iconSize / 2} ${cy - iconSize / 2}) scale(${iconSize / 24})`}>
-          <NodeIcon nodeType={type} />
-        </g>
-      </g>;
-    })}
+      .sort((a, b) => Number(a.id === focusedId) - Number(b.id === focusedId)).map(node =>
+        <MapNode key={node.id} {...mapNodes.get(node.id)!} type={node.type} selected={node.selected}
+          focused={node.id === focusedId} weight={focusWeights[node.id] ?? 0} />)}
     <path className="navigation-map-shade" fillRule="evenodd"
       d={`M0 0H${minimapSize.width}V${minimapSize.height}H0Z M${frame.x} ${frame.y}h${frame.width}v${frame.height}h${-frame.width}Z`} />
     <rect className="navigation-map-viewport" {...frame} />

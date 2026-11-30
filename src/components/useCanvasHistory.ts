@@ -35,16 +35,18 @@ function signature({ nodes, edges }: Snapshot) {
 
 export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (value: Snapshot) => void) {
   const assetOwner = useRef(Symbol('canvas history'));
-  const history = useRef({ past: [] as Snapshot[], present: snapshot(nodes, edges), future: [] as Snapshot[], time: 0 });
+  const historyRef = useRef<{ past: Snapshot[]; present: Snapshot; future: Snapshot[]; time: number }>();
+  if (!historyRef.current) historyRef.current = { past: [], present: snapshot(nodes, edges), future: [], time: 0 };
+  const state = historyRef.current;
+  const moving = nodes.some(node => node.dragging || isCanvasGroup(node) && node.resizing);
   const [availability, setAvailability] = useState({ canUndo: false, canRedo: false });
   const sync = useCallback(() => setAvailability({
-    canUndo: history.current.past.length > 0, canRedo: history.current.future.length > 0,
-  }), []);
+    canUndo: state.past.length > 0, canRedo: state.future.length > 0,
+  }), [state]);
 
   useLayoutEffect(() => {
-    if (nodes.some(node => node.dragging || isCanvasGroup(node) && node.resizing)) return;
+    if (moving) return;
     const next = snapshot(nodes, edges);
-    const state = history.current;
     if (signature(next) === signature(state.present)) { state.present = next; return; }
     // Coalesce consecutive editor updates, but keep graph edits separate.
     const dataOnly = nodes.length === state.present.nodes.length
@@ -92,10 +94,12 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
     state.future = [];
     state.time = dataOnly && !mediaResultChanged && !cropsChanged && !colorTagsChanged && !labelChanged && !mentionsChanged && !lockChanged && !groupColorChanged ? Date.now() : 0;
     sync();
-  }, [nodes, edges, sync]);
+  }, [nodes, edges, moving, state, sync]);
 
   useLayoutEffect(() => {
-    const state = history.current;
+    // History is frozen during the gesture. Persistence owns the live graph,
+    // including new assets that arrive before the pointer is released.
+    if (moving) return;
     function* retainedNodes() {
       yield* nodes;
       yield* state.present.nodes;
@@ -103,14 +107,13 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
       for (const item of state.future) yield* item.nodes;
     }
     assetResources.adopt(assetOwner.current, nodeAssetUrls(retainedNodes()));
-  }, [nodes, edges, availability]);
+  }, [nodes, edges, availability, moving, state]);
   useLayoutEffect(() => {
     const owner = assetOwner.current;
     return () => assetResources.release(owner);
   }, []);
 
   const travel = useCallback((direction: 'past' | 'future') => {
-    const state = history.current;
     const target = state[direction].pop();
     if (!target) return;
     state[direction === 'past' ? 'future' : 'past'].push(state.present);
@@ -121,9 +124,9 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
       edges: target.edges,
     });
     sync();
-  }, [restore, sync]);
+  }, [restore, state, sync]);
 
-  const endEditGroup = useCallback(() => { history.current.time = 0; }, []);
+  const endEditGroup = useCallback(() => { state.time = 0; }, [state]);
   return useMemo(() => ({ ...availability, undo: () => travel('past'), redo: () => travel('future'), endEditGroup }),
     [availability, travel, endEditGroup]);
 }

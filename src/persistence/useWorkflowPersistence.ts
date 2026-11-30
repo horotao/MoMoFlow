@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
-import { workflowSignature } from './workflowSignature';
-import { WorkflowStorage, type Workflow } from './workflowStorage';
+import { sameWorkflowSnapshot } from './sameWorkflowSnapshot';
+import { workflowSnapshot, WorkflowStorage, type Workflow } from './workflowStorage';
 
 export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workflow) {
   const [status, setStatus] = useState('已保存到此浏览器');
-  const signature = useMemo(() => workflowSignature(workflow), [workflow]);
+  const snapshot = useMemo(() => workflowSnapshot(workflow), [workflow]);
   const [error, setError] = useState('');
-  const latest = useRef({ workflow, signature });
+  const latest = useRef({ workflow, snapshot });
   // Flow mounts only after storage.load(), so its first render is the baseline.
   // A pristine empty canvas also needs no write until its first real edit.
-  const savedSignature = useRef(signature);
+  const savedSnapshot = useRef(snapshot);
   const assetOwner = useRef(Symbol('pending canvas save'));
   const saving = useRef<Promise<boolean> | null>(null);
   const dirty = useRef(false);
@@ -19,7 +19,7 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
     if (saving.current) return saving.current;
-    if (latest.current.signature === savedSignature.current) {
+    if (sameWorkflowSnapshot(latest.current.snapshot, savedSnapshot.current)) {
       dirty.current = false;
       setError('');
       setStatus('已保存到此浏览器');
@@ -29,12 +29,12 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
     setStatus('正在保存…');
     const pending = (async () => {
       try {
-        while (latest.current.signature !== savedSignature.current) {
+        while (!sameWorkflowSnapshot(latest.current.snapshot, savedSnapshot.current)) {
           const next = latest.current;
           await storage.save(next.workflow);
           // Advance only after commit. If undo or another edit happened during
           // the write, the loop persists that newer content before reporting saved.
-          savedSignature.current = next.signature;
+          savedSnapshot.current = next.snapshot;
         }
         dirty.current = false;
         setError('');
@@ -54,12 +54,12 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
   }, [storage]);
 
   useLayoutEffect(() => {
-    latest.current = { workflow, signature };
-    assetResources.adopt(assetOwner.current, nodeAssetUrls(workflow.nodes));
-  }, [workflow, signature]);
-
-  useLayoutEffect(() => {
-    dirty.current = Boolean(saving.current) || signature !== savedSignature.current;
+    const previous = latest.current.snapshot;
+    latest.current = { workflow, snapshot };
+    // Transient selection/measurement updates do not restart a pending save.
+    if (sameWorkflowSnapshot(previous, snapshot)) return;
+    clearTimeout(timer.current);
+    dirty.current = Boolean(saving.current) || !sameWorkflowSnapshot(snapshot, savedSnapshot.current);
     if (!dirty.current) {
       setError('');
       setStatus('已保存到此浏览器');
@@ -67,13 +67,15 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
       setStatus('等待保存…');
       timer.current = setTimeout(() => { void flush(); }, 250);
     }
-    // Transient selection/measurement updates do not restart this debounce.
-    return () => clearTimeout(timer.current);
-  }, [signature, flush]);
+  }, [workflow, snapshot, flush]);
+
+  useLayoutEffect(() => {
+    assetResources.adopt(assetOwner.current, nodeAssetUrls(workflow.nodes));
+  }, [workflow.nodes]);
 
   useLayoutEffect(() => {
     const owner = assetOwner.current;
-    return () => assetResources.release(owner);
+    return () => { clearTimeout(timer.current); assetResources.release(owner); };
   }, []);
 
   useEffect(() => {

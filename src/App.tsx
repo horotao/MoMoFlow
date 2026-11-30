@@ -53,7 +53,13 @@ import {
   useNodesState,
   useEdgesState,
   type OnConnect,
+  type OnConnectStart,
   type OnConnectEnd,
+  type IsValidConnection,
+  type NodeMouseHandler,
+  type OnEdgesChange,
+  type OnMoveStart,
+  type OnMoveEnd,
   type Edge,
   type NodeChange,
   type OnNodeDrag,
@@ -79,6 +85,7 @@ import { CanvasProjectHeader } from './components/CanvasProjectHeader';
 
 const defaultEdgeOptions = { type: 'default' };
 const canvasDeleteKeys = ['Backspace', 'Delete'];
+const panButtons = { select: [1, 2], hand: [0, 1, 2] };
 type PendingNodeMenu = PendingConnection | SelectionConnectionMenu | (Pick<PendingConnection, 'screen' | 'position'> & { origin: 'pane' | 'dock'; keyboard?: boolean });
 
 type ProjectSession = {
@@ -275,6 +282,32 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     return () => { unsubscribe(); style.remove(); };
   }, [canvasStore, zoomScope]);
   const pendingZoom = useRef<ZoomTarget | null>(null);
+  // React Flow publishes each changed handler to its store. Keep those subscriptions
+  // stable when a controlled node position changes during a drag.
+  const startCanvasConnection = useCallback<OnConnectStart>((event, params) => {
+    startConnectionEffects(event, params);
+    dismissNodeMenu();
+  }, [startConnectionEffects, dismissNodeMenu]);
+  const startCanvasClickConnection = useCallback(() => {
+    startClickConnection();
+    dismissNodeMenu();
+  }, [startClickConnection, dismissNodeMenu]);
+  const isValidConnection = useCallback<IsValidConnection>(connection =>
+    withinConnectionRadius(connection) && canConnect(connection, getNodes(), getEdges()),
+  [withinConnectionRadius, getNodes, getEdges]);
+  const changeCanvasEdges = useCallback<OnEdgesChange>(changes => {
+    const ids = new Set(changes.filter(change => change.type === 'remove').map(change => change.id));
+    if (ids.size) {
+      const before = getEdges(), after = before.filter(edge => !ids.has(edge.id));
+      setNodes(current => pruneChangedInputMentions(current, before, after));
+    }
+    onEdgesChange(changes);
+  }, [getEdges, setNodes, onEdgesChange]);
+  const startCanvasMove = useCallback<OnMoveStart>(event => {
+    if (event) { pendingZoom.current = null; setActionMenu(null); }
+    dismissNodeMenu();
+  }, [dismissNodeMenu]);
+  const finishCanvasMove = useCallback<OnMoveEnd>((_event, next) => setViewport(next), []);
   const onConnect: OnConnect = useCallback(connection => {
     if (connectionCancelled.current || !withinConnectionRadius(connection) || !canConnect(connection, getNodes(), getEdges())) return;
     const previous = getEdges();
@@ -499,7 +532,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       return decorated;
     });
   }, [nodes, tool, hideSelectedPorts, decoratedNodes]);
-  function openNodeActions(event: React.MouseEvent, id: string) {
+  const openNodeActions = useCallback((event: React.MouseEvent, id: string) => {
     if (event.button !== 2 && !event.ctrlKey) return;
     event.preventDefault();
     event.stopPropagation();
@@ -511,7 +544,12 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     setNodes(current => current.map(node => Boolean(node.selected) === (node.id === id) ? node : { ...node, selected: node.id === id }));
     canvasStore.setState({ nodesSelectionActive: false });
     setActionMenu({ id, screen: { x: event.clientX, y: event.clientY } });
-  }
+  }, [canvasStore, dismissNodeMenu, setEdges, setNodes]);
+  // This handler is forwarded to every memoized node wrapper.
+  const onNodeContextMenu = useCallback<NodeMouseHandler<AppNode>>((event, node) => {
+    if (event.target instanceof Element && event.target.closest('.react-flow__node')
+      && !event.target.closest('input, textarea, [contenteditable=true], [role=menu], [role=dialog], .image-edit-mode')) openNodeActions(event, node.id);
+  }, [openNodeActions]);
   const arrangeSelection = () => {
     setNodes(current => arrangeSelectedNodes(current, getEdges(), gridSnap ? gridOrigin.current : undefined));
   };
@@ -545,7 +583,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       colorMode={colorMode}
       className={`canvas-tool-${tool} canvas-selection`}
       data-multiple={multiple}
-      panOnDrag={tool === 'hand' ? [0, 1, 2] : [1, 2]}
+      panOnDrag={panButtons[tool]}
       selectionOnDrag={tool === 'select'}
       selectionMode={SelectionMode.Partial}
       paneClickDistance={tool === 'select' ? 4 : undefined}
@@ -565,15 +603,8 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       defaultEdgeOptions={defaultEdgeOptions}
       connectionLineComponent={ConnectionLine}
       connectionRadius={connectionRadius}
-      onEdgesChange={changes => {
-        const ids = new Set(changes.filter(change => change.type === 'remove').map(change => change.id));
-        if (ids.size) {
-          const before = getEdges(), after = before.filter(edge => !ids.has(edge.id));
-          setNodes(current => pruneChangedInputMentions(current, before, after));
-        }
-        onEdgesChange(changes);
-      }}
-      isValidConnection={(connection) => withinConnectionRadius(connection) && canConnect(connection, getNodes(), getEdges())}
+      onEdgesChange={changeCanvasEdges}
+      isValidConnection={isValidConnection}
       onDragOver={event => {
         if (event.dataTransfer.types.includes('application/x-momoflow-library') || event.dataTransfer.types.includes('Files')) event.preventDefault();
       }}
@@ -593,10 +624,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
           screenToFlowPosition({ x: event.clientX, y: event.clientY }));
         if (node) setNodes(current => [...current.map(item => ({ ...item, selected: false })), node]);
       }}
-      onNodeContextMenu={(event, node) => {
-        if (event.target instanceof Element && event.target.closest('.react-flow__node')
-          && !event.target.closest('input, textarea, [contenteditable=true], [role=menu], [role=dialog], .image-edit-mode')) openNodeActions(event, node.id);
-      }}
+      onNodeContextMenu={onNodeContextMenu}
       onSelectionContextMenu={event => {
         // The multi-selection drag surface intercepts events over selected nodes.
         const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -609,12 +637,9 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         const screen = { x: event.clientX, y: event.clientY };
         openNodeMenu({ origin: 'pane', screen, position: screenToFlowPosition(screen) });
       }}
-      onConnectStart={(event, params) => { startConnectionEffects(event, params); dismissNodeMenu(); }}
-      onClickConnectStart={() => { startClickConnection(); dismissNodeMenu(); }}
-      onMoveStart={event => {
-        if (event) { pendingZoom.current = null; setActionMenu(null); }
-        dismissNodeMenu();
-      }}
+      onConnectStart={startCanvasConnection}
+      onClickConnectStart={startCanvasClickConnection}
+      onMoveStart={startCanvasMove}
       onConnect={onConnect}
       onConnectEnd={onConnectEnd}
       onKeyDown={(event) => {
@@ -649,7 +674,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         }
       }}
       defaultViewport={saved?.viewport}
-      onMoveEnd={(_event, next) => setViewport(next)}
+      onMoveEnd={finishCanvasMove}
       fitView={!saved && initialGraph.nodes.length > 0}
     >
       <CanvasBackground onGridOriginChange={updateGridOrigin} />
