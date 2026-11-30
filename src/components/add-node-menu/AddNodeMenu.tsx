@@ -1,4 +1,4 @@
-import { ClipboardPaste, Merge } from 'lucide-react';
+import { ClipboardPaste, Download, Merge } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
@@ -34,7 +34,8 @@ const icons = {
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'router' }) {
+function Icon({ name }: { name: keyof typeof icons | 'export' | 'router' }) {
+  if (name === 'export') return <Download size={14} aria-hidden="true" />;
   if (name === 'router') return <Merge size={14} style={{ rotate: '90deg' }} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;
 }
@@ -57,10 +58,18 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   const term = query.trim().toLowerCase();
   const actions = canvasActions ? canvasEntries.filter(entry => (entry.type + entry.label + entry.description).toLowerCase().includes(term)) : [];
   const filtered = rows.filter(entry => `${entry.type} ${entry.label} ${entry.description}`.toLowerCase().includes(term));
+  const exportInActions = Boolean(canvasActions);
+  const topNodes = exportInActions ? filtered.filter(entry => entry.type !== 'export') : filtered;
+  const exportEntry = exportInActions ? filtered.find(entry => entry.type === 'export') : undefined;
+  const importAction = actions.find(entry => entry.type === 'import');
+  const pasteAction = actions.find(entry => entry.type === 'paste');
+  const hasBottomGroup = Boolean(importAction || exportEntry || pasteAction);
   const width = Math.min(352, Math.max(0, viewport.width - 16));
-  const nodeHeight = filtered.length ? 8 + filtered.length * 48 : 0;
-  const actionHeight = actions.length ? 8 + actions.reduce((height, entry) => height + (entry.description ? 48 : 40), 0) : 0;
-  const divider = filtered.length > 0 && actions.length > 0;
+  const nodeHeight = topNodes.length ? 8 + topNodes.length * 48 : 0;
+  const actionHeight = hasBottomGroup
+    ? 8 + (importAction ? 48 : 0) + (exportEntry ? 48 : 0) + (pasteAction ? 48 : 0)
+    : 0;
+  const divider = topNodes.length > 0 && hasBottomGroup;
   const height = nodeHeight || actionHeight ? 46 + nodeHeight + actionHeight + Number(divider) : 110;
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const left = Math.max(8, Math.min(position.x, viewport.width - width - 8));
@@ -99,6 +108,47 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   }
   function changeQuery(value: string) {
     setQuery(value);
+  }
+  function renderNodeRow(entry: typeof rows[number]) {
+    const quantity = normalizeQuantity(counts[entry.type] ?? '1');
+    return <div className="flora-add-node-row" data-type={entry.type} key={entry.type}
+      onMouseEnter={event => {
+        const focusedRow = document.activeElement?.closest('.flora-add-node-row');
+        if (focusedRow && focusedRow !== event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus({ preventScroll: true });
+      }}
+      onClick={event => {
+        if (event.target instanceof Element && !event.target.closest('button, .flora-add-node-quantity')) select(entry);
+      }}>
+      <button type="button" role="menuitem" className="flora-add-node-item" aria-label={`${entry.label} ${entry.description}`}
+        aria-keyshortcuts={entry.key} onClick={() => select(entry)}>
+        <span className="flora-add-node-badge"><Icon name={entry.type} /></span>
+        <span className="flora-add-node-copy"><span className="flora-add-node-title">{entry.label}</span><span className="flora-add-node-description" title={entry.description}>{entry.description}</span></span>
+      </button>
+      {entry.key && <kbd className={`flora-add-node-shortcut${entry.quantity ? ' flora-add-node-replaceable' : ''}`}>{entry.key}</kbd>}
+      {entry.quantity && <div className="flora-add-node-quantity" role="group" aria-label={`${entry.label}节点数量`}>
+        <button type="button" aria-label={`减少${entry.label}节点数量`} disabled={quantity === 1} onClick={() => changeQuantity(entry.type, quantity - 1)}><Icon name="minus" /></button>
+        <input role="spinbutton" inputMode="numeric" aria-label={`${entry.label}节点数量`} aria-valuemin={1} aria-valuemax={20} aria-valuenow={quantity} value={counts[entry.type] ?? '1'}
+          onChange={event => { if (/^\d{0,3}$/.test(event.target.value)) setCounts(current => ({ ...current, [entry.type]: event.target.value })); }}
+          onBlur={() => changeQuantity(entry.type, quantity)}
+          onKeyDown={event => {
+            if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); changeQuantity(entry.type, event.key === 'Home' ? 1 : event.key === 'End' ? 20 : quantity + (event.key === 'ArrowUp' ? 1 : -1)); }
+            if (event.key === 'ArrowLeft') { event.preventDefault(); event.currentTarget.closest('.flora-add-node-row')?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus(); }
+            if (event.key === 'Enter') { event.preventDefault(); select(entry); }
+          }} />
+        <button type="button" aria-label={`增加${entry.label}节点数量`} disabled={quantity === 20} onClick={() => changeQuantity(entry.type, quantity + 1)}><Icon name="plus" /></button>
+      </div>}
+    </div>;
+  }
+  function renderActionRow(entry: typeof canvasEntries[number]) {
+    const paste = entry.type === 'paste';
+    return <button type="button" role="menuitem" key={entry.type} className="flora-add-node-item flora-add-node-action"
+      aria-keyshortcuts={paste ? (apple ? 'Meta+V' : 'Control+V') : 'U'} onClick={() => selectAction(entry.type)}>
+      <span className="flora-add-node-badge">{paste ? <ClipboardPaste size={12} aria-hidden="true" /> : <Icon name="import" />}</span>
+      <span className="flora-add-node-copy"><span className="flora-add-node-title">{entry.label}</span>
+        {entry.description && <span className="flora-add-node-description">{entry.description}</span>}
+      </span>
+      <kbd className="flora-add-node-shortcut">{paste ? (apple ? '⌘V' : 'Ctrl+V') : 'U'}</kbd>
+    </button>;
   }
 
   return createPortal(<div ref={panel} id="canvas-node-menu" role="dialog" aria-label="添加节点" lang="zh-CN" className="flora-add-node-menu nodrag nopan nowheel"
@@ -148,59 +198,24 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (filtered[0]) select(filtered[0]);
-          else if (actions[0]) selectAction(actions[0].type);
+          if (topNodes[0]) select(topNodes[0]);
+          else if (importAction) selectAction(importAction.type);
+          else if (exportEntry) select(exportEntry);
+          else if (pasteAction) selectAction(pasteAction.type);
         }} />
       <button type="button" aria-label="清空搜索" className="flora-add-node-clear" style={{ visibility: query ? 'visible' : 'hidden' }} onClick={() => { changeQuery(''); search.current?.focus(); }}><Icon name="close" /></button>
     </div>
     <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': '节点和操作' }}>
-      {filtered.length > 0 && <div role="group" className="flora-add-node-group">
-        {filtered.map(entry => {
-          const quantity = normalizeQuantity(counts[entry.type] ?? '1');
-          return <div className="flora-add-node-row" data-type={entry.type} key={entry.type}
-            onMouseEnter={event => {
-              const focusedRow = document.activeElement?.closest('.flora-add-node-row');
-              if (focusedRow && focusedRow !== event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus({ preventScroll: true });
-            }}
-            onClick={event => {
-              if (event.target instanceof Element && !event.target.closest('button, .flora-add-node-quantity')) select(entry);
-            }}>
-            <button type="button" role="menuitem" className="flora-add-node-item" aria-label={`${entry.label} ${entry.description}`}
-              aria-keyshortcuts={entry.key} onClick={() => select(entry)}>
-              <span className="flora-add-node-badge"><Icon name={entry.type} /></span>
-              <span className="flora-add-node-copy"><span className="flora-add-node-title">{entry.label}</span><span className="flora-add-node-description" title={entry.description}>{entry.description}</span></span>
-            </button>
-            {entry.key && <kbd className={`flora-add-node-shortcut${entry.quantity ? ' flora-add-node-replaceable' : ''}`}>{entry.key}</kbd>}
-            {entry.quantity && <div className="flora-add-node-quantity" role="group" aria-label={`${entry.label}节点数量`}>
-              <button type="button" aria-label={`减少${entry.label}节点数量`} disabled={quantity === 1} onClick={() => changeQuantity(entry.type, quantity - 1)}><Icon name="minus" /></button>
-              <input role="spinbutton" inputMode="numeric" aria-label={`${entry.label}节点数量`} aria-valuemin={1} aria-valuemax={20} aria-valuenow={quantity} value={counts[entry.type] ?? '1'}
-                onChange={event => { if (/^\d{0,3}$/.test(event.target.value)) setCounts(current => ({ ...current, [entry.type]: event.target.value })); }}
-                onBlur={() => changeQuantity(entry.type, quantity)}
-                onKeyDown={event => {
-                  if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); changeQuantity(entry.type, event.key === 'Home' ? 1 : event.key === 'End' ? 20 : quantity + (event.key === 'ArrowUp' ? 1 : -1)); }
-                  if (event.key === 'ArrowLeft') { event.preventDefault(); event.currentTarget.closest('.flora-add-node-row')?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus(); }
-                  if (event.key === 'Enter') { event.preventDefault(); select(entry); }
-                }} />
-              <button type="button" aria-label={`增加${entry.label}节点数量`} disabled={quantity === 20} onClick={() => changeQuantity(entry.type, quantity + 1)}><Icon name="plus" /></button>
-            </div>}
-          </div>;
-        })}
+      {topNodes.length > 0 && <div role="group" className="flora-add-node-group">
+        {topNodes.map(renderNodeRow)}
       </div>}
       {divider && <div role="separator" className="flora-add-node-divider" />}
-      {actions.length > 0 && <div role="group" aria-label="画布操作" className="flora-add-node-group">
-        {actions.map(entry => {
-          const paste = entry.type === 'paste';
-          return <button type="button" role="menuitem" key={entry.type} className="flora-add-node-item flora-add-node-action"
-            aria-keyshortcuts={paste ? (apple ? 'Meta+V' : 'Control+V') : 'U'} onClick={() => selectAction(entry.type)}>
-            <span className="flora-add-node-badge">{paste ? <ClipboardPaste size={12} aria-hidden="true" /> : <Icon name="import" />}</span>
-            <span className="flora-add-node-copy"><span className="flora-add-node-title">{entry.label}</span>
-              {entry.description && <span className="flora-add-node-description">{entry.description}</span>}
-            </span>
-            <kbd className="flora-add-node-shortcut">{paste ? (apple ? '⌘V' : 'Ctrl+V') : 'U'}</kbd>
-          </button>;
-        })}
+      {hasBottomGroup && <div role="group" aria-label="画布操作" className="flora-add-node-group">
+        {importAction && renderActionRow(importAction)}
+        {exportEntry && renderNodeRow(exportEntry)}
+        {pasteAction && renderActionRow(pasteAction)}
       </div>}
-      {!filtered.length && !actions.length && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
+      {!topNodes.length && !hasBottomGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
     </ScrollArea>
   </div>, document.body);
 }

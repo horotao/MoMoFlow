@@ -16,7 +16,7 @@ export type PendingConnection = {
 };
 export type ConnectionChoice = {
   id: string;
-  itemId: 'text' | 'image' | 'video' | 'audio' | 'router';
+  itemId: 'text' | 'image' | 'video' | 'audio' | 'export' | 'router';
   handleId: string | null;
   portX: number;
   portY: number;
@@ -68,7 +68,7 @@ function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'
   }
   if ((isCanvasImageNode(node) || isVideoComposerNode(node) || node.type === 'audio') && pending.handleId === 'prompt'
     || isCanvasTextNode(node) && pending.handleId === 'text') return [outputChoice('text')];
-  if ((isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
+  if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
     || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
   return [];
 }
@@ -91,5 +91,6 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
   const { width, height } = canvasImageSize('auto', undefined, node && isCanvasImageNode(node) ? selectedImageResult(node) : undefined);
   return [{ id: 'image:image-0', itemId: 'image', handleId: 'image-0',
     portX: -24 - (width - canvasImageBaseSize) / 2, portY: height / 2 + 32 },
-    { id: 'text:image-0', itemId: 'text', handleId: 'image-0', portX: -24, portY: 224 }, videoTarget('image-0', -20)];
+    { id: 'text:image-0', itemId: 'text', handleId: 'image-0', portX: -24, portY: 224 }, videoTarget('image-0', -20),
+    { id: 'export:image-0', itemId: 'export', handleId: 'image-0', portX: -24, portY: 192 }];
 }

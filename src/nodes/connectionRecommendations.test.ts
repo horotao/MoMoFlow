@@ -26,7 +26,7 @@ test('empty Image composers wire together and recommend compatible Image or Text
   for (const [origin, direction, handle] of [[first.id, 'source', 'result'], [second.id, 'target', 'image-0']] as const) {
     const start = pending(origin, direction, handle);
     const choices = connectionChoices(start, nodes);
-    assert.deepEqual(choices.map(choice => choice.itemId), direction === 'source' ? ['image', 'text', 'video', 'router'] : ['image', 'router']);
+    assert.deepEqual(choices.map(choice => choice.itemId), direction === 'source' ? ['image', 'text', 'video', 'export', 'router'] : ['image', 'router']);
     assert.deepEqual(choiceConnection(start, choices[0], origin === first.id ? second.id : first.id), link);
   }
   assert.deepEqual(connectionChoices(pending(second.id, 'target', 'prompt'), nodes).map(choice => choice.itemId), ['text', 'router']);
@@ -125,7 +125,7 @@ test('selection creation gives every source a distinct compatible input or omits
   assert.equal(all.itemId, 'video');
   assert.deepEqual(all.links.slice(-2).map(link => link.targetHandle), ['video-0', 'audio-0']);
   assert.deepEqual(choices(prompt, make('text')), []);
-  assert.deepEqual(choices(...images.slice(0, 16)).map(plan => plan.itemId), ['image', 'text']);
+  assert.deepEqual(choices(...images.slice(0, 16)).map(plan => plan.itemId), ['image', 'text', 'export']);
   assert.deepEqual(choices(...images), []);
   assert.deepEqual(choices({ ...prompt, data: { ...prompt.data, locked: true } } as AppNode, video), []);
   assert.deepEqual(selectionConnectionChoices([prompt], [prompt.id, 'removed']), []);

@@ -25,26 +25,27 @@ async function run() {
     pane.dispatchEvent(new MouseEvent('mousedown', { ...options, buttons: 2 }));
     pane.dispatchEvent(new MouseEvent('mouseup', options));
   };
-  for (const [type, open] of [['image', () => dock.click()], ['text', openContextMenu], ['video', () => dock.click()], ['audio', openContextMenu], ['router', () => dock.click()]] as const) {
+  for (const [type, open] of [['image', () => dock.click()], ['text', openContextMenu], ['video', () => dock.click()], ['audio', openContextMenu], ['export', openContextMenu], ['router', () => dock.click()]] as const) {
     open();
     const menu = await element('#canvas-node-menu');
     const rows = menu.querySelectorAll<HTMLElement>('[data-type]');
-    if (Array.from(rows, row => row.dataset.type).join(',') !== 'image,text,video,audio,router') {
-      throw new Error('Expected the Image, Text, Video, Audio and Router menu entries');
+    if (Array.from(rows, row => row.dataset.type).join(',') !== 'image,text,video,audio,router,export') {
+      throw new Error('Expected the Image, Text, Video, Audio, Router and Export menu entries');
     }
     const canvasActions = menu.querySelector('[role="group"][aria-label="画布操作"]');
     if (open === openContextMenu) {
-      if (!menu.querySelector('[role="separator"]') || canvasActions?.querySelectorAll('[role=menuitem]').length !== 2
-        || !canvasActions.textContent?.includes('导入') || !canvasActions.textContent.includes('粘贴')) {
-        throw new Error('Expected separate Import and Paste actions on the blank canvas');
+      const actionItems = canvasActions ? Array.from(canvasActions.querySelectorAll('[role=menuitem]'), item => item.textContent ?? '') : [];
+      if (!menu.querySelector('[role="separator"]') || actionItems.length !== 3
+        || !actionItems[0].includes('导入') || !actionItems[1].includes('导出') || !actionItems[2].includes('粘贴')) {
+        throw new Error('Expected Import, Export and Paste actions on the blank canvas');
       }
     } else if (canvasActions) throw new Error('Dock menu should only offer node creation');
     menu.querySelector<HTMLButtonElement>(`[data-type="${type}"] [role=menuitem]`)!.click();
     await element(`.react-flow__node-${type === 'image' ? 'sunburst' : type}`);
     await new Promise(requestAnimationFrame);
   }
-  if (document.querySelectorAll('.react-flow__node').length !== 5) throw new Error('Node creation failed');
+  if (document.querySelectorAll('.react-flow__node').length !== 6) throw new Error('Node creation failed');
   result.dataset.result = 'passed';
-  result.textContent = 'PASS · 五种节点可创建，空白画布右键另含导入与粘贴分组';
+  result.textContent = 'PASS · 六种节点可创建，空白画布右键另含导入与粘贴分组';
 }
 void run().catch(error => { result.dataset.result = 'failed'; result.textContent = String(error); });

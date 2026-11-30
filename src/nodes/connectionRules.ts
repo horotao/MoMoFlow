@@ -78,6 +78,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
+  if (target.type === 'export') return isImageInputHandle(input);
   if (isCanvasTextNode(target)) return input === 'text' || isImageInputHandle(input);
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);
   if (target.type === 'audio') return input === 'prompt';
