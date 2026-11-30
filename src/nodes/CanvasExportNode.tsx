@@ -323,7 +323,7 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
       <ExportToolbar rule={rule} busy={busy} disabled={!files.length} change={naming => updateNodeData(id, { naming })} download={download} />
     </div>}
     <header className="image-node-heading"><h1><Monitor className="export-node-icon" aria-hidden="true" /><ImageNodeTitle title={data.label} editable={selected}
-      locked={!!data.locked} onChange={label => updateNodeData(id, { label })} /></h1><span className="image-node-model">{files.length} 项</span></header>
+      locked={!!data.locked} onChange={label => updateNodeData(id, { label })} /></h1><span className="image-node-model"><span title={`${files.length} 项`}>{files.length} 项</span></span></header>
     <div className="image-node-card">
       {entries.length ? <ScrollArea className="export-list nowheel" viewportClassName="export-list-viewport fluid-scroll-fade">
         <ul>{entries.map((entry, index) => <ExportListItem key={entry.targetHandle + ':' + entry.file.id} entry={entry} exportName={names[index]}
