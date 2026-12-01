@@ -1,15 +1,16 @@
 .workflow-wire, .workflow-wire-hit, .workflow-preview { fill: none; }
-.workflow-wire { stroke: #eeeeec2e; stroke-width: 3; }
+.workflow-wire { stroke: var(--wire-rest, #eeeeec2e); stroke-width: 3; }
+[data-wire-family=batch] { --wire-rest: var(--connector-batch); --wire-active: var(--connector-batch-selected); }
 .workflow-wire-hit { stroke: transparent; stroke-width: calc(18px / var(--canvas-zoom, 1)); pointer-events: stroke; cursor: pointer; }
 .workflow-wire-sweep { fill: none; stroke-width: 3; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .workflow-wire-sweep { display: none; }
-  [data-running=true] > .workflow-wire { stroke: #eeeeec8c; }
+  [data-running=true] > .workflow-wire { stroke: var(--wire-active, #eeeeec8c); }
 }
 .react-flow__edge:is(.selected, :focus-visible) .workflow-wire,
-[data-node-selected=true] > .workflow-wire { stroke: #eeeeec8c; }
+[data-node-selected=true] > .workflow-wire { stroke: var(--wire-active, #eeeeec8c); }
 .react-flow__edge:has(.workflow-wire):focus { outline: none; }
-.workflow-preview { stroke: #eeeeec; stroke-width: 2; pointer-events: none; }
+.workflow-preview { stroke: var(--wire-active, #eeeeec); stroke-width: 2; pointer-events: none; }
 .react-flow[data-wire-drag] .react-flow__connectionline { z-index: 0; pointer-events: none; overflow: visible; }
 .react-flow[data-wire-drag] .workflow-wire-hit { pointer-events: none; }
 [data-wire-drag-visible] .image-node:not(:has([data-connection-eligible=true])) {

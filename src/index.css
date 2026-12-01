@@ -171,6 +171,10 @@
   --raw-indigo-600: #3e5cad;
   --raw-indigo-500: #425690;
   --raw-indigo-400: #5c78cc;
+  --raw-indigo-300: #9eb1ff;
+  --raw-indigo-alpha-32: #3d70ff52;
+  --raw-indigo-connector: #577efd78;
+  --raw-indigo-connector-selected: #3e63dd;
   --raw-indigo-alpha-12: rgb(168 190 255 / 12%);
   --raw-indigo-alpha-14: rgb(168 190 255 / 16%);
   --raw-indigo-alpha-18: rgb(168 190 255 / 20%);
@@ -270,6 +274,10 @@
   --surface-tint-indigo-button-bg: var(--raw-indigo-700);
   --surface-tint-indigo-button-hover: var(--raw-indigo-600);
   --surface-tint-indigo-accent: var(--raw-indigo-400);
+  --surface-tint-indigo-foreground: var(--raw-indigo-300);
+  --surface-tint-indigo-action-bg: var(--raw-indigo-alpha-32);
+  --connector-batch: var(--raw-indigo-connector);
+  --connector-batch-selected: var(--raw-indigo-connector-selected);
 
   --surface-tint-blue-bg: color-mix(in oklch, var(--card) 88%, var(--raw-blue-400) 12%);
   --surface-tint-blue-border: color-mix(in oklch, var(--card) 72%, var(--raw-blue-400) 28%);

@@ -169,7 +169,11 @@ MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有颜色�
 | Violet | `--surface-tint-violet-bg` | `--surface-tint-violet-border` | `--surface-tint-violet-border-strong` | `--surface-tint-violet-accent` |
 | Amber | `--surface-tint-amber-bg` | `--surface-tint-amber-border` | `--surface-tint-amber-border-strong` | `--surface-tint-amber-accent` |
 
+Batch 空态使用 24px 列表循环箭头图标、40px 无描边 `--accent` 底座与 `--icon-sub` 前景，空态主体使用 `plus-lighter` 混合。上传按钮使用 `--surface-overlay` 底色，悬停切换 `--surface-tint-indigo-action-bg`（`#3D70FF52`）与 90% 不透明度。下游批量引用和运行按钮使用 SquareStack 图标及 `--surface-tint-indigo-foreground`（`#9EB1FF`）；运行按钮底色为 `--surface-tint-indigo-action-bg`，悬停 90% 不透明度。
+
 ### 04 Effects（Elevation, Glass & Interaction Rings）
+
+Batch 输出连线使用 `--connector-batch`（`#577EFD78`，约 47% 不透明度）；选中连线或任一端节点、键盘聚焦以及拖线预览使用 `--connector-batch-selected`（`#3E63DD`）。拖线与选中实线同色，线宽和虚线动效沿用共享连线规则。
 
 浮层与卡片优先用 `1px` 描边环 + 顶边微高光 + 投影组合表达层次，统一收口以下 Token：
 

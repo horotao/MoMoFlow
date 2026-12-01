@@ -145,7 +145,7 @@
 }
 .image-node-reference[data-batch=true] .image-node-reference-media {
   background: var(--accent);
-  color: var(--foreground);
+  color: var(--surface-tint-indigo-foreground);
 }
 .image-node-reference-batch-icon {
   flex: none;

@@ -1,5 +1,6 @@
 import { assetResources } from './assetResources.ts';
 import { batchSlots, type BatchKind, uploadKind } from './batch.ts';
+import { isAudioFile, readBatchAudio } from './batchAudio.ts';
 import { readCanvasImage } from './importCanvasImage.ts';
 import { isMp4File, readCanvasVideo } from './importCanvasVideo.ts';
 import type { BatchUpload } from './types.ts';
@@ -37,12 +38,12 @@ export async function readBatchFiles(files: File[], kind: BatchKind | undefined,
   try {
     for (const file of files) {
       const csv = /\.csv$/i.test(file.name);
-      const type = csv ? 'text' : isMp4File(file) ? 'video' : 'result';
+      const type = csv ? 'text' : isMp4File(file) ? 'video' : isAudioFile(file) ? 'audio' : 'result';
       if (kind && type !== kind) throw new Error('同一批次只能添加一种素材类型。');
       if (csv) {
         for (const text of firstColumn(await file.text())) items.push({ id: crypto.randomUUID(), text });
       } else {
-        const asset = await (type === 'video' ? readCanvasVideo(file) : readCanvasImage(file));
+        const asset = await (type === 'video' ? readCanvasVideo(file) : type === 'audio' ? readBatchAudio(file) : readCanvasImage(file));
         items.push({ id: asset.id, asset });
       }
       if (items.length) kind = uploadKind(items[0]);

@@ -68,6 +68,7 @@
   gap: 16px;
   padding: 20px;
   text-align: center;
+  mix-blend-mode: plus-lighter;
 }
 
 .batch-empty-icon {
@@ -76,9 +77,8 @@
   width: var(--control-xl);
   height: var(--control-xl);
   border-radius: var(--radius-md);
-  border: 1px solid var(--surface-tint-indigo-control-border);
-  background: var(--surface-tint-indigo-control-bg);
-  color: var(--icon-strong);
+  background: var(--accent);
+  color: var(--icon-sub);
 }
 
 .batch-empty-label {
@@ -110,25 +110,26 @@
   height: var(--control-xl);
   padding-inline: 12px 14px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--surface-tint-indigo-control-border);
-  background: var(--surface-tint-indigo-control-bg);
+  border: 1px solid var(--border);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(var(--blur-lg));
   color: var(--text-strong);
   font: inherit;
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), border-color 150ms cubic-bezier(.4, 0, .2, 1);
+  transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), opacity 150ms cubic-bezier(.4, 0, .2, 1);
 }
 
 .batch-empty-upload svg {
-  color: var(--icon-sub);
+  color: var(--icon-strong);
   transition: color 150ms cubic-bezier(.4, 0, .2, 1);
 }
 
 .batch-empty-upload:hover:enabled {
-  background: var(--surface-tint-indigo-control-hover);
-  border-color: var(--surface-tint-indigo-control-border-hover);
+  background: var(--surface-tint-indigo-action-bg);
+  opacity: .9;
 }
 
 .batch-empty-upload:hover:enabled svg {
@@ -257,6 +258,7 @@
 .batch-item-icon {
   display: grid;
   place-items: center;
+  border-color: transparent;
   background: var(--surface-tint-indigo-control-bg);
   color: var(--icon-sub);
   transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), border-color 150ms cubic-bezier(.4, 0, .2, 1), color 150ms cubic-bezier(.4, 0, .2, 1);

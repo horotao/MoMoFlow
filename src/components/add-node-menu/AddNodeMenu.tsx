@@ -1,7 +1,7 @@
 import { ClipboardPaste, Download, Merge } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { BatchIcon } from '../BatchIcon';
+import { BatchCollectionIcon } from '../BatchIcon';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
 import { ScrollArea } from '../ui/scroll-area';
 import './add-node-menu.css';
@@ -36,7 +36,7 @@ const icons = {
 };
 
 function Icon({ name }: { name: keyof typeof icons | 'export' | 'router' | 'batch' }) {
-  if (name === 'batch') return <BatchIcon size={14} />;
+  if (name === 'batch') return <BatchCollectionIcon size={14} />;
   if (name === 'export') return <Download size={14} aria-hidden="true" />;
   if (name === 'router') return <Merge size={14} style={{ rotate: '90deg' }} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;

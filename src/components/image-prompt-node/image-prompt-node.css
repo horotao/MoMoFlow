@@ -265,8 +265,8 @@
   gap: 6px;
   padding-inline: 12px 14px;
   border-radius: var(--radius-full);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--surface-tint-indigo-action-bg);
+  color: var(--surface-tint-indigo-foreground);
   font-size: var(--type-body-size);
   line-height: 1;
   font-weight: var(--font-weight-medium);
@@ -274,11 +274,11 @@
   white-space: nowrap;
 }
 .image-node-actions .image-node-generate.is-batch:hover:enabled {
-  background: var(--primary);
+  background: var(--surface-tint-indigo-action-bg);
   opacity: .9;
 }
 .image-node-actions .image-node-generate.is-batch:disabled {
-  color: var(--primary-foreground);
+  color: var(--surface-tint-indigo-foreground);
   opacity: .5;
 }
 

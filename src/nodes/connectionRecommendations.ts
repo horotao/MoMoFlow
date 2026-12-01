@@ -44,7 +44,7 @@ export function portChoices(pending: Pick<PendingConnection, 'direction' | 'hand
   const batchOutput: ConnectionChoice = { id: 'batch:output', itemId: 'batch', handleId: 'batch', portX: 412, portY: 192 };
   if (node.type === 'batch') {
     const kind = batchKind(node, edges);
-    const kinds = kind ? [kind] : ['result', 'text', 'video'] as const;
+    const kinds = kind ? [kind] : ['result', 'text', 'video', 'audio'] as const;
     if (!forward) return batchSlots.includes(pending.handleId ?? '') ? kinds.map(outputChoice) : [];
     if (pending.handleId !== 'batch') return [];
     const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export'));

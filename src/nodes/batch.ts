@@ -1,4 +1,5 @@
 import type { Edge } from '@xyflow/react';
+import { selectedAudioAsset } from './audioPreview.ts';
 import { selectedImageResult } from './annotationGraph.ts';
 import { expectedSourceHandle } from './router.ts';
 import { defaultSunburstSettings } from './sunburst.ts';
@@ -6,13 +7,13 @@ import { textOutputValue } from './textGeneration.ts';
 import { isCanvasBatch, type AppNode, type BatchUpload, type CanvasBatch, type FileAsset } from './types.ts';
 
 export const batchSlots = Array.from({ length: 100 }, (_, i) => `item-${i}`);
-export type BatchKind = 'result' | 'text' | 'video';
-export const batchLabels = { result: '图片', text: '文本', video: '视频' };
+export type BatchKind = 'result' | 'text' | 'video' | 'audio';
+export const batchLabels = { result: '图片', text: '文本', video: '视频', audio: '音频' };
 export function isBatchKind(handle?: string | null): handle is BatchKind {
-  return handle === 'result' || handle === 'text' || handle === 'video';
+  return handle === 'result' || handle === 'text' || handle === 'video' || handle === 'audio';
 }
 export function uploadKind(item: BatchUpload): BatchKind {
-  return 'text' in item ? 'text' : item.asset.kind === 'video' ? 'video' : 'result';
+  return 'text' in item ? 'text' : item.asset.kind === 'video' || item.asset.kind === 'audio' ? item.asset.kind : 'result';
 }
 
 export function batchKind(node: Pick<CanvasBatch, 'id' | 'data'>, edges: Edge[]) {
@@ -33,6 +34,7 @@ function sourceItem(id: string, source?: Source): BatchUpload | undefined {
   let asset: FileAsset | undefined;
   if (source.type === 'sunburst' && 'imageInputs' in source.data) asset = selectedImageResult({ data: source.data });
   if (source.type === 'video' && 'asset' in source.data) asset = source.data.asset;
+  if (source.type === 'audio') asset = selectedAudioAsset(source.data);
   if (asset) return { id, asset };
 }
 
@@ -102,6 +104,8 @@ export function batchGraph<T extends Graph>(graph: T, binding?: BatchBinding): T
   if ('text' in item) source = { ...base, type: 'text', data: { text: item.text, textComposer: {
     prompt: '', format: 'txt', quantity: 1, selection: { modelIds: [], multiple: false, autoSelect: false },
   } } };
+  else if (sourceHandle === 'audio') source = { ...base, type: 'audio', data: { label: item.asset.name,
+    activeAudioId: item.id, audioHistory: [{ id: item.id, createdAt: item.asset.createdAt ?? 0, model: 'imported', prompt: '', asset: item.asset }] } };
   else if (sourceHandle === 'video') source = { ...base, type: 'video', data: { label: item.asset.name, asset: item.asset } };
   else source = { ...base, type: 'sunburst', data: { ...defaultSunburstSettings, imageSource: 'imported', imageInputs: 16,
     composer: { prompt: '', quantity: 1, ratio: 'auto' }, results: [item.asset], activeResultId: item.asset.id } };

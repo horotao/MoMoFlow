@@ -77,5 +77,6 @@ export function ConnectionLine(props: ConnectionLineComponentProps) {
       snapped?.closest('[data-connection-port]')?.removeAttribute('data-connection-snapped');
     };
   }, [store]);
-  return <path ref={path} className="workflow-preview" />;
+  const sourceNode = props.fromHandle.type === 'source' ? props.fromNode : props.toNode;
+  return <path ref={path} className="workflow-preview" data-wire-family={sourceNode?.type === 'batch' ? 'batch' : undefined} />;
 }

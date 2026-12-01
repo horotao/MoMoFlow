@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction, type ReactEventHandler } 
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { useReducedMotion } from 'motion/react';
-import { BatchIcon } from '../BatchIcon';
+import { SquareStack } from 'lucide-react';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import './image-prompt-references.css';
 
@@ -141,7 +141,7 @@ function SortableReference({ reference, expanded, setExpanded, keyboard, setKeyb
             setExpanded(open ? null : reference.id);
           }
         }}>
-        <span className="image-node-reference-media">{isBatch ? <BatchIcon size={18} className="image-node-reference-batch-icon" /> : text ? <svg className="image-node-reference-text-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <span className="image-node-reference-media">{isBatch ? <SquareStack size={16} className="image-node-reference-batch-icon" aria-hidden="true" /> : text ? <svg className="image-node-reference-text-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6" />
         </svg> : reference.kind === 'audio' ? <ImagePromptIcon name="audio" /> : reference.kind === 'video' ? reference.url ? <video src={reference.url} muted playsInline preload="metadata" /> : <ImagePromptIcon name="video" /> : reference.url
           ? <img key={reference.url} src={reference.url} alt="" draggable={false} onLoad={reference.onLoad} />

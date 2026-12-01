@@ -1,4 +1,4 @@
-import { BatchIcon } from '../BatchIcon';
+import { SquareStack } from 'lucide-react';
 import { ImagePromptIcon } from './ImagePromptIcon';
 
 export function ImagePromptGenerateControl({
@@ -24,7 +24,7 @@ export function ImagePromptGenerateControl({
   if (batchCount !== undefined) {
     return <div className={`image-node-generate-group is-batch${canSend ? '' : ' is-disabled'}`}>
       <button className="image-node-generate is-batch" type={sendType} aria-label={`${sendLabel} (${batchCount}x)`} disabled={!canSend} onClick={onSend}>
-        <BatchIcon size={16} />
+        <SquareStack size={16} aria-hidden="true" />
         <span>Run {batchCount}x</span>
       </button>
     </div>;

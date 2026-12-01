@@ -1,8 +1,8 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Handle, Position, useEdges, useNodesData, useReactFlow, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
-import { AlignLeft, ArrowDownToLine, ArrowRight, ArrowUpToLine, File, Film, Image as ImageIcon, Info, MoreHorizontal, Trash2, Upload } from 'lucide-react';
+import { AlignLeft, AudioLines, ArrowDownToLine, ArrowRight, ArrowUpToLine, File, Film, Image as ImageIcon, Info, MoreHorizontal, Trash2, Upload } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { BatchIcon } from '../components/BatchIcon';
+import { BatchCollectionIcon } from '../components/BatchIcon';
 import { CanvasNodeMenuContext } from '../components/CanvasNodeMenuContext';
 import { ImageNodeTitle } from '../components/image-prompt-node/ImageNodeTitle';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
@@ -12,7 +12,7 @@ import { ScrollArea } from '../components/ui/scroll-area';
 import { batchEntries, batchKind, batchLabels, batchSlots, reorderBatchIds, uploadKind, type BatchKind } from './batch';
 import { discardBatchUploads, readBatchFiles } from './batchUploads';
 import { connectionChoices, type PendingConnection } from './connectionRecommendations';
-import { isCanvasBatch, type AppNode, type BatchUpload, type CanvasBatch, type CanvasImage, type CanvasText, type CanvasVideo } from './types';
+import { isCanvasBatch, type AppNode, type BatchUpload, type CanvasBatch, type CanvasAudio, type CanvasImage, type CanvasText, type CanvasVideo } from './types';
 import './CanvasExportNode.css';
 import './CanvasBatchNode.css';
 
@@ -20,15 +20,18 @@ const footerCopy: Record<BatchKind, string> = {
   result: '连接更多节点或上传图片',
   text: '连接更多节点或上传 CSV',
   video: '连接更多节点或上传视频',
+  audio: '连接更多节点或上传音频',
 };
 
 const uploadAriaLabel: Record<BatchKind, string> = {
   result: '上传图片',
   text: '上传 CSV 文件',
   video: '上传视频',
+  audio: '上传音频',
 };
 
 function KindIcon({ kind, size = 14 }: { kind: BatchKind; size?: number }) {
+  if (kind === 'audio') return <AudioLines className="export-node-icon" size={size} aria-hidden="true" />;
   if (kind === 'result') return <ImageIcon className="export-node-icon" size={size} aria-hidden="true" />;
   if (kind === 'video') return <Film className="export-node-icon" size={size} aria-hidden="true" />;
   return <AlignLeft className="export-node-icon" size={size} aria-hidden="true" />;
@@ -57,7 +60,7 @@ function BatchListItem({ item, label, kind, locked, isFirst, isLast, onMoveTop, 
       : asset?.kind === 'video'
         ? <video className="batch-item-thumb" src={asset.url} muted playsInline preload="metadata" />
         : <span className="batch-item-icon" aria-hidden="true">
-            {kind === 'result' ? <ImageIcon size={16} /> : kind === 'video' ? <Film size={16} /> : <AlignLeft size={16} />}
+            <KindIcon kind={kind ?? 'text'} size={16} />
           </span>}
     <div className="batch-item-meta">
       <span className={waiting ? 'is-waiting' : undefined} title={title}>{title}</span>
@@ -98,7 +101,7 @@ export function CanvasBatchNode({ id, data, selected, isConnectable }: NodeProps
   const openNodeMenu = useContext(CanvasNodeMenuContext);
   const edges = useEdges();
   const incoming = edges.filter(e => e.target === id);
-  const sources = useNodesData<CanvasImage | CanvasText | CanvasVideo>(incoming.map(e => e.source));
+  const sources = useNodesData<CanvasImage | CanvasText | CanvasVideo | CanvasAudio>(incoming.map(e => e.source));
   const entries = batchEntries({ id, data }, sources, edges);
   const kind = batchKind({ id, data }, edges);
   const occupied = new Set(incoming.map(e => e.targetHandle));
@@ -162,7 +165,7 @@ export function CanvasBatchNode({ id, data, selected, isConnectable }: NodeProps
     <header className="image-node-heading">
       <h1>
         {kind && <KindIcon kind={kind} />}
-        <BatchIcon className="export-node-icon" />
+        <BatchCollectionIcon size={16} className="export-node-icon" />
         <ImageNodeTitle title={data.label} editable={selected} locked={!!data.locked} onChange={label => updateNodeData(id, { label })} />
       </h1>
       {entries.length > 0 && <span className="image-node-model">{entries.length} 项</span>}
@@ -217,7 +220,7 @@ export function CanvasBatchNode({ id, data, selected, isConnectable }: NodeProps
             <span>批量聚合同类素材并逐项运行下游</span>
           </div>
           <div className="batch-empty-body">
-            <div className="batch-empty-icon" aria-hidden="true"><BatchIcon size={20} /></div>
+            <div className="batch-empty-icon" aria-hidden="true"><BatchCollectionIcon /></div>
             <p className="batch-empty-label">连接节点或上传文件以批量运行</p>
           </div>
           {error && <div className="batch-error" role="alert">{error}</div>}
@@ -227,11 +230,11 @@ export function CanvasBatchNode({ id, data, selected, isConnectable }: NodeProps
               <Upload size={16} aria-hidden="true" />
               <span>{busy ? '正在读取…' : '上传'}</span>
             </button>
-            <p className="batch-empty-hint">支持上传图片、视频或 CSV 文件。</p>
+            <p className="batch-empty-hint">支持上传图片、视频、音频或 CSV 文件。</p>
           </div>
         </div>}
         <input ref={picker} type="file" multiple hidden aria-label="添加批量素材"
-          accept={kind === 'text' ? '.csv' : kind === 'video' ? '.mp4' : kind === 'result' ? 'image/*' : 'image/*,.mp4,.csv'}
+          accept={kind === 'text' ? '.csv' : kind === 'audio' ? '.mp3,.m4a,.wav' : kind === 'video' ? '.mp4' : kind === 'result' ? 'image/*' : 'image/*,.mp4,.mp3,.m4a,.wav,.csv'}
           onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void upload(files); }} />
       </div>
     </div>

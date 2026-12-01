@@ -8,7 +8,7 @@
 | Image | `sunburst` | [CanvasImageNode](CanvasImageNode.tsx) | `prompt` 接收 Text，替代节点内提示词；最多接入 16 张参考图。`result` 输出当前选中的结果。局部重绘与扩图版本固定使用保存的底图与蒙版，输出沿用 `result`。 |
 | Video | `video` | [CanvasVideoNode](CanvasVideoNode.tsx) | 生成节点接收 Prompt，并按模型接收图片、视频和音频，经右侧 `video` 端口输出。接入 APIMart Seedance 2.5 Flash、Kling V4 Flash、MiniMax H3 和 MAGI-2。MAGI-2 支持最多 10 张参考图、5 段参考视频和 5 段参考音频，也可切换首尾帧模式，只接首帧或同时接入尾帧。选中节点后可调整生成选项，原始 MP4 下载完成后即随工作流保存，预览失败时可重试预览或下载原片。导入 MP4 节点仅提供视频输出。 |
 | Audio | `audio` | [CanvasAudioNode](CanvasAudioNode.tsx) | 左侧 `prompt` 接收 Text，右侧 `audio` 输出当前历史音轨，可连接 Seedance 2.5 Flash 和 MAGI-2 的参考音频输入。通过 APIMart Suno V6 从音乐描述生成人声或纯音乐。支持 MP3、M4A 和 WAV，多首结果随画布保存，可试听、定位、切换历史和下载。 |
-| Batch | `batch` | [CanvasBatchNode](CanvasBatchNode.tsx) | 聚合最多 100 项同类图片、MP4 或文本。可连接上游、上传或拖入文件，CSV 首列每行作为一项。右侧 `batch` 输出可连接多个兼容生成节点，运行下游时逐项生成独立结果。 |
+| Batch | `batch` | [CanvasBatchNode](CanvasBatchNode.tsx) | 聚合最多 100 项同类图片、文本、MP4 或音频（MP3、M4A、WAV）。可连接上游、上传或拖入文件，CSV 首列每行作为一项。右侧 `batch` 输出可连接多个兼容生成节点，运行下游时逐项生成独立结果。 |
 | 导出 | `export` | [CanvasExportNode](CanvasExportNode.tsx) | 最多接入 16 路图片，可经路由连接。列表按输入槽位预览当前结果与导出名，命名规则随画布保存。点击下载时，单张保存原文件，多张打包为 ZIP。 |
 | 路由 | `router` | [CanvasRouterNode](CanvasRouterNode.tsx) | 左侧 `in` 接收一路文本、图片、视频或音频，右侧 `out` 将原始输出转接到一个或多个兼容节点。 |
 | 群组 | `canvas-group` | [CanvasGroupNode](CanvasGroupNode.tsx) | 通过多选工具栏创建画布框，成员保留原有端口和连接。群组无输入或输出。 |

@@ -118,7 +118,7 @@ export function CanvasSelectionOutput({ anchor, sourceIds, menu, onOpen }: Selec
         if (!node?.measured.width || !node.measured.height) return null;
         const { x, y } = node.internals.positionAbsolute;
         const start = { x: x + node.measured.width, y: y + node.measured.height / 2 };
-        return <path key={id} className="workflow-preview" d={wireCurve(start, endpoint, 1)} />;
+        return <path key={id} className="workflow-preview" data-wire-family={node.type === 'batch' ? 'batch' : undefined} d={wireCurve(start, endpoint, 1)} />;
       })}
     </svg></ViewportPortal>}
   </>;

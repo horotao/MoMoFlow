@@ -24,6 +24,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     () => tasks.getSnapshot().some(task => task.nodeId === target && task.state === 'Running'));
   const nodeRunning = useNodeGenerationRunning(target);
   const running = imageRunning || nodeRunning;
+  const batchSource = useStore(state => state.nodeLookup.get(source)?.type === 'batch');
   const connectedNodeSelected = useStore(state => Boolean(
     state.nodeLookup.get(source)?.selected || state.nodeLookup.get(target)?.selected,
   ));
@@ -127,7 +128,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
       element.removeEventListener('pointerleave', hide);
     };
   }, [store, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY, running]);
-  return <g ref={group} data-node-selected={connectedNodeSelected || undefined} data-running={running || undefined}>
+  return <g ref={group} data-wire-family={batchSource ? 'batch' : undefined} data-node-selected={connectedNodeSelected || undefined} data-running={running || undefined}>
     <path className="workflow-wire" />
     {running && <>
       <defs><radialGradient id={sweepId} gradientUnits="userSpaceOnUse">
