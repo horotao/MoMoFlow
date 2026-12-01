@@ -1,7 +1,8 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { useReactFlow, type Edge, type XYPosition } from '@xyflow/react';
-import { Check, ClipboardPaste, Copy, CopyPlus, Download, Eraser, Lock, Unlock, Image, ImageUp, PencilLine, Tag, Trash2 } from 'lucide-react';
+import { useReactFlow, useStoreApi, type Edge, type XYPosition } from '@xyflow/react';
+import { Check, ClipboardPaste, Copy, CopyPlus, Download, Eraser, Layers, Lock, Unlock, Image, ImageUp, PencilLine, Tag, Trash2 } from 'lucide-react';
 import { useContext, useEffect, useState, type RefObject } from 'react';
+import { BatchIcon } from './BatchIcon';
 import { selectedImageResult } from '../nodes/annotationGraph';
 import { selectedAudioAsset } from '../nodes/audioPreview';
 import { canvasDownloadContents } from '../nodes/canvasDownloads';
@@ -10,6 +11,7 @@ import { copyAssetImage, downloadAsset, downloadAssets, saveBlob } from '../node
 import { syncImageReferenceRatios } from '../nodes/imageReferenceRatio';
 import { cloneNodeGraph, copyNodeGraph } from '../nodes/nodeClipboard';
 import { clearNodeContents, hasNodeContents, requestNodeCommand } from '../nodes/nodeCommands';
+import { canCopyNodeToBatch, canExtractNodeOutputs, copyNodeToBatch, extractNodeOutputs } from '../nodes/nodeOutputs';
 import { isActiveTask } from '../nodes/taskQueue';
 import { textOutputValue } from '../nodes/textGeneration';
 import { isCanvasAudio, isCanvasGroup, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from '../nodes/types';
@@ -24,6 +26,7 @@ const items = [
   ['copy', '复制', Copy, 'C'], ['png', '复制为 PNG', Image, ''], ['paste', '粘贴', ClipboardPaste, 'V'],
   ['duplicate', '创建副本', CopyPlus, 'D'], ['download', '下载', Download, '⇧D'], ['rename', '重命名', PencilLine, 'E'],
   ['tag', '标签', Tag, ''], ['delete', '删除', Trash2, 'del'], ['clear', '清空节点', Eraser, '⇧X'], ['replace', '替换图片', ImageUp, '⇧R'],
+  ['extract', '输出提取到画布', Layers, ''], ['copyToBatch', '复制到批量节点', BatchIcon, ''],
 ] as const;
 type Action = typeof items[number][0];
 export type NodeMenuLocation = { id: string; screen: XYPosition };
@@ -33,6 +36,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
   onClose: () => void; onPaste: (screen: XYPosition) => Promise<void>; onError: (message: string) => void;
 }) {
   const { setNodes, setEdges, deleteElements, updateNodeData } = useReactFlow<AppNode>();
+  const store = useStoreApi();
   const history = useContext(CanvasHistoryContext);
   const running = useNodeGenerationRunning(node.id);
   const tasks = useModelTasks();
@@ -47,6 +51,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
     png: !image, download: !(asset || text || groupFiles?.assets.length || groupFiles?.extraFiles.length),
     rename: locked, tag: locked || group || node.type === 'batch' || node.type === 'export' || node.type === 'router', delete: locked || (group && nodes.some(member => member.parentId === node.id && isNodeLocked(member))),
     clear: locked || busy || !hasNodeContents(node), replace: locked || busy || !isCanvasImageNode(node),
+    extract: busy || !canExtractNodeOutputs(node), copyToBatch: busy || !canCopyNodeToBatch(node),
   };
   const [colorIndex, setColorIndex] = useState(0);
   const tags = nodeColorTags(node);
@@ -82,6 +87,24 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
               new Set(tasks.filter(isActiveTask).map(task => task.nodeId))) : next;
           });
           break;
+        case 'extract': {
+          const extracted = extractNodeOutputs(node, nodes);
+          if (!extracted.length) break;
+          history.endEditGroup();
+          setNodes(current => [...current.map(n => n.selected ? { ...n, selected: false } : n), ...extracted]);
+          setEdges(current => current.map(e => e.selected ? { ...e, selected: false } : e));
+          store.setState({ nodesSelectionActive: extracted.length > 1 });
+          break;
+        }
+        case 'copyToBatch': {
+          const batchNode = copyNodeToBatch(node, nodes);
+          if (!batchNode) break;
+          history.endEditGroup();
+          setNodes(current => [...current.map(n => n.selected ? { ...n, selected: false } : n), batchNode]);
+          setEdges(current => current.map(e => e.selected ? { ...e, selected: false } : e));
+          store.setState({ nodesSelectionActive: false });
+          break;
+        }
       }
     } catch (error) {
       onError(error instanceof Error && error.name !== 'NotAllowedError' ? error.message : '操作未完成，请检查浏览器的剪贴板权限后重试。');
@@ -163,7 +186,8 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
         {items.slice(0, 6).map(row)}<Menu.Separator />
         {node.type === 'batch' ? <Menu.Item className="canvas-node-action" onSelect={() => updateNodeData(node.id, { locked: !locked })}>
           <span className="canvas-node-action-icon">{locked ? <Unlock size={12} /> : <Lock size={12} />}</span>{locked ? '解锁节点' : '锁定节点'}
-        </Menu.Item> : row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8).map(row)}
+        </Menu.Item> : row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8, 10).map(row)}
+        <Menu.Separator />{items.slice(10).map(row)}
       </ScrollArea>
     </Menu.Content></Menu.Portal>
   </Menu.Root>;
