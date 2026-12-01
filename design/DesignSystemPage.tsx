@@ -1,5 +1,15 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, Check, Download, Play, Plus, SquarePen, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Download,
+  Play,
+  Plus,
+  SquarePen,
+  SquareStack,
+  Trash2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -58,12 +68,91 @@ const SURFACE_SWATCHES = [
 ] as const;
 
 const FOREGROUND_SWATCHES = [
-  { name: 'Primary', hex: '#eeeeec', bg: 'var(--foreground)' },
-  { name: 'Secondary', hex: '#b5b3ad', bg: 'var(--muted-foreground)' },
-  { name: 'Subtle', hex: '#7c7b74', bg: 'var(--foreground-subtle)' },
-  { name: 'Success', hex: '#7bcfa0', bg: 'var(--success)' },
-  { name: 'Warning', hex: '#e1bc7c', bg: 'var(--warning)' },
-  { name: 'Destructive', hex: '#f19797', bg: 'var(--destructive)' },
+  { name: 'Strong', hex: '#eeeeec', bg: 'var(--text-strong)' },
+  { name: 'Sub', hex: '#b5b3ad', bg: 'var(--text-sub)' },
+  { name: 'Soft', hex: '#7c7b74', bg: 'var(--text-soft)' },
+] as const;
+
+const STATE_PALETTES = [
+  {
+    name: 'Info',
+    hex: '#7eb6f6',
+    base: 'var(--state-info-base)',
+    text: 'var(--state-info-text)',
+    bg: 'var(--state-info-bg)',
+    border: 'var(--state-info-border)',
+    sample: '运行中 · 排队',
+  },
+  {
+    name: 'Success',
+    hex: '#7bcfa0',
+    base: 'var(--state-success-base)',
+    text: 'var(--state-success-text)',
+    bg: 'var(--state-success-bg)',
+    border: 'var(--state-success-border)',
+    sample: '生成完成',
+  },
+  {
+    name: 'Warning',
+    hex: '#e1bc7c',
+    base: 'var(--state-warning-base)',
+    text: 'var(--state-warning-text)',
+    bg: 'var(--state-warning-bg)',
+    border: 'var(--state-warning-border)',
+    sample: '配额提醒',
+  },
+  {
+    name: 'Error',
+    hex: '#f19797',
+    base: 'var(--state-error-base)',
+    text: 'var(--state-error-text)',
+    bg: 'var(--state-error-bg)',
+    border: 'var(--state-error-border)',
+    sample: 'API 失败',
+  },
+] as const;
+
+const TINTED_NODE_SURFACES = [
+  {
+    name: 'Indigo',
+    role: 'Batch',
+    bg: 'var(--surface-tint-indigo-bg)',
+    border: 'var(--surface-tint-indigo-border)',
+    borderStrong: 'var(--surface-tint-indigo-border-strong)',
+    accent: 'var(--surface-tint-indigo-accent)',
+  },
+  {
+    name: 'Blue',
+    role: 'Utility',
+    bg: 'var(--surface-tint-blue-bg)',
+    border: 'var(--surface-tint-blue-border)',
+    borderStrong: 'var(--surface-tint-blue-border-strong)',
+    accent: 'var(--surface-tint-blue-accent)',
+  },
+  {
+    name: 'Teal',
+    role: 'Utility',
+    bg: 'var(--surface-tint-teal-bg)',
+    border: 'var(--surface-tint-teal-border)',
+    borderStrong: 'var(--surface-tint-teal-border-strong)',
+    accent: 'var(--surface-tint-teal-accent)',
+  },
+  {
+    name: 'Violet',
+    role: 'Utility',
+    bg: 'var(--surface-tint-violet-bg)',
+    border: 'var(--surface-tint-violet-border)',
+    borderStrong: 'var(--surface-tint-violet-border-strong)',
+    accent: 'var(--surface-tint-violet-accent)',
+  },
+  {
+    name: 'Amber',
+    role: 'Utility',
+    bg: 'var(--surface-tint-amber-bg)',
+    border: 'var(--surface-tint-amber-border)',
+    borderStrong: 'var(--surface-tint-amber-border-strong)',
+    accent: 'var(--surface-tint-amber-accent)',
+  },
 ] as const;
 
 const BLUR_LEVELS = [
@@ -519,7 +608,7 @@ export function DesignSystemPage() {
               </div>
             </div>
 
-            {/* Foreground & Status Strip */}
+            {/* Text & Icon Neutrals */}
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {FOREGROUND_SWATCHES.map((item) => (
                 <div key={item.name}>
@@ -535,6 +624,117 @@ export function DesignSystemPage() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* State Colors (4 States x 4 Roles) */}
+            <div>
+              <div className="mb-3 text-micro font-medium text-foreground-subtle">
+                State Colors · base / text / bg / border
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {STATE_PALETTES.map((state) => (
+                  <div
+                    key={state.name}
+                    className="rounded-sm border p-3"
+                    style={{
+                      background: state.bg,
+                      borderColor: state.border,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ background: state.base }}
+                        />
+                        {state.name}
+                      </span>
+                      <span className="text-micro font-medium text-foreground-subtle tabular-nums">
+                        {state.hex}
+                      </span>
+                    </div>
+                    <div
+                      className="mt-2 text-xs font-medium"
+                      style={{ color: state.text }}
+                    >
+                      {state.sample}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Tinted Node Surfaces & Batch Tokens */}
+            <div className="space-y-4">
+              <div className="text-micro font-medium text-foreground-subtle">
+                Tinted Node Surfaces · Batch Indigo &amp; Connectors
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {TINTED_NODE_SURFACES.map((item) => (
+                  <div
+                    key={item.name}
+                    className="rounded-md border p-3"
+                    style={{
+                      background: item.bg,
+                      borderColor: item.border,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {item.name}
+                      </span>
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ background: item.accent }}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-micro font-medium text-muted-foreground">
+                        {item.role}
+                      </span>
+                      <span
+                        className="h-1.5 w-6 rounded-full"
+                        style={{ background: item.borderStrong }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Batch Action, Reference & Connector Swatches */}
+              <div className="flex flex-wrap items-center gap-3 rounded-md border border-border/70 bg-card/60 p-3">
+                <span
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium"
+                  style={{
+                    background: 'var(--surface-tint-indigo-action-bg)',
+                    color: 'var(--surface-tint-indigo-foreground)',
+                  }}
+                >
+                  <SquareStack className="h-3.5 w-3.5" aria-hidden="true" />
+                  运行批次 × 4
+                </span>
+                <span
+                  className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-accent px-2.5 text-xs font-medium"
+                  style={{ color: 'var(--surface-tint-indigo-foreground)' }}
+                >
+                  <SquareStack className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batch 引用
+                </span>
+                <span className="inline-flex h-8 items-center gap-2 rounded-sm border border-border px-3 text-xs font-medium text-muted-foreground">
+                  <span
+                    className="h-1 w-6 rounded-full"
+                    style={{ background: 'var(--connector-batch)' }}
+                  />
+                  连线常态
+                </span>
+                <span className="inline-flex h-8 items-center gap-2 rounded-sm border border-border px-3 text-xs font-medium text-foreground">
+                  <span
+                    className="h-1 w-6 rounded-full"
+                    style={{ background: 'var(--connector-batch-selected)' }}
+                  />
+                  连线选中 / 拖线
+                </span>
+              </div>
             </div>
 
             {/* Emphasis & Borders */}
