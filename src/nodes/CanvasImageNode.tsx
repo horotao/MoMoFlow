@@ -263,7 +263,11 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         const asset = results[index];
         if (!asset) return;
         const center = screenToFlowPosition(point);
-        const extracted = createExtractedCanvasImage(asset, center, dimensions(asset));
+        const extracted = createExtractedCanvasImage(asset, center, {
+          dimensions: dimensions(asset),
+          sourceData: data,
+          prompt,
+        });
         setNodes(current => [
           ...current.map(node => node.selected ? { ...node, selected: false } : node),
           extracted,
