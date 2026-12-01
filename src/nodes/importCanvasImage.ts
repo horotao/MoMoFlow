@@ -40,9 +40,24 @@ export function createImportedCanvasImage(asset: FileAsset, position: XYPosition
     id: crypto.randomUUID(), type: 'sunburst', origin: [.5, 0], selected: true,
     position: { x: position.x + canvasImageSize('auto', asset).width / 2, y: position.y },
     data: {
-      ...defaultSunburstSettings, label: asset.name, imageSource: 'imported',
+      ...defaultSunburstSettings, label: asset.name || 'Image', imageSource: 'imported',
       imageInputs: 16, composer: { prompt: '', quantity: 1, ratio: 'auto' },
       results: [asset], activeResultId: asset.id,
     },
   };
+}
+
+export function createExtractedCanvasImage(
+  asset: FileAsset,
+  center: XYPosition,
+  dimensions?: { width?: number; height?: number },
+): CanvasImage {
+  const sized: FileAsset = {
+    ...asset,
+    id: crypto.randomUUID(),
+    ...(!hasImageDimensions(asset) && dimensions && hasImageDimensions(dimensions)
+      ? { width: dimensions.width, height: dimensions.height } : {}),
+  };
+  const { width, height } = canvasImageSize('auto', sized);
+  return createImportedCanvasImage(sized, { x: center.x - width / 2, y: center.y - height / 2 });
 }

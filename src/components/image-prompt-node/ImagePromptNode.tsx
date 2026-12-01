@@ -75,6 +75,7 @@ export interface ImagePromptNodeProps {
   variants?: readonly ImagePromptVariant[];
   activeVariant?: number;
   onVariantChange?: (index: number) => void;
+  onVariantDragOut?: (index: number, point: { x: number; y: number }) => void;
   onGenerate?: (request: { prompt: string; quantity: number }) => void;
   onCancelGeneration?: () => void;
   canGenerateWithoutPrompt?: boolean;
@@ -105,7 +106,7 @@ export function ImagePromptNode({
   selected: selectedValue, defaultSelected = false, onSelectedChange,
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
-  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange,
+  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
   onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
@@ -345,7 +346,7 @@ export function ImagePromptNode({
           <ImagePromptGeneration state={generation} label={kind === 'audio' ? 'Generating audio' : kind === 'video' ? 'Generating video' : undefined} borderOnly={isText} />
         </div>
 
-        <ImagePromptHistory variants={variants} activeVariant={activeVariant} onVariantChange={onVariantChange} />
+        <ImagePromptHistory variants={variants} activeVariant={activeVariant} onVariantChange={onVariantChange} onVariantDragOut={onVariantDragOut} />
 
         {(assetKind !== 'video' || handles?.output) && <div className="image-node-ports">
           {!assetKind && <div className="image-node-inputs">

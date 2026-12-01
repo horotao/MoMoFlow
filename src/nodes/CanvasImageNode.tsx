@@ -26,6 +26,7 @@ import { changeComposerSettings, composerAspectRatio, composerAspectRatios, comp
 import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
 import { reorderImageReferences } from './imageReferenceOrder';
 import { referenceRatioSettings } from './imageReferenceRatio';
+import { createExtractedCanvasImage } from './importCanvasImage';
 import { ImportedCanvasImage, type CanvasImageChrome } from './ImportedCanvasImage';
 import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
@@ -94,7 +95,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const batchReference = useBatchReference(id);
   const { composer, inpaint: inpaintInput } = data;
   const mentions = useCanvasMentions(id);
-  const { setEdges, getNode, updateNodeData } = useReactFlow<AppNode>();
+  const { setNodes, setEdges, getNode, updateNodeData, screenToFlowPosition } = useReactFlow<AppNode>();
   const internals = useUpdateNodeInternals();
   const results = data.results ?? [];
   const tasks = useModelTasks();
@@ -174,7 +175,12 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const variants = [
     ...results.map(asset => {
       const taskId = asset.generation?.taskId;
-      return { id: taskId && lastResultByTask.get(taskId) === asset.id ? taskId : asset.id, thumbnail: <img src={asset.url} alt="" /> };
+      const sized = dimensions(asset);
+      return {
+        id: taskId && lastResultByTask.get(taskId) === asset.id ? taskId : asset.id,
+        thumbnail: <img src={asset.url} alt="" draggable={false} />,
+        dragPreview: { url: asset.url, name: asset.name, width: sized?.width, height: sized?.height },
+      };
     }),
     ...activeTasks.map(item => ({ id: item.id, pending: true,
       thumbnail: <ImagePromptGeneration state={generationState(item)} fillOnly />,
@@ -252,6 +258,16 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
           activeResultId: asset.id,
           ...(promptEdge ? {} : { composer: { ...composer, mentions: !savedImagePrompt(asset) || savedImagePrompt(asset) === composer.prompt ? composer.mentions : undefined, prompt: savedImagePrompt(asset) ?? composer.prompt } }),
         });
+      }}
+      onVariantDragOut={(index, point) => {
+        const asset = results[index];
+        if (!asset) return;
+        const center = screenToFlowPosition(point);
+        const extracted = createExtractedCanvasImage(asset, center, dimensions(asset));
+        setNodes(current => [
+          ...current.map(node => node.selected ? { ...node, selected: false } : node),
+          extracted,
+        ]);
       }}
       imageInputCount={inpaintInput ? 1 : references.length}
       imageInputLimit={inpaintInput ? 1 : controls.modelSelection.modelIds.includes(grokImageModel) ? grokImageMaxReferences : undefined}
