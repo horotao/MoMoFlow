@@ -1,0 +1,110 @@
+.react-flow__panel.canvas-viewport-recovery-panel {
+  margin: 64px 0 0;
+  z-index: 30;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.canvas-viewport-recovery {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--elevation-dropdown);
+  backdrop-filter: blur(var(--blur-md));
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  transform-origin: top center;
+  user-select: none;
+}
+
+.canvas-viewport-recovery-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+  padding: 0 12px 0 10px;
+  color: var(--text-strong);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+
+.canvas-viewport-recovery-icon {
+  color: var(--icon-sub);
+  flex-shrink: 0;
+}
+
+.canvas-viewport-recovery-divider {
+  width: 1px;
+  height: 16px;
+  margin-inline: 2px;
+  background: var(--stroke-default);
+  flex-shrink: 0;
+}
+
+.canvas-viewport-recovery-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-md);
+  padding-inline: 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out,
+    box-shadow 140ms ease-out,
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.canvas-viewport-recovery-btn:active {
+  transform: scale(0.97);
+}
+
+.canvas-viewport-recovery-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--effect-focus);
+}
+
+.canvas-viewport-recovery-btn--ghost {
+  background: transparent;
+  color: var(--text-sub);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .canvas-viewport-recovery-btn--ghost:hover {
+    background: var(--accent);
+    color: var(--text-strong);
+  }
+}
+
+.canvas-viewport-recovery-btn--outlined {
+  padding-inline: 14px;
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+  color: var(--text-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .canvas-viewport-recovery-btn--outlined:hover {
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--stroke-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-viewport-recovery-btn {
+    transition: none;
+  }
+}

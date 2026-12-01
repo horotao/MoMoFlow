@@ -16,6 +16,7 @@ import { ImageInspectorElement } from './components/image-prompt-node/ImageInspe
 import { TextInspector } from './components/image-prompt-node/TextInspector';
 import { restoreSunburstData } from './nodes/sunburstClipboard';
 import { CanvasNavigation, canvasMinZoom, canvasMaxZoom, type ZoomTarget } from './components/CanvasNavigation';
+import { CanvasViewportRecovery } from './components/CanvasViewportRecovery';
 import { CanvasSidebar, type CanvasTool } from './components/CanvasSidebar';
 import type { SelectionConnectionMenu } from './components/CanvasSelectionOutput';
 import { selectionConnectionChoices, selectionTargetSize } from './nodes/selectionConnections';
@@ -752,6 +753,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
       <TextInspector />
+      <CanvasViewportRecovery pendingZoom={pendingZoom} />
       <CanvasNavigation pendingZoom={pendingZoom} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
     </ReactFlow></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>
