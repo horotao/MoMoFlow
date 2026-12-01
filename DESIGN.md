@@ -89,9 +89,33 @@ Text 节点内的 Markdown 渲染独立于 UI Chrome，保持文档阅读比例�
 
 ## Colors & Surfaces
 
-MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有表面层级、文字对比度、边框与状态色收口至 [src/index.css](src/index.css) 中的语义 Token。
+MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有颜色在 [src/index.css](src/index.css) 中按**单向三层架构**流动：
 
-### Surfaces
+`01 Foundations (--raw-*)` → `02 Theme (--theme-*)` → `03 Semantic Tokens` → 组件与图层
+
+> 组件与业务样式**只能引用 Theme 或 Semantic Tokens，禁止直接引用 `--raw-*` 基础色阶**。
+
+### 01 Foundations（基础原始色阶，禁止组件直接引用）
+
+| 分组 | CSS Token | 作用 |
+| --- | --- | --- |
+| Warm Neutral | `--raw-neutral-950` (`#090908`)、`900` (`#111110`)、`850` (`#191918`)、`600` (`#7c7b74`)、`400` (`#b5b3ad`)、`50` (`#eeeeec`) | 锁定暖炭黑 / 暖沙灰基调，防止冷灰混入 |
+| Warm Sand Alpha | `--raw-sand-5` / `6` / `8` / `14` / `17` / `32`（基于 `rgb(250 250 242 / N%)`） | 暗底半透明填充、细边框、顶边微高光与焦点环 |
+| Black Alpha | `--raw-black-30` / `35` / `50` / `65` | 投影与弹窗遮罩 |
+| Status & Accent | `--raw-blue-*`、`--raw-indigo-*`、`--raw-green-*`、`--raw-amber-*`、`--raw-red-*`、`--raw-violet-400`、`--raw-teal-400` | 仅由状态色与功能节点着色槽位引用 |
+
+### 02 Theme（可换肤强调层）
+
+| Role | CSS Token | 兼容别名 / Tailwind | Value | 用途 |
+| --- | --- | --- | --- | --- |
+| Primary | `--theme-primary` | `--primary` / `bg-primary` | `var(--raw-neutral-50)` (`#eeeeec`) | 主操作实心按钮、激活态反白 |
+| Primary Foreground | `--theme-primary-foreground` | `--primary-foreground` / `text-primary-foreground` | `var(--raw-neutral-900)` (`#111110`) | 主按钮上的反白文字与图标 |
+| Focus / Selection Ring | `--theme-ring` | `--ring` / `ring-ring` | `var(--raw-sand-32)` | 输入框聚焦、键盘焦点环、选中描边 |
+| Selection Fill | `--theme-selection-bg` | — | `var(--raw-sand-14)` | 选中项底色 |
+
+### 03 Semantic Tokens（按职责隔离的语义层）
+
+#### Surfaces & Overlay
 
 | Role | CSS Token | Tailwind Class | Value | 用途 |
 | --- | --- | --- | --- | --- |
@@ -103,34 +127,65 @@ MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有表面�
 | Muted Fill | `--muted` | `bg-muted` | `rgb(250 250 242 / 8%)` | 次级容器填充、代码底色 |
 | Control / Hover | `--accent` | `bg-accent` | `rgb(250 250 242 / 14%)` | 控件浅填充与常规 Hover 态 |
 | Strong Hover | `--surface-hover` | — | `rgb(251 251 239 / 17%)` | 强调 Hover / 按下态 |
+| Backdrop | `--overlay-backdrop` | — | `rgb(0 0 0 / 50%)` | 弹窗与全屏预览遮罩 |
 
-### Text & Borders
+#### Text, Icon & Stroke
 
-| Role | CSS Token | Tailwind Class | Value | 用途 |
+| Scope | Role | CSS Token | 兼容别名 / Tailwind | Value | 用途 |
+| --- | --- | --- | --- | --- | --- |
+| **Text** | Strong | `--text-strong` | `--foreground` / `text-foreground` | `#eeeeec` | 主文字、标题 |
+| **Text** | Sub | `--text-sub` | `--muted-foreground` / `text-muted-foreground` | `#b5b3ad` | 次级文案、辅助说明 |
+| **Text** | Soft / Disabled | `--text-soft` / `--text-disabled` | `--foreground-subtle` / `text-foreground-subtle` | `#7c7b74` | 占位符、禁用态、极弱提示 |
+| **Text** | Inverse | `--text-inverse` | `--primary-foreground` | `#111110` | 浅色实心按钮上的反白文字 |
+| **Icon** | Strong | `--icon-strong` | — | `#eeeeec` | 高亮/激活态图标 |
+| **Icon** | Sub (Default) | `--icon-sub` | — | `#b5b3ad` | 默认静态图标 |
+| **Icon** | Soft / Disabled | `--icon-soft` / `--icon-disabled` | — | `#7c7b74` | 弱提示或禁用图标 |
+| **Icon** | Inverse | `--icon-inverse` | — | `#111110` | 浅色实心按钮上的图标 |
+| **Stroke** | Subtle | `--stroke-subtle` | `border-border-subtle` | `rgb(250 250 242 / 8%)` | 卡片内极弱分割线 |
+| **Stroke** | Default | `--stroke-default` | `--border` / `border-border` | `rgb(250 250 242 / 14%)` | 面板、节点、输入框常规细边框 |
+| **Stroke** | Strong | `--stroke-strong` | `--border-strong` / `border-border-strong` | `rgb(250 250 242 / 32%)` | 聚焦描边、强分割边框 |
+| **Stroke** | Highlight | `--stroke-highlight` | — | `rgb(250 250 242 / 6%)` | 暗色浮层顶边 `1px` 微高光 |
+
+#### State Colors（4 状态 × 4 职责位）
+
+每种状态均拆分为 `base`（图标/圆点/主描边）、`text`（暗底彩色文字，保证 ≥ 4.5:1 对比度）、`bg`（徽章/Toast/提示条浅底）、`border`（状态提示框细描边）：
+
+| State | `base`（兼容别名） | `text` | `bg` | `border` | 用途 |
+| --- | --- | --- | --- | --- | --- |
+| Info | `--state-info-base` (`#7eb6f6`) | `--state-info-text` (`#99c7fa`) | `--state-info-bg` (`12%`) | `--state-info-border` (`28%`) | 信息提示、运行中、进度状态 |
+| Success | `--state-success-base` / `--success` (`#7bcfa0`) | `--state-success-text` (`#95dbb3`) | `--state-success-bg` (`12%`) | `--state-success-border` (`28%`) | 连接成功、生成完成、导出成功 |
+| Warning | `--state-warning-base` / `--warning` (`#e1bc7c`) | `--state-warning-text` (`#ebd09e`) | `--state-warning-bg` (`12%`) | `--state-warning-border` (`28%`) | 排队提醒、非致命警告 |
+| Error | `--state-error-base` / `--destructive` (`#f19797`) | `--state-error-text` (`#f6b0b0`) | `--state-error-bg` (`12%`) | `--state-error-border` (`28%`) | 错误提示、危险操作、API 失败 |
+
+#### Tinted Node Surfaces（功能节点着色槽位）
+
+用于需要在暗色画布上与普通中性灰媒体节点区分开来的功能型节点（如批量节点、导出节点等）。选中态遵循「底面微提亮 + 同色系描边环加粗提亮 + 内部控件联动」原则，避免彩色底面配灰白选中框的割裂感：
+
+| Family | 底面 (`-bg` / `-bg-selected`) | 常态边框 (`-border`) | 悬停/选中边框 (`-border-strong`) | 内部控件与主按钮 (`-divider` / `-control-*` / `-button-*`) |
 | --- | --- | --- | --- | --- |
-| Text Primary | `--foreground` | `text-foreground` | `#eeeeec` | 主文字、高亮图标 |
-| Text Secondary | `--muted-foreground` | `text-muted-foreground` | `#b5b3ad` | 次级文案、辅助说明、默认图标 |
-| Text Subtle | `--foreground-subtle` | `text-foreground-subtle` | `#7c7b74` | 占位符、禁用态、极弱提示 |
-| Primary Emphasis | `--primary` / `--primary-foreground` | `bg-primary text-primary-foreground` | `#eeeeec` / `#111110` | 主操作实心按钮、激活态反白 |
-| Border (Hairline) | `--border` | `border-border` | `rgb(250 250 242 / 14%)` | 面板、节点、分割线细边框 |
-| Border Strong / Ring | `--border-strong` / `--ring` | `border-border-strong` / `ring-ring` | `rgb(250 250 242 / 32%)` | 输入框聚焦、键盘焦点环、强描边 |
+| Indigo（批量节点） | `--surface-tint-indigo-bg` (`#232d4d`) / `-bg-selected` (`#29355a`) | `--surface-tint-indigo-border` (`#425690`) | `--surface-tint-indigo-border-strong` (`#5c78cc`) | `-divider` / `-control-*` / `-row-hover` / `-row-border` / `-button-*` |
+| Blue | `--surface-tint-blue-bg` | `--surface-tint-blue-border` | `--surface-tint-blue-border-strong` | `--surface-tint-blue-accent` |
+| Teal | `--surface-tint-teal-bg` | `--surface-tint-teal-border` | `--surface-tint-teal-border-strong` | `--surface-tint-teal-accent` |
+| Violet | `--surface-tint-violet-bg` | `--surface-tint-violet-border` | `--surface-tint-violet-border-strong` | `--surface-tint-violet-accent` |
+| Amber | `--surface-tint-amber-bg` | `--surface-tint-amber-border` | `--surface-tint-amber-border-strong` | `--surface-tint-amber-accent` |
 
-### Status Colors
+### 04 Effects（Elevation, Glass & Interaction Rings）
 
-| Role | CSS Token | Tailwind Class | Value | 用途 |
-| --- | --- | --- | --- | --- |
-| Success | `--success` | `text-success` | `#7bcfa0` | 连接成功、生成完成、导出成功 |
-| Warning | `--warning` | `text-warning` | `#e1bc7c` | 排队提醒、非致命警告 |
-| Destructive | `--destructive` | `text-destructive` | `#f19797` | 错误提示、危险操作、API 失败 |
+浮层与卡片优先用 `1px` 描边环 + 顶边微高光 + 投影组合表达层次，统一收口以下 Token：
 
-### Elevation & Glass
-
-| Role | CSS Token | Value | 用途 |
+| Role | CSS Token | Value / Composition | 用途 |
 | --- | --- | --- | --- |
 | Blur Small | `--blur-sm` | `8px` | 轻量遮罩、小型悬浮徽章 |
 | Blur Default | `--blur-md` | `16px` | 悬浮工具栏、下拉菜单、Tooltip（主力） |
 | Blur Large | `--blur-lg` | `24px` | 顶部栏、导航栏、大型侧边浮层 |
-| Overlay Shadow | `--shadow-overlay` | `0 4px 6px -1px #00000059, 0 2px 4px -2px #0000004d` | 下拉菜单、悬浮面板统一投影 |
+| Overlay Shadow | `--shadow-overlay` | `0 4px 6px -1px #00000059, 0 2px 4px -2px #0000004d` | 下拉菜单、悬浮面板投影 |
+| Modal Shadow | `--shadow-modal` | `0 16px 36px -8px var(--raw-black-65), 0 6px 14px -4px var(--raw-black-50)` | 大弹窗、Toast、全屏浮层投影 |
+| Elevation Card | `--elevation-card` | `0 0 0 1px var(--stroke-default)` | 静态卡片与节点描边环 |
+| Elevation Control | `--elevation-control` | `1px ring + 轻投影` | 输入框、次级按钮 |
+| Elevation Dropdown | `--elevation-dropdown` | `1px ring + 顶边微高光 + --shadow-overlay` | 下拉菜单、悬浮工具栏、Tooltip |
+| Elevation Modal | `--elevation-modal` | `1px ring + 顶边微高光 + --shadow-modal` | 弹窗、命令面板、Toast |
+| Effect Focus | `--effect-focus` | `0 0 0 1px var(--theme-ring)` | 键盘焦点环 |
+| Effect Selected | `--effect-selected` | `0 0 0 1.5px var(--theme-ring)` | 选中项 / 选中节点高亮环 |
 
 ### Content Palette（内容标记域，独立于 UI Chrome）
 
@@ -139,10 +194,12 @@ MoMoFlow 暗色界面统一以**暖炭黑 / 暖沙灰**为基底，所有表面�
 
 ### Rules
 
-- **优先使用语义 Token**：禁止在新增样式里手写裸色值或重复拼写等价色（例如用 `var(--border)` 替代 `#fafaf223` / `rgb(250 250 242 / 13.7%)`，用 `var(--surface-overlay)` 替代 `#191918e6` / `rgb(25 25 24 / .9)`）。
-- **前景与背景成对使用**：`bg-primary` 必须配 `text-primary-foreground`，禁止写死 `#fff` 或 `#000`。
+- **单向分层引用**：新增样式只能使用 `02 Theme`、`03 Semantic Tokens` 或 `04 Effects`，严禁直接引用 `--raw-*` 基础色阶或手写裸色值（如 `#fafaf223`、`#191918e6`、`emerald-500/10`）。
+- **前景与背景成对使用**：`bg-primary` 必须配 `text-primary-foreground`（`--text-inverse`），禁止写死 `#fff` 或 `#000`。
+- **对比度与状态无障碍（WCAG 2.2 AA）**：正文与状态文字在对应底面上对比度 ≥ `4.5:1`，图标与交互边框 ≥ `3:1`；状态绝不能仅靠颜色区分，必须同时提供图标或文案；状态图标用 `--state-*-base`，状态文字用 `--state-*-text`，浅底用 `--state-*-bg`。
+- **功能节点着色约束**：需要打破灰色的功能型节点（如批量、导出）优先从 `Tinted Node Surfaces` 选取成套的 `-bg / -border / -border-strong / -accent`，禁止逐处手写高饱和裸色底面。
 - **统一暖炭黑色温**：新组件不再引入纯冷灰（如 `#262626`、`#303030`、`#383838`、`#666`、`#858585`、`#e4e4e4`）与重复的组件私有颜色前缀变量。
-- **模糊与阴影收口**：毛玻璃仅允许 `8px / 16px / 24px` 三档，废弃 `10.8px`、`18px`、`20px`、`40px`。
+- **模糊与阴影收口**：毛玻璃仅允许 `8px / 16px / 24px` 三档，废弃 `10.8px`、`18px`、`20px`、`40px`；浮层统一使用 `--elevation-*` / `--shadow-overlay` / `--shadow-modal`，禁止手写散装 `shadow-2xl` 或硬编码 `inset 0 1px 0`。
 
 ---
 

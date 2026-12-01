@@ -34,11 +34,25 @@
   --color-accent: var(--accent);
   --color-hover: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-info: var(--state-info-base);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-state-info-bg: var(--state-info-bg);
+  --color-state-info-text: var(--state-info-text);
+  --color-state-info-border: var(--state-info-border);
+  --color-state-success-bg: var(--state-success-bg);
+  --color-state-success-text: var(--state-success-text);
+  --color-state-success-border: var(--state-success-border);
+  --color-state-warning-bg: var(--state-warning-bg);
+  --color-state-warning-text: var(--state-warning-text);
+  --color-state-warning-border: var(--state-warning-border);
+  --color-state-error-bg: var(--state-error-bg);
+  --color-state-error-text: var(--state-error-text);
+  --color-state-error-border: var(--state-error-border);
   --color-border: var(--border);
+  --color-border-subtle: var(--stroke-subtle);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -68,7 +82,7 @@
 }
 
 :root {
-  --canvas-background: #090908;
+  --canvas-background: var(--raw-neutral-950);
   --canvas-grid-dot: #fdf8ec5d;
   --canvas-entrance-duration: 1500ms;
   --canvas-entrance-ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -110,57 +124,204 @@
   --control-lg: 36px;
   --control-xl: 40px;
 
-  /* Colors & surfaces tokens (see DESIGN.md). */
-  --background: #111110;
-  --foreground: #eeeeec;
-  --foreground-subtle: #7c7b74;
-  --card: #191918;
-  --card-foreground: #eeeeec;
-  --popover: #191918;
-  --popover-foreground: #eeeeec;
-  --surface-overlay: rgb(25 25 24 / 90%);
-  --surface-subtle: rgb(250 250 242 / 5%);
-  --surface-hover: rgb(251 251 239 / 17%);
-  --primary: #eeeeec;
-  --primary-foreground: #111110;
-  --secondary: rgb(250 250 242 / 14%);
-  --secondary-foreground: #eeeeec;
-  --muted: rgb(250 250 242 / 8%);
-  --muted-foreground: #b5b3ad;
-  --accent: rgb(250 250 242 / 14%);
-  --accent-foreground: #eeeeec;
-  --border: rgb(250 250 242 / 14%);
-  --border-strong: rgb(250 250 242 / 32%);
-  --input: rgb(250 250 242 / 14%);
-  --ring: rgb(250 250 242 / 32%);
+  /* 01 Foundations: raw palette primitives (never reference directly in components; see DESIGN.md). */
+  --raw-neutral-950: #090908;
+  --raw-neutral-900: #111110;
+  --raw-neutral-850: #191918;
+  --raw-neutral-600: #7c7b74;
+  --raw-neutral-400: #b5b3ad;
+  --raw-neutral-50: #eeeeec;
 
-  --success: #7bcfa0;
+  --raw-sand-5: rgb(250 250 242 / 5%);
+  --raw-sand-6: rgb(250 250 242 / 6%);
+  --raw-sand-8: rgb(250 250 242 / 8%);
+  --raw-sand-14: rgb(250 250 242 / 14%);
+  --raw-sand-17: rgb(251 251 239 / 17%);
+  --raw-sand-32: rgb(250 250 242 / 32%);
+
+  --raw-black-30: rgb(0 0 0 / 30%);
+  --raw-black-35: rgb(0 0 0 / 35%);
+  --raw-black-50: rgb(0 0 0 / 50%);
+  --raw-black-65: rgb(0 0 0 / 65%);
+
+  --raw-blue-300: #99c7fa;
+  --raw-blue-400: #7eb6f6;
+  --raw-blue-alpha-12: rgb(126 182 246 / 12%);
+  --raw-blue-alpha-28: rgb(126 182 246 / 28%);
+
+  --raw-green-300: #95dbb3;
+  --raw-green-400: #7bcfa0;
+  --raw-green-alpha-12: rgb(123 207 160 / 12%);
+  --raw-green-alpha-28: rgb(123 207 160 / 28%);
+
+  --raw-amber-300: #ebd09e;
+  --raw-amber-400: #e1bc7c;
+  --raw-amber-alpha-12: rgb(225 188 124 / 12%);
+  --raw-amber-alpha-28: rgb(225 188 124 / 28%);
+
+  --raw-red-300: #f6b0b0;
+  --raw-red-400: #f19797;
+  --raw-red-alpha-12: rgb(241 151 151 / 12%);
+  --raw-red-alpha-28: rgb(241 151 151 / 28%);
+
+  --raw-indigo-950: #232d4d;
+  --raw-indigo-900: #29355a;
+  --raw-indigo-800: #2b417a;
+  --raw-indigo-700: #334d92;
+  --raw-indigo-600: #3e5cad;
+  --raw-indigo-500: #425690;
+  --raw-indigo-400: #5c78cc;
+  --raw-indigo-alpha-12: rgb(168 190 255 / 12%);
+  --raw-indigo-alpha-14: rgb(168 190 255 / 16%);
+  --raw-indigo-alpha-18: rgb(168 190 255 / 20%);
+  --raw-indigo-alpha-30: rgb(204 214 240 / 30%);
+
+  --raw-violet-400: #b79ef5;
+  --raw-teal-400: #6ecfc2;
+
+  /* 02 Theme: swappable accent layer (see DESIGN.md). */
+  --theme-primary: var(--raw-neutral-50);
+  --theme-primary-foreground: var(--raw-neutral-900);
+  --theme-ring: var(--raw-sand-32);
+  --theme-selection-bg: var(--raw-sand-14);
+
+  /* 03 Semantic tokens: scoped by job (see DESIGN.md). */
+  --background: var(--raw-neutral-900);
+  --card: var(--raw-neutral-850);
+  --popover: var(--raw-neutral-850);
+  --surface-overlay: rgb(25 25 24 / 90%);
+  --surface-subtle: var(--raw-sand-5);
+  --surface-hover: var(--raw-sand-17);
+  --overlay-backdrop: var(--raw-black-50);
+
+  --text-strong: var(--raw-neutral-50);
+  --text-sub: var(--raw-neutral-400);
+  --text-soft: var(--raw-neutral-600);
+  --text-disabled: var(--raw-neutral-600);
+  --text-inverse: var(--raw-neutral-900);
+
+  --icon-strong: var(--raw-neutral-50);
+  --icon-sub: var(--raw-neutral-400);
+  --icon-soft: var(--raw-neutral-600);
+  --icon-disabled: var(--raw-neutral-600);
+  --icon-inverse: var(--raw-neutral-900);
+
+  --stroke-subtle: var(--raw-sand-8);
+  --stroke-default: var(--raw-sand-14);
+  --stroke-strong: var(--raw-sand-32);
+  --stroke-highlight: var(--raw-sand-6);
+
+  /* Tailwind / shadcn compatibility aliases. */
+  --foreground: var(--text-strong);
+  --foreground-subtle: var(--text-soft);
+  --card-foreground: var(--text-strong);
+  --popover-foreground: var(--text-strong);
+  --primary: var(--theme-primary);
+  --primary-foreground: var(--theme-primary-foreground);
+  --secondary: var(--raw-sand-14);
+  --secondary-foreground: var(--text-strong);
+  --muted: var(--raw-sand-8);
+  --muted-foreground: var(--text-sub);
+  --accent: var(--raw-sand-14);
+  --accent-foreground: var(--text-strong);
+  --border: var(--stroke-default);
+  --border-strong: var(--stroke-strong);
+  --input: var(--stroke-default);
+  --ring: var(--theme-ring);
+
+  /* State tokens (4 states x 4 roles). */
+  --state-info-base: var(--raw-blue-400);
+  --state-info-text: var(--raw-blue-300);
+  --state-info-bg: var(--raw-blue-alpha-12);
+  --state-info-border: var(--raw-blue-alpha-28);
+
+  --state-success-base: var(--raw-green-400);
+  --state-success-text: var(--raw-green-300);
+  --state-success-bg: var(--raw-green-alpha-12);
+  --state-success-border: var(--raw-green-alpha-28);
+
+  --state-warning-base: var(--raw-amber-400);
+  --state-warning-text: var(--raw-amber-300);
+  --state-warning-bg: var(--raw-amber-alpha-12);
+  --state-warning-border: var(--raw-amber-alpha-28);
+
+  --state-error-base: var(--raw-red-400);
+  --state-error-text: var(--raw-red-300);
+  --state-error-bg: var(--raw-red-alpha-12);
+  --state-error-border: var(--raw-red-alpha-28);
+
+  --success: var(--state-success-base);
+  --warning: var(--state-warning-base);
+  --destructive: var(--state-error-base);
+  --destructive-foreground: var(--text-inverse);
+
+  /* Tinted node surfaces (for utility nodes like Batch / Export). */
+  --surface-tint-indigo-bg: var(--raw-indigo-950);
+  --surface-tint-indigo-bg-selected: var(--raw-indigo-900);
+  --surface-tint-indigo-border: var(--raw-indigo-500);
+  --surface-tint-indigo-border-strong: var(--raw-indigo-400);
+  --surface-tint-indigo-divider: var(--raw-indigo-alpha-14);
+  --surface-tint-indigo-control-bg: var(--raw-indigo-alpha-12);
+  --surface-tint-indigo-control-hover: var(--raw-indigo-alpha-18);
+  --surface-tint-indigo-control-border: var(--raw-indigo-alpha-18);
+  --surface-tint-indigo-control-border-hover: var(--raw-indigo-alpha-30);
+  --surface-tint-indigo-row-hover: var(--raw-indigo-800);
+  --surface-tint-indigo-row-border: var(--raw-indigo-400);
+  --surface-tint-indigo-button-bg: var(--raw-indigo-700);
+  --surface-tint-indigo-button-hover: var(--raw-indigo-600);
+  --surface-tint-indigo-accent: var(--raw-indigo-400);
+
+  --surface-tint-blue-bg: color-mix(in oklch, var(--card) 88%, var(--raw-blue-400) 12%);
+  --surface-tint-blue-border: color-mix(in oklch, var(--card) 72%, var(--raw-blue-400) 28%);
+  --surface-tint-blue-border-strong: color-mix(in oklch, var(--card) 52%, var(--raw-blue-400) 48%);
+  --surface-tint-blue-accent: var(--raw-blue-400);
+
+  --surface-tint-teal-bg: color-mix(in oklch, var(--card) 88%, var(--raw-teal-400) 12%);
+  --surface-tint-teal-border: color-mix(in oklch, var(--card) 72%, var(--raw-teal-400) 28%);
+  --surface-tint-teal-border-strong: color-mix(in oklch, var(--card) 52%, var(--raw-teal-400) 48%);
+  --surface-tint-teal-accent: var(--raw-teal-400);
+
+  --surface-tint-violet-bg: color-mix(in oklch, var(--card) 88%, var(--raw-violet-400) 12%);
+  --surface-tint-violet-border: color-mix(in oklch, var(--card) 72%, var(--raw-violet-400) 28%);
+  --surface-tint-violet-border-strong: color-mix(in oklch, var(--card) 52%, var(--raw-violet-400) 48%);
+  --surface-tint-violet-accent: var(--raw-violet-400);
+
+  --surface-tint-amber-bg: color-mix(in oklch, var(--card) 88%, var(--raw-amber-400) 12%);
+  --surface-tint-amber-border: color-mix(in oklch, var(--card) 72%, var(--raw-amber-400) 28%);
+  --surface-tint-amber-border-strong: color-mix(in oklch, var(--card) 52%, var(--raw-amber-400) 48%);
+  --surface-tint-amber-accent: var(--raw-amber-400);
+
+  /* Content palette (outpaint editing domain). */
   --outpaint-grip: #297d67;
   --outpaint-fill: #213f29;
   --outpaint-pattern: #70c982;
-  --warning: #e1bc7c;
-  --destructive: #f19797;
-  --destructive-foreground: #111110;
 
-  /* Elevation & glass tokens (see DESIGN.md). */
+  /* 04 Effects: elevation, glass & interaction rings (see DESIGN.md). */
   --blur-sm: 8px;
   --blur-md: 16px;
   --blur-lg: 24px;
   --shadow-overlay: 0 4px 6px -1px #00000059, 0 2px 4px -2px #0000004d;
+  --shadow-modal: 0 16px 36px -8px var(--raw-black-65), 0 6px 14px -4px var(--raw-black-50);
+  --elevation-card: 0 0 0 1px var(--stroke-default);
+  --elevation-control: 0 0 0 1px var(--stroke-default), 0 1px 2px var(--raw-black-30);
+  --elevation-dropdown: 0 0 0 1px var(--stroke-default), inset 0 1px 0 var(--stroke-highlight), var(--shadow-overlay);
+  --elevation-modal: 0 0 0 1px var(--stroke-default), inset 0 1px 0 var(--stroke-highlight), var(--shadow-modal);
+  --effect-focus: 0 0 0 1px var(--theme-ring);
+  --effect-selected: 0 0 0 1.5px var(--theme-ring);
 
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: #191918;
-  --sidebar-foreground: #eeeeec;
-  --sidebar-primary: #eeeeec;
-  --sidebar-primary-foreground: #111110;
-  --sidebar-accent: rgb(250 250 242 / 14%);
-  --sidebar-accent-foreground: #eeeeec;
-  --sidebar-border: rgb(250 250 242 / 14%);
-  --sidebar-ring: rgb(250 250 242 / 32%);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--text-strong);
+  --sidebar-primary: var(--theme-primary);
+  --sidebar-primary-foreground: var(--theme-primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--text-strong);
+  --sidebar-border: var(--stroke-default);
+  --sidebar-ring: var(--theme-ring);
 }
 
 /* Flora slides each group by its own size while fading in. Use independent
