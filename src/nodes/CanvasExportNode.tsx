@@ -334,10 +334,13 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
       </ScrollArea> : <div className="export-empty">
         <div className="export-empty-tip"><Info size={14} aria-hidden="true" /><span>连接后可批量重命名并打包导出</span></div>
         <div className="export-empty-body">
-          <div className="export-empty-icon"><Upload size={20} aria-hidden="true" /></div>
-          <span className="export-empty-label">{incoming.length ? '等待上游图片' : '连接图片节点以导出'}</span>
+          <div className="export-empty-icon" aria-hidden="true"><Upload size={20} /></div>
+          <p className="export-empty-label">{incoming.length ? '等待上游图片' : '连接图片节点以导出'}</p>
         </div>
-        <footer><Monitor size={15} aria-hidden="true" /><span>本地</span></footer>
+        <div className="export-empty-actions">
+          <footer className="export-empty-destination"><Monitor size={16} aria-hidden="true" /><span>本地</span></footer>
+          <p className="export-empty-hint">单张保存原图，多张打包为 ZIP。</p>
+        </div>
       </div>}
     </div>
     <div className="image-node-ports"><div className="image-node-inputs"><button type="button" ref={ports.input} className="image-node-input"

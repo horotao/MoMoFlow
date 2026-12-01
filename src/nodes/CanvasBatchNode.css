@@ -94,7 +94,7 @@
   padding-inline: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: var(--background);
+  background: var(--muted);
   color: var(--foreground);
   font: inherit;
   font-size: var(--type-body-size);
@@ -104,9 +104,18 @@
   transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), border-color 150ms cubic-bezier(.4, 0, .2, 1);
 }
 
+.batch-empty-upload svg {
+  color: var(--muted-foreground);
+  transition: color 150ms cubic-bezier(.4, 0, .2, 1);
+}
+
 .batch-empty-upload:hover:enabled {
-  background: var(--muted);
+  background: var(--accent);
   border-color: var(--border-strong);
+}
+
+.batch-empty-upload:hover:enabled svg {
+  color: var(--foreground);
 }
 
 .batch-empty-upload:focus-visible {
@@ -323,6 +332,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .batch-empty-upload,
+  .batch-empty-upload svg,
   .batch-list-item,
   .batch-footer-upload,
   .batch-footer-send {
