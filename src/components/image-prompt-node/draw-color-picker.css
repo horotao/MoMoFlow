@@ -1,0 +1,401 @@
+.draw-cp-root {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.draw-cp-socket {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.draw-cp-socket-dash {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--stroke-strong);
+  border-radius: var(--radius-full);
+}
+
+.draw-cp-chip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.draw-cp-chip-fill {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+}
+
+.draw-cp-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 288px;
+  padding: 12px;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+.draw-cp-panel-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(var(--blur-md));
+  box-shadow: var(--shadow-overlay);
+}
+
+.draw-cp-area {
+  position: relative;
+  width: 100%;
+  height: 160px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.draw-cp-area[data-disabled] {
+  cursor: not-allowed;
+}
+
+.draw-cp-area-dissolve,
+.draw-cp-area-ring,
+.draw-cp-area-thumb-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.draw-cp-area-dissolve,
+.draw-cp-area-ring {
+  pointer-events: none;
+}
+
+.draw-cp-area-ring {
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+}
+
+.draw-cp-thumb-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.draw-cp-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+  outline: none;
+  pointer-events: auto;
+}
+
+.draw-cp-thumb.is-2d {
+  top: 0;
+}
+
+.draw-cp-thumb:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.draw-cp-thumb-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--foreground);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--stroke-default), var(--shadow-overlay);
+}
+
+.draw-cp-loupe {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 10;
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  pointer-events: none;
+}
+
+.draw-cp-loupe-drop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 3px solid var(--foreground);
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 0 0 1px var(--stroke-default), var(--shadow-overlay);
+  transform: rotate(-45deg);
+}
+
+.draw-cp-loupe-fill {
+  position: absolute;
+  inset: 0;
+}
+
+.draw-cp-sliders-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.draw-cp-eyedropper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.draw-cp-eyedropper:hover:enabled {
+  border-color: var(--stroke-strong);
+  color: var(--foreground);
+}
+
+.draw-cp-eyedropper:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.draw-cp-sliders-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.draw-cp-slider {
+  position: relative;
+  width: 100%;
+  height: 14px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.draw-cp-slider[data-disabled] {
+  cursor: not-allowed;
+}
+
+.draw-cp-slider-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+  pointer-events: none;
+}
+
+.draw-cp-slider-rail {
+  position: absolute;
+  inset: 0 9px;
+}
+
+.draw-cp-inputs-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.draw-cp-format-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: var(--control-lg);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.draw-cp-format-btn:hover:enabled {
+  border-color: var(--stroke-strong);
+  color: var(--foreground);
+}
+
+.draw-cp-format-btn:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.draw-cp-field {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.draw-cp-field:focus-visible {
+  border-color: var(--stroke-strong);
+}
+
+.draw-cp-field:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.draw-cp-hex-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.draw-cp-hex-prefix {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.draw-cp-hex-input {
+  padding: 0 12px 0 24px;
+  font-family: var(--font-mono-ui);
+  text-transform: uppercase;
+}
+
+.draw-cp-live-swatch {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+}
+
+.draw-cp-live-swatch-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+}
+
+.draw-cp-channels {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.draw-cp-channel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.draw-cp-channel-input {
+  padding: 0 4px;
+  text-align: center;
+}
+
+.draw-cp-channel-label {
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  font-weight: var(--font-weight-medium);
+}
+
+.draw-cp-presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 0;
+}
+
+.draw-cp-preset {
+  position: relative;
+  flex: none;
+  width: var(--control-xs);
+  height: var(--control-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.draw-cp-preset:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.draw-cp-preset-ring {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--foreground);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.draw-cp-preset-bg,
+.draw-cp-preset-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+}
+
+.draw-cp-preset-bg {
+  overflow: hidden;
+}
+
+.draw-cp-preset-fill {
+  box-shadow: inset 0 0 0 1px var(--stroke-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-cp-eyedropper,
+  .draw-cp-format-btn,
+  .draw-cp-field {
+    transition: none;
+  }
+}

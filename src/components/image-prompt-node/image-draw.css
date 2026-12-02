@@ -76,29 +76,6 @@
   gap: 2px;
 }
 
-.image-draw-color-slot {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.image-draw-palette-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: max-content;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface-overlay);
-  backdrop-filter: blur(var(--blur-md));
-  box-shadow: var(--shadow-overlay);
-  transform: translateX(-50%);
-}
-
 .image-draw-separator {
   flex: none;
   width: 1px;
@@ -140,71 +117,9 @@
 }
 
 .image-draw-tool-btn:focus-visible,
-.image-draw-swatch:focus-visible,
 .image-draw-confirm-btn:focus-visible {
   outline: 1px solid var(--ring);
   outline-offset: -1px;
-}
-
-.image-draw-swatch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--control-xs);
-  height: var(--control-xs);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  cursor: pointer;
-  transition: transform 150ms ease;
-}
-
-.image-draw-swatch:hover:not(:disabled) {
-  transform: scale(1.1);
-}
-
-.image-draw-swatch:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.image-draw-swatch-dot {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-full);
-  box-shadow: inset 0 0 0 0.5px var(--stroke-default);
-}
-
-.image-draw-swatch[aria-pressed='true'] .image-draw-swatch-dot,
-.image-draw-custom-color.is-active .image-draw-custom-ring {
-  box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--theme-primary);
-}
-
-.image-draw-custom-color {
-  overflow: hidden;
-}
-
-.image-draw-custom-color input[type='color'] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.image-draw-custom-ring {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-full);
-  background: conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #3b82f6, #a855f7, #ef4444);
-  box-shadow: inset 0 0 0 0.5px var(--stroke-default);
-  pointer-events: none;
 }
 
 .image-draw-confirm-btn {
@@ -254,7 +169,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .image-draw-tool-btn,
-  .image-draw-swatch,
   .image-draw-confirm-btn {
     transition: none;
   }

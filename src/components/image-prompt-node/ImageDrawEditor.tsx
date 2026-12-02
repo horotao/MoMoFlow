@@ -5,13 +5,13 @@ import {
   clampDrawPoint,
   defaultDrawColor,
   defaultDrawStrokeWidth,
-  drawPaletteColors,
   normalizeDrawRect,
   type DrawPoint,
   type DrawShape,
   type DrawTool,
 } from '../../nodes/imageDraw';
 import type { FileAsset } from '../../nodes/types';
+import { DrawColorPicker } from './DrawColorPicker';
 import './image-draw.css';
 
 const drawMenus = '.image-node-tools-menu, .image-model-menu, .image-aspect-menu';
@@ -42,7 +42,6 @@ export function ImageDrawEditor({ source, size, saving, error, onApply, onCancel
   const actions = useRef({ saving, shapes, paletteOpen, onApply, onCancel });
   actions.current = { saving, shapes, paletteOpen, onApply, onCancel };
   const helpId = useId();
-  const isPresetColor = drawPaletteColors.some(item => item.value.toLowerCase() === color.toLowerCase());
 
   useEffect(() => {
     surface.current?.focus({ preventScroll: true });
@@ -288,55 +287,13 @@ export function ImageDrawEditor({ source, size, saving, error, onApply, onCancel
 
         <span className="image-draw-separator" aria-hidden="true" />
 
-        <div className="image-draw-color-slot">
-          <button
-            type="button"
-            className="image-draw-tool-btn image-draw-color-trigger"
-            aria-label="选择颜色"
-            aria-haspopup="dialog"
-            aria-expanded={paletteOpen}
-            title="颜色色板"
-            disabled={saving}
-            onClick={() => setPaletteOpen(open => !open)}
-          >
-            <span className="image-draw-swatch-dot" style={{ backgroundColor: color }} />
-          </button>
-
-          {paletteOpen && (
-            <div className="image-draw-palette-popover" role="group" aria-label="颜色色板">
-              {drawPaletteColors.map(swatch => {
-                const active = color.toLowerCase() === swatch.value.toLowerCase();
-                return (
-                  <button
-                    key={swatch.id}
-                    type="button"
-                    className="image-draw-swatch"
-                    aria-label={swatch.label}
-                    aria-pressed={active}
-                    title={swatch.label}
-                    disabled={saving}
-                    onClick={() => { setColor(swatch.value); setPaletteOpen(false); }}
-                  >
-                    <span className="image-draw-swatch-dot" style={{ backgroundColor: swatch.value }} />
-                  </button>
-                );
-              })}
-              <label
-                className={`image-draw-swatch image-draw-custom-color${!isPresetColor ? ' is-active' : ''}`}
-                title="自定义颜色"
-              >
-                <input
-                  type="color"
-                  aria-label="自定义颜色"
-                  value={color}
-                  disabled={saving}
-                  onChange={event => setColor(event.target.value)}
-                />
-                <span className="image-draw-custom-ring" style={{ backgroundColor: !isPresetColor ? color : undefined }} />
-              </label>
-            </div>
-          )}
-        </div>
+        <DrawColorPicker
+          value={color}
+          onValueChange={setColor}
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          disabled={saving}
+        />
 
         {shapes.length > 0 && (
           <>

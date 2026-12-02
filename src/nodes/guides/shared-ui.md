@@ -18,7 +18,7 @@ Batch 空态使用 24px 列表循环箭头图标、40px 无描边 `--accent` 底
 
 ## 图片绘制
 
-生成图与导入图共用 [ImageDrawEditor](../../components/image-prompt-node/ImageDrawEditor.tsx) 与 [useCanvasImageDraw](../useCanvasImageDraw.tsx)，从「工具 → 绘制」进入（仅在已有图片且未锁定、未生成时可用）。进入后复用 `.image-edit-mode` 的聚焦规则：其他节点内容与连线压暗至 40% 亮度，节点标题与画布网格保持原亮度；当前节点隐藏圆角卡片并以直角显示完整图片。节点底部悬浮与顶部工具栏同底色（`--surface-overlay` + `--blur-md`）与 1px 描边（`--border`）的胶囊形标注工具栏，提供画笔、矩形工具、可折叠展开的颜色色板（8 色预设与自定义颜色选择器）、绘制后出现的撤销（Cmd/Ctrl + Z）与清空、以及取消（Escape）与完成（Enter 或画布空白处点击）。确认后在浏览器内将绘制内容与原图合成为 PNG，并在原节点右侧空位新建独立的已绘制图片节点，原节点保持不变；中键或按住空格拖动可平移画布并保留未确认笔迹。
+生成图与导入图共用 [ImageDrawEditor](../../components/image-prompt-node/ImageDrawEditor.tsx) 与 [useCanvasImageDraw](../useCanvasImageDraw.tsx)，从「工具 → 绘制」进入（仅在已有图片且未锁定、未生成时可用）。进入后复用 `.image-edit-mode` 的聚焦规则：其他节点内容与连线压暗至 40% 亮度，节点标题与画布网格保持原亮度；当前节点隐藏圆角卡片并以直角显示完整图片。节点底部悬浮与顶部工具栏同底色（`--surface-overlay` + `--blur-md`）与 1px 描边（`--border`）的胶囊形标注工具栏，提供画笔、矩形工具、BeUI Motion 风格的展开式色板（触发色点平滑变形为 2D 饱和度/明度调色区、带速度倾斜泪滴放大镜的滑块、吸管取色、HEX/RGB/HSL 输入与弧线跳跃预设色环）、绘制后出现的撤销（Cmd/Ctrl + Z）与清空、以及取消（Escape）与完成（Enter 或画布空白处点击）。确认后在浏览器内将绘制内容与原图合成为 PNG，并在原节点右侧空位新建独立的已绘制图片节点，原节点保持不变；中键或按住空格拖动可平移画布并保留未确认笔迹。
 
 ## 移除背景
 
