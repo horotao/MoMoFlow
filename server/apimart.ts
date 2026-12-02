@@ -162,8 +162,8 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         else if (path === '/api/apimart/seedream') generation = buildSeedreamRequest(input);
         else if (path === '/api/apimart/grok') {
           const { prompt, size, images } = validateGrokImageRequest(input);
-          generation = { images: parseReferenceImages(images), body: { model: grokImageModel, prompt, size, n: 1,
-            response_format: 'url', ...(!images.length ? { resolution: 'quality' } : {}) } };
+          generation = { images: parseReferenceImages(images), body: { model: grokImageModel, prompt, n: 1,
+            response_format: 'url', ...(!images.length ? { size, resolution: 'quality' } : {}) } };
         } else if (path === '/api/apimart/kling') generation = buildKlingImageRequest(input);
         else if (path === '/api/nano-banana') generation = buildNanoBananaRequest(input);
         else if (!audioUpload) {

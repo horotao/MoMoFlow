@@ -43,8 +43,8 @@ test('Grok submits the documented text and reference parameters and reads the ve
       const headers = new Headers(init?.headers);
       assert.equal(headers.get('X-APIMart-Response-Version'), '2026-07-27');
       assert.ok(headers.get('Idempotency-Key'));
-      assert.deepEqual(JSON.parse(String(init?.body)), { model: 'grok-imagine-2.0-ext', size: '2:3', prompt: 'paint',
-        n: 1, response_format: 'url', ...(images.length ? { image_urls: images } : { resolution: 'quality' }) });
+      assert.deepEqual(JSON.parse(String(init?.body)), { model: 'grok-imagine-2.0-ext', prompt: 'paint',
+        n: 1, response_format: 'url', ...(images.length ? { image_urls: images } : { size: '2:3', resolution: 'quality' }) });
       return Response.json({ code: 202, data: { id: 'task_grok', status: 'pending' } }, { status: 202 });
     }, { path });
     assert.deepEqual(result, { status: 200, body: { taskId: 'task_grok' } });
