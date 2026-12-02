@@ -1,6 +1,6 @@
 import { forwardRef, useContext, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Schema, type Node as ProseNode } from '@tiptap/pm/model';
+import { type Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { EditorView } from '@tiptap/pm/view';
 import { baseKeymap } from '@tiptap/pm/commands';
@@ -11,36 +11,21 @@ import { decodePromptClipboard, encodePromptClipboard, promptClipboardHtml, prom
 import type { PromptMention } from '../../nodes/types';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ScrollArea } from '../ui/scroll-area';
+import { normalizePromptLineEndings, promptMentionSchema as schema } from './promptMentionSchema';
 import './prompt-mention-editor.css';
-
-const imagePlaceholder = new URL('./assets/image.svg', import.meta.url).href;
-const schema = new Schema({ nodes: {
-  doc: { content: 'inline*' },
-  text: { group: 'inline' },
-  mention: {
-    inline: true, group: 'inline', atom: true, selectable: true,
-    attrs: { nodeId: {}, label: {}, url: { default: null } },
-    toDOM: node => ['span', { class: 'mention-chip', 'data-node-id': node.attrs.nodeId, contenteditable: 'false', title: node.attrs.label },
-      ['span', { class: 'mention-chip-icon-wrap' }, node.attrs.url
-        ? ['img', { src: node.attrs.url, alt: node.attrs.label, draggable: 'false' }]
-        : ['img', { class: 'mention-chip-placeholder', src: imagePlaceholder, alt: '', draggable: 'false' }]],
-      ['span', { class: 'mention-chip-label' }, node.attrs.label]],
-    leafText: node => node.attrs.label,
-  },
-} });
 function documentFor(prompt: string, mentions: readonly PromptMention[], candidates: readonly MentionCandidate[], pasted = false) {
   const content: ProseNode[] = [];
   let offset = 0;
   for (const mention of validPromptMentions(prompt, mentions)) {
-    if (mention.from > offset) content.push(schema.text(prompt.slice(offset, mention.from)));
+    if (mention.from > offset) content.push(schema.text(normalizePromptLineEndings(prompt.slice(offset, mention.from))));
     const candidate = candidates.find(item => item.id === mention.nodeId);
     // Disconnected/deleted sources become ordinary readable text, without
     // silently reconnecting them when the user edits another part of a prompt.
     content.push(candidate && (candidate.connected || pasted) ? schema.nodes.mention.create({ nodeId: mention.nodeId,
-      label: prompt.slice(mention.from, mention.to), url: candidate.url }) : schema.text(prompt.slice(mention.from, mention.to)));
+      label: prompt.slice(mention.from, mention.to), url: candidate.url }) : schema.text(normalizePromptLineEndings(prompt.slice(mention.from, mention.to))));
     offset = mention.to;
   }
-  if (offset < prompt.length) content.push(schema.text(prompt.slice(offset)));
+  if (offset < prompt.length) content.push(schema.text(normalizePromptLineEndings(prompt.slice(offset))));
   return schema.nodes.doc.create(null, content);
 }
 function serialize(doc: ProseNode): MentionEdit {
@@ -124,12 +109,32 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
     if (!editor || !range || candidate.disabled || latest.current.readOnly) return;
     const chip = schema.nodes.mention.create({ nodeId: candidate.id, label: candidate.name, url: candidate.url });
     let tr = editor.state.tr.replaceWith(range.from, range.to, [chip, schema.text(' ')]);
-    tr = tr.setSelection(TextSelection.create(tr.doc, range.from + 2));
+    tr = tr.setSelection(TextSelection.create(tr.doc, range.from + 2)).scrollIntoView();
     if (latest.current.onEdit?.(serialize(tr.doc), candidate.id) === false) return;
     editor.updateState(editor.state.apply(tr));
     dismissed.current = undefined; close(); editor.focus();
   };
   const chooseRef = useRef(choose); chooseRef.current = choose;
+  const syncDocument = () => {
+    const editor = view.current;
+    if (!editor || editor.composing) return;
+    const { prompt: nextPrompt, mentions: nextMentions, candidates: nextCandidates } = latest.current;
+    const signature = JSON.stringify([nextPrompt, nextMentions]);
+    const changed = controlledDocument.current !== signature;
+    controlledDocument.current = signature;
+    // Picker hover/scroll can render before React Flow acknowledges an edit.
+    // Reconcile changed external content, otherwise keep the live document and
+    // its caret/selection while updating thumbnails/connection availability.
+    const live = changed ? { prompt: nextPrompt, mentions: nextMentions } : serialize(editor.state.doc);
+    const doc = documentFor(live.prompt, live.mentions, nextCandidates);
+    if (!doc.eq(editor.state.doc)) {
+      const size = doc.content.size;
+      const anchor = editor.hasFocus() ? Math.min(editor.state.selection.anchor, size) : size;
+      const head = editor.hasFocus() ? Math.min(editor.state.selection.head, size) : size;
+      editor.updateState(EditorState.create({ schema, doc, selection: TextSelection.create(doc, anchor, head), plugins: editor.state.plugins }));
+    }
+  };
+  const syncDocumentRef = useRef(syncDocument); syncDocumentRef.current = syncDocument;
   const copySelection = (editor: EditorView, event: ClipboardEvent) => {
     if (editor.state.selection.empty || !event.clipboardData) return false;
     const edit = serialize(schema.nodes.doc.create(null, editor.state.selection.content().content));
@@ -145,7 +150,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
       const editor = view.current;
       if (!editor || latest.current.readOnly) return;
       dismissed.current = undefined; editor.focus();
-      editor.dispatch(editor.state.tr.insertText('@'));
+      editor.dispatch(editor.state.tr.insertText('@').scrollIntoView());
     },
   }), []);
   useLayoutEffect(() => {
@@ -159,7 +164,10 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
         if (tr.docChanged) {
           const edit = serialize(next.doc);
           if (latest.current.onEdit) {
-            if (!latest.current.onEdit(edit)) return;
+            if (!latest.current.onEdit(edit)) {
+              editor.updateState(editor.state);
+              return;
+            }
           } else latest.current.onChange(edit.prompt);
         }
         editor.updateState(next);
@@ -185,16 +193,18 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
             if (item) { event.preventDefault(); chooseRef.current(item); return true; }
           }
         }
-        if (event.key === 'Enter' && !latest.current.readOnly) { editor.dispatch(editor.state.tr.insertText('\n')); return true; }
+        if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey && !latest.current.readOnly) {
+          editor.dispatch(editor.state.tr.insertText('\n').scrollIntoView()); return true;
+        }
         if (event.key === 'Tab' && !event.shiftKey && !editor.state.doc.content.size && !latest.current.readOnly) {
-          editor.dispatch(editor.state.tr.insertText(latest.current.suggestion)); return true;
+          editor.dispatch(editor.state.tr.insertText(latest.current.suggestion).scrollIntoView()); return true;
         }
         return false;
       },
       handlePaste: (editor, event) => {
         if (latest.current.readOnly) return false;
         const clipboard = event.clipboardData;
-        const plain = clipboard?.getData('text/plain') ?? '';
+        const plain = normalizePromptLineEndings(clipboard?.getData('text/plain') ?? '');
         let edit = decodePromptClipboard(clipboard?.getData(promptMentionClipboardType) ?? '', plain);
         const html = clipboard?.getData('text/html') ?? '';
         if (!edit && html.includes('data-momoflow-prompt=')) {
@@ -206,12 +216,23 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
           const mentions = edit.mentions.filter(mention => latest.current.candidates.some(item => item.id === mention.nodeId));
           const doc = documentFor(edit.prompt, mentions, latest.current.candidates, true);
           const tr = editor.state.tr.replaceWith(editor.state.selection.from, editor.state.selection.to, doc.content);
-          tr.setSelection(TextSelection.create(tr.doc, editor.state.selection.from + doc.content.size));
+          tr.setSelection(TextSelection.create(tr.doc, editor.state.selection.from + doc.content.size)).scrollIntoView();
           if (latest.current.onEdit(serialize(tr.doc), mentions.map(mention => mention.nodeId))) {
             editor.updateState(editor.state.apply(tr)); close(); editor.focus(); return true;
           }
         }
-        editor.dispatch(editor.state.tr.insertText(plain)); return true;
+        if (!plain) return true;
+        editor.dispatch(editor.state.tr.insertText(plain).scrollIntoView()); return true;
+      },
+      handleDrop: (editor, event, _slice, moved) => {
+        if (latest.current.readOnly || moved || event.dataTransfer?.files?.length) return false;
+        const plain = normalizePromptLineEndings(event.dataTransfer?.getData('text/plain') ?? '');
+        if (!plain) return false;
+        const coords = editor.posAtCoords({ left: event.clientX, top: event.clientY });
+        const pos = coords?.pos ?? editor.state.selection.to;
+        editor.dispatch(editor.state.tr.insertText(plain, pos).scrollIntoView());
+        editor.focus();
+        return true;
       },
       handleDOMEvents: {
         copy: (editor, event) => copySelection(editor, event),
@@ -221,7 +242,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
         },
         focus: editor => { updatePicker(editor); return false; },
         blur: () => { close(); return false; },
-        compositionend: editor => { queueMicrotask(() => updatePicker(editor)); return false; },
+        compositionend: editor => { queueMicrotask(() => { syncDocumentRef.current(); updatePicker(editor); }); return false; },
       },
     });
     view.current = editor;
@@ -256,18 +277,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
   useLayoutEffect(() => {
     const editor = view.current;
     if (!editor) return;
-    const signature = JSON.stringify([prompt, mentions]);
-    const changed = controlledDocument.current !== signature;
-    controlledDocument.current = signature;
-    // Picker hover/scroll can render before React Flow acknowledges an edit.
-    // Reconcile changed external content, otherwise keep the live document and
-    // its caret while updating thumbnails/connection availability.
-    const live = changed ? { prompt, mentions } : serialize(editor.state.doc);
-    const doc = documentFor(live.prompt, live.mentions, candidates);
-    if (!doc.eq(editor.state.doc) && !editor.composing) {
-      const from = editor.hasFocus() ? Math.min(editor.state.selection.from, doc.content.size) : doc.content.size;
-      editor.updateState(EditorState.create({ schema, doc, selection: TextSelection.create(doc, from), plugins: editor.state.plugins }));
-    }
+    syncDocument();
     editor.setProps({ editable: () => !readOnly });
     if (readOnly) close();
   }, [prompt, mentions, candidates, readOnly]);
