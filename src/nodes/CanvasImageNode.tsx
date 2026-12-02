@@ -31,6 +31,7 @@ import { ImportedCanvasImage, type CanvasImageChrome } from './ImportedCanvasIma
 import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
+import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import { enhanceImagePrompt } from './imagePromptEnhance';
@@ -147,8 +148,9 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const batchPrompt = (task ? imageTaskRequest(task)?.prompt : active ? savedImagePrompt(active) : undefined) ?? batchReference?.prompt ?? '';
   const prompt = promptEdge ? promptSource?.type === 'batch' ? batchPrompt : promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const crop = useCanvasImageCrop(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0);
-  const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
-  const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || maskedEdit.active);
+  const draw = useCanvasImageDraw(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
+  const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active);
+  const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
   usePublishVisibleImage(id, active);
@@ -163,7 +165,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     if (patch) updateNodeData(id, patch);
   }, [id, data, inpaintInput, generating, referenceWidth, referenceHeight, updateNodeData]);
   const ratio = composerAspectRatio(data);
-  const { width, height } = maskedEdit.size ?? crop.size ?? canvasImageSize(ratio, dimensions(active), dimensions(firstReference), task);
+  const { width, height } = maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize(ratio, dimensions(active), dimensions(firstReference), task);
   useLayoutEffect(() => { internals(id); }, [id, internals, available, edges, width, height]);
   function rememberSize(asset?: FileAsset) {
     if (!asset || hasImageDimensions(asset) || loadedSizes[asset.url]) return;
@@ -236,7 +238,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, showToolbar, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
+    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
@@ -297,12 +299,13 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       }}
       toolbar={!showToolbar ? null : <ImagePromptToolbar className="nodrag nopan" {...controls} {...(maskedEdit.inpainting ? maskedEdit.controls : {})} hidden={toolbarHidden} downloadDisabled={!active}
         onCrop={crop.open} cropActive={crop.active} cropDisabled={!active || replacing || activeTasks.length > 0}
+        onDraw={draw.open} drawActive={draw.active}
         onRemoveBackground={removeBackground.start} removeBackgroundActive={removeBackground.active}
         onOutpaint={openOutpaint} outpaintActive={maskedEdit.outpainting}
         onInpaint={maskedEdit.openInpaint} inpaintActive={maskedEdit.inpainting} inpaintOnly={maskedEdit.inpainting || Boolean(inpaintInput)}
         onDownload={() => { if (active) void downloadAsset(active).catch(() => setError('图片下载失败。')); }} />}
     />
-    {crop.editor}{crop.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
+    {crop.editor}{crop.error}{draw.editor}{draw.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
     {previewOpen && active && <ImageAssetPreview asset={active} assets={results} onClose={() => setPreviewOpen(false)} />}
     {error && <div className="canvas-image-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭提示" onClick={() => setError('')}>×</button></div>}
   </div>;

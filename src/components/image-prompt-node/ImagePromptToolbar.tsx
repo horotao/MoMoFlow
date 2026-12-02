@@ -37,11 +37,13 @@ export interface ImagePromptToolbarProps {
   onAspectRatioClick?: () => void;
   onToolsClick?: () => void;
   onCrop?: () => void;
+  onDraw?: () => void;
   onRemoveBackground?: () => void;
   onOutpaint?: () => void;
   outpaintActive?: boolean;
   onInpaint?: () => void;
   cropActive?: boolean;
+  drawActive?: boolean;
   removeBackgroundActive?: boolean;
   inpaintActive?: boolean;
   cropDisabled?: boolean;
@@ -60,7 +62,7 @@ export function ImagePromptToolbar({
   onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
   className = '',
   textModelPicker, textHasOutput = false,
-  onCrop, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
+  onCrop, onDraw, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, drawActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
 }: ImagePromptToolbarProps) {
   const [selection, setSelection] = useControllableValue(modelSelection, defaultModelSelection, onModelSelectionChange);
   const [aspectRatio, setAspectRatio] = useControllableValue(aspectRatioValue, defaultAspectRatio, onAspectRatioChange);
@@ -102,8 +104,8 @@ export function ImagePromptToolbar({
     }
   }, [locked, hidden, menuOpen, aspectMenuOpen, closeMenu, closeAspectMenu]);
   if (hidden) return null;
-  const imageTools = <ImageToolsMenu onCrop={onCrop} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint} onOutpaint={onOutpaint}
-    active={outpaintActive ? 'outpaint' : cropActive ? 'crop' : inpaintActive ? 'inpaint' : removeBackgroundActive ? 'remove-background' : undefined} disabled={locked || cropDisabled} />;
+  const imageTools = <ImageToolsMenu onCrop={onCrop} onDraw={onDraw} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint} onOutpaint={onOutpaint}
+    active={outpaintActive ? 'outpaint' : cropActive ? 'crop' : drawActive ? 'draw' : inpaintActive ? 'inpaint' : removeBackgroundActive ? 'remove-background' : undefined} disabled={locked || cropDisabled} />;
   const modelPicker = <><NodeToolbarTooltip label="选择图像模型"><button ref={trigger} type="button" className="image-node-toolbar-label" aria-label={`选择图像模型：${label}`} aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} disabled={locked}
     onClick={() => { onModelClick?.(); if (menuOpen) closeMenu(); else openModelMenu(); }}
     onKeyDown={event => { if (event.key === 'ArrowDown' && !menuOpen) { event.preventDefault(); openModelMenu(); } }}>
