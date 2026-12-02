@@ -95,7 +95,7 @@ async function run() {
   tasks.update(() => []);
   api.setNodes(nodes => [...nodes, ...Array.from({ length: 3 }, (_, i) => canvasImage(`mention-${i}`, 3200 + i * 500, 1600))]);
   await settle();
-  document.querySelector<HTMLButtonElement>('[data-id="a"] [aria-label="Mention node"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-id="a"] [aria-label="提及节点"]')!.click();
   await settle();
   const picker = document.querySelector<HTMLElement>('.image-mention-menu')!;
   check(picker && picker.getBoundingClientRect().width === 256 && picker.getBoundingClientRect().height <= 278,

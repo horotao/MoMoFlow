@@ -322,15 +322,15 @@ export function ImagePromptNode({
               onBlurCapture={leaveTooltip}
               onPointerDownCapture={leaveTooltip}
             >
-              {kind !== 'audio' && <button type="button" aria-label="Mention node" onPointerDown={event => event.preventDefault()} onClick={() => { hideTooltip(); editor.current?.mention(); onMention?.(); }} {...tooltipProps('Mention node')} disabled={locked || promptReadOnly || enhancing}><ImagePromptIcon name="mention" /></button>}
-              {isText ? <button type="button" aria-label="Connected apps" aria-disabled="true" {...tooltipProps('Connected apps')}><ImagePromptIcon name="plug" /></button>
+              {kind !== 'audio' && <button type="button" aria-label="提及节点" onPointerDown={event => event.preventDefault()} onClick={() => { hideTooltip(); editor.current?.mention(); onMention?.(); }} {...tooltipProps('提及节点')} disabled={locked || promptReadOnly || enhancing}><ImagePromptIcon name="mention" /></button>}
+              {isText ? <button type="button" aria-label="已连接应用" aria-disabled="true" {...tooltipProps('已连接应用')}><ImagePromptIcon name="plug" /></button>
                 : kind === 'video' || kind === 'audio' ? (!playbackBelowActions && playback)
-                : <button type="button" aria-label="Reference Element" {...tooltipProps('No Elements available')} disabled><ImagePromptIcon name="hash" /></button>}
+                : <button type="button" aria-label="引用元素" {...tooltipProps('暂无可用元素')} disabled><ImagePromptIcon name="hash" /></button>}
               <div className="image-node-actions-right">
-                {isText ? <div className="text-node-formats" role="group" aria-label="Output format">
+                {isText ? <div className="text-node-formats" role="group" aria-label="输出格式">
                   {(['txt', 'md'] as const).map(format => <button type="button" key={format} aria-pressed={format === textFormat} disabled={locked} onClick={() => onTextFormatChange?.(format)}>{format.toUpperCase()}</button>)}
-                </div> : <button type="button" aria-label="Dictate prompt" onClick={kind === 'audio' && !onDictate ? e => showTooltip(e.currentTarget, true, '听写入口预览') : onDictate} {...tooltipProps('Dictate prompt')} disabled={locked || promptReadOnly || audioRunning || enhancing}><ImagePromptIcon name="mic" /></button>}
-                <button type="button" className={enhancing ? 'is-enhancing' : undefined} aria-label={enhancing ? 'Cancel prompt enhancement' : 'Enhance prompt'} aria-busy={enhancing || undefined} onClick={kind === 'audio' && !onEnhance ? e => showTooltip(e.currentTarget, true, '提示词优化入口预览') : onEnhance} {...tooltipProps(enhancing ? 'Cancel enhance' : 'Enhance prompt')} disabled={enhancing ? locked : !hasPrompt || locked || promptReadOnly || audioRunning}><ImagePromptIcon name="enhance" /></button>
+                </div> : <button type="button" aria-label="语音输入提示词" onClick={kind === 'audio' && !onDictate ? e => showTooltip(e.currentTarget, true, '听写入口预览') : onDictate} {...tooltipProps('语音输入提示词')} disabled={locked || promptReadOnly || audioRunning || enhancing}><ImagePromptIcon name="mic" /></button>}
+                <button type="button" className={enhancing ? 'is-enhancing' : undefined} aria-label={enhancing ? '取消优化提示词' : '优化提示词'} aria-busy={enhancing || undefined} onClick={kind === 'audio' && !onEnhance ? e => showTooltip(e.currentTarget, true, '提示词优化入口预览') : onEnhance} {...tooltipProps(enhancing ? '取消优化' : '优化提示词')} disabled={enhancing ? locked : !hasPrompt || locked || promptReadOnly || audioRunning}><ImagePromptIcon name="enhance" /></button>
                 <ImagePromptGenerateControl quantity={quantity} quantityRange={kind === 'video' ? { min: 1, max: 1 } : quantityRange} onQuantityChange={updateQuantity}
                   canChangeQuantity={kind !== 'video' && quantityEnabled && !locked && !audioRunning && !enhancing} canExpand={canGenerate && !locked && !enhancing}
                   canSend={(canGenerate && !locked && !enhancing) || Boolean(cancelGeneration)}
