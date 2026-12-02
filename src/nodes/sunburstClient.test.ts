@@ -220,3 +220,43 @@ test('APIMart URL SVG results preserve vector bytes and reject unsafe SVG withou
     assert.equal(submissions, 1); mock.mock.restore();
   }
 });
+
+test('APIMart JPEG requests convert PNG CDN responses locally without resubmitting', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const nativeFetch = globalThis.fetch;
+  let submissions = 0, exports = 0, closed = 0;
+  const global = (name: string, value: unknown) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    context.after(() => { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else Reflect.deleteProperty(globalThis, name); });
+  };
+  global('createImageBitmap', async () => ({ width: 2048, height: 1152, close() { closed++; } }));
+  global('document', { createElement: () => ({
+    getContext: () => ({ fillRect() {}, drawImage() {} }),
+    toBlob(callback: BlobCallback, type: string) {
+      exports++;
+      callback(new Blob(['encoded-jpeg'], { type }));
+    },
+  }) });
+  context.mock.method(globalThis, 'fetch', async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (url === '/api/apimart/images') { submissions++; return Response.json({ taskId: 'task_ext_jpeg' }); }
+    if (url === '/api/apimart/task') return Response.json({ status: 'completed', taskId: 'task_ext_jpeg', imageUrl: 'https://getapib.org/image/result.png', format: 'jpeg' });
+    if (url === 'https://getapib.org/image/result.png') return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } });
+    return nativeFetch(url, init);
+  });
+  const pending = requestSunburst({ ...defaultSunburstSettings, provider: 'apimart', channelModel: 'gpt-image-2.6-ext', outputFormat: 'jpeg', size: '16:9', resolution: '2K', prompt: 'Oil paint macro', images: [] }, new AbortController().signal);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  context.mock.timers.tick(4000);
+  const asset = await pending;
+  try {
+    assert.equal(submissions, 1);
+    assert.equal(exports, 1);
+    assert.equal(closed, 1);
+    assert.match(asset.name, /^Sunburst-\d+\.jpeg$/);
+    assert.equal(asset.width, 2048);
+    assert.equal(asset.height, 1152);
+    const blob = await (await nativeFetch(asset.url)).blob();
+    assert.equal(blob.type, 'image/jpeg');
+    assert.equal(await blob.text(), 'encoded-jpeg');
+  } finally { URL.revokeObjectURL(asset.url); }
+});

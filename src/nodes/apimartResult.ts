@@ -28,8 +28,11 @@ export async function downloadApimartResult(result: { imageUrl?: unknown; format
   const reader = response.body?.getReader();
   try {
     if (!response.ok) throw new Error(`APIMart 图片下载失败（HTTP ${response.status}）；不会重新生成。`);
-    const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-    const allowed = format ? [`image/${format === 'svg' ? 'svg+xml' : format}`] : ['image/png', 'image/jpeg'];
+    const rawMime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const mime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+    const allowed = format === 'svg' ? ['image/svg+xml']
+      : format === 'gif' ? ['image/gif']
+      : ['image/png', 'image/jpeg', 'image/webp'];
     if (!mime || !allowed.includes(mime)) throw new Error('APIMart 返回的图片格式与请求不符。');
     if (!reader) throw new Error('APIMart 返回空图片。');
     const limit = maxMiB * 1024 * 1024;
@@ -48,6 +51,34 @@ export async function downloadApimartResult(result: { imageUrl?: unknown; format
     if (!size) throw new Error('APIMart 返回空图片。');
     return new Blob(chunks, { type: mime });
   } finally { await reader?.cancel().catch(() => {}); reader?.releaseLock(); }
+}
+
+export async function encodeRasterImage(blob: Blob, format: 'png' | 'jpeg' | 'webp', signal: AbortSignal) {
+  signal.throwIfAborted();
+  const bitmap = await createImageBitmap(blob);
+  let canvas: HTMLCanvasElement | undefined;
+  try {
+    signal.throwIfAborted();
+    const dimensions = { width: bitmap.width, height: bitmap.height };
+    const mimeType = `image/${format}`;
+    // Preserve original bytes when the provider already returned the chosen format.
+    if (blob.type === mimeType) return { blob, ...dimensions };
+    canvas = document.createElement('canvas');
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('无法转换图片格式。');
+    if (format === 'jpeg') {
+      context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    context.drawImage(bitmap, 0, 0);
+    const encoded = await new Promise<Blob>((resolve, reject) => canvas!.toBlob(value => value ? resolve(value) : reject(new Error('无法转换图片格式。')), mimeType, .95));
+    signal.throwIfAborted();
+    if (encoded.type !== mimeType) throw new Error('浏览器不支持所选图片格式。');
+    return { blob: encoded, ...dimensions };
+  } finally {
+    bitmap.close();
+    if (canvas) { canvas.width = 0; canvas.height = 0; }
+  }
 }
 
 export function apimartInputUrl(value: unknown): string {

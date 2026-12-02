@@ -1,6 +1,6 @@
 import { uploadApimartImages } from './apimartUpload.ts';
 import { requestApimartImage } from './apimartClient.ts';
-import { downloadApimartResult } from './apimartResult.ts';
+import { downloadApimartResult, encodeRasterImage } from './apimartResult.ts';
 import { apiCredentialHeaders } from '../components/apiSettings.ts';
 import { assetResources } from './assetResources.ts';
 import { readImage } from './imageGenerationClient.ts';
@@ -27,11 +27,9 @@ export async function requestSeedream(input: SeedreamRequest, signal: AbortSigna
   }
   const images = await uploadApimartImages(blobs, credentialHeaders, signal);
   return requestApimartImage('/api/apimart/seedream', { ...settings, prompt: input.prompt, images }, credentialHeaders, signal, async result => {
-    const blob = await downloadApimartResult(result, settings.outputFormat, signal);
-    const bitmap = await createImageBitmap(blob);
-    const dimensions = { width: bitmap.width, height: bitmap.height };
-    bitmap.close();
+    const source = await downloadApimartResult(result, settings.outputFormat, signal);
+    const { blob, width, height } = await encodeRasterImage(source, settings.outputFormat, signal);
     signal.throwIfAborted();
-    return { id: crypto.randomUUID(), name: `Seedream-${Date.now()}.${settings.outputFormat}`, kind: 'image', url: assetResources.create(blob), size: blob.size, ...dimensions };
+    return { id: crypto.randomUUID(), name: `Seedream-${Date.now()}.${settings.outputFormat}`, kind: 'image', url: assetResources.create(blob), size: blob.size, width, height };
   });
 }

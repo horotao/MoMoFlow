@@ -1,6 +1,6 @@
 import { notifyApimartGenerationCompleted } from './apimartGeneration.ts';
 import { uploadApimartImages, readImageApiResponse } from './apimartUpload.ts';
-import { downloadApimartResult } from './apimartResult.ts';
+import { downloadApimartResult, encodeRasterImage } from './apimartResult.ts';
 import { uploadOpenAIImages } from './openaiImageUpload.ts';
 import { apiCredentialHeaders } from '../components/apiSettings.ts';
 import { ModelRequestCancelled, modelTimeoutCode, modelRequestError } from './modelRequestError.ts';
@@ -156,7 +156,11 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
     if ((input.outputFormat === 'svg') !== svg || (result.format === 'svg') !== svg) throw new Error('返回格式与请求不符，未取得 SVG 矢量结果。');
     let dimensions: { width: number; height: number };
     if (svg) dimensions = validateVectorSvg(new TextDecoder('utf-8', { fatal: true }).decode(await blob.arrayBuffer()));
-    else {
+    else if (apimart && (input.outputFormat === 'png' || input.outputFormat === 'jpeg' || input.outputFormat === 'webp')) {
+      const encoded = await encodeRasterImage(blob, input.outputFormat, signal);
+      blob = encoded.blob;
+      dimensions = { width: encoded.width, height: encoded.height };
+    } else {
       const bitmap = await createImageBitmap(blob);
       dimensions = { width: bitmap.width, height: bitmap.height }; bitmap.close();
     }

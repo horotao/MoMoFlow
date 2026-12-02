@@ -30,12 +30,27 @@ test('APIMart checks MIME, empty data, HTTP errors and both declared and streame
   for (const response of [
     new Response('expired', { status: 403 }),
     new Response('<html>error</html>', { headers: { 'content-type': 'text/html' } }),
+    new Response('<svg></svg>', { headers: { 'content-type': 'image/svg+xml' } }),
     new Response('', { headers: { 'content-type': 'image/png' } }),
     new Response('x', { headers: { 'content-type': 'image/png', 'content-length': String(33 * 1024 * 1024) } }),
     new Response(new Uint8Array(32 * 1024 * 1024 + 1), { headers: { 'content-type': 'image/png' } }),
   ]) {
     const mock = t.mock.method(globalThis, 'fetch', async () => response);
     await assert.rejects(downloadApimartResult(result, 'png', new AbortController().signal));
+    mock.mock.restore();
+  }
+});
+
+test('APIMart accepts alternate raster CDN MIME types and normalizes image/jpg, while keeping svg and gif strict', async t => {
+  for (const [contentType, expectedType] of [['image/png', 'image/png'], ['image/jpg', 'image/jpeg'], ['image/webp', 'image/webp']] as const) {
+    const mock = t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': contentType } }));
+    const blob = await downloadApimartResult({ imageUrl: 'https://cdn.example/result.png', format: 'jpeg' }, 'jpeg', new AbortController().signal);
+    assert.equal(blob.type, expectedType);
+    mock.mock.restore();
+  }
+  for (const format of ['svg', 'gif'] as const) {
+    const mock = t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }));
+    await assert.rejects(downloadApimartResult({ imageUrl: 'https://cdn.example/result.png', format }, format, new AbortController().signal), /格式/);
     mock.mock.restore();
   }
 });
