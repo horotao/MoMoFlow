@@ -150,7 +150,7 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
       <div className="image-model-section-heading">{heading}<ImagePromptInfoTip label={heading}>{description}</ImagePromptInfoTip></div>
       {models.map(model => <div className="image-model-row" key={model.id}>
         <button type="button" className="image-model-option" data-model-option aria-pressed={!selection.autoSelect && selection.modelIds.includes(model.id)}
-          onClick={() => select(model.id)} title={model.description}>
+          onClick={() => select(model.id)}>
           <span className="image-model-brand"><ImagePromptModelBrand brand={model.brand} /></span>
           <span className="image-model-copy">
             <span className="image-model-name-line"><span className="image-model-name">{model.name}</span>
