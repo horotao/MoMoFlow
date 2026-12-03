@@ -519,6 +519,12 @@
   pointer-events: none;
 }
 
+/* Keep React Flow's pointer-events: all nodes from bypassing Radix modal/Select body pointer-events: none. */
+body[style*='pointer-events: none'] .react-flow,
+body[style*='pointer-events: none'] .react-flow * {
+  pointer-events: none !important;
+}
+
 .canvas-save-status {
   margin-left: 72px;
   display: flex;

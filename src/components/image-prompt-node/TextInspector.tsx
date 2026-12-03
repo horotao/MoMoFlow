@@ -13,6 +13,7 @@ import { ImagePromptInfoTip } from './ImagePromptInfoTip';
 import { GenerationOptionsPanel } from './GenerationOptionsPanel';
 import { GenerationOptionSelect } from './GenerationOptionSelect';
 import { ScrollArea } from '../ui/scroll-area';
+import { swallowOutsidePointerGesture } from './swallowOutsidePointerGesture';
 import './image-inspector.css';
 import './text-inspector.css';
 
@@ -62,11 +63,12 @@ function TextInformation({ nodeId, data, result }: { nodeId: string; data: Canva
           aria-expanded={Boolean(result) && expanded} aria-controls={result ? id : undefined}
           onClick={() => setExpanded(!expanded)}><ImagePromptIcon name="metadata-info" /></button></header>
       {result && expanded && <dl id={id}>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={label === '本次花费' ? billDescription : value}>{value}</dd></div>)}</dl>}
-      {result && <footer><DropdownMenu.Root modal={false}><DropdownMenu.Trigger asChild>
+      {result && <footer><DropdownMenu.Root modal><DropdownMenu.Trigger asChild>
         <button type="button" className="image-information-more" aria-label="更多文本操作"><ImagePromptIcon name="metadata-more" /></button>
       </DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content className="image-information-menu nodrag nopan nowheel" align="end" sideOffset={6}
         onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => event.stopPropagation()}
-        onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
+        onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
+        onPointerDownOutside={event => swallowOutsidePointerGesture(event.detail.originalEvent)}>
         <DropdownMenu.Item disabled><span className="image-information-menu-icon"><ImagePromptIcon name="metadata-save" /></span><span>保存到素材库</span><kbd>2</kbd></DropdownMenu.Item>
       </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root></footer>}
     </ScrollArea>

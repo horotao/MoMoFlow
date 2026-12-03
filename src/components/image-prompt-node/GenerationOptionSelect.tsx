@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Select from '@radix-ui/react-select';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { OverlayScrollbars } from '../ui/scroll-area';
+import { swallowOutsidePointerGesture } from './swallowOutsidePointerGesture';
 
 export function GenerationOptionSelect({ label, value, choices, labels, disabled, disabledChoices, onChange }: {
   label: string; value: string; choices: readonly string[]; labels?: readonly string[];
@@ -25,6 +26,7 @@ export function GenerationOptionSelect({ label, value, choices, labels, disabled
         position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={10}
         data-input={keyboard ? 'keyboard' : 'pointer'}
         onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
+        onPointerDownOutside={event => swallowOutsidePointerGesture(event.detail.originalEvent)}
         onEscapeKeyDown={event => { event.stopPropagation(); setKeyboard(true); }}
         onKeyDown={event => { event.stopPropagation(); setKeyboard(true); }}>
         <Select.Viewport ref={viewportRef} className="generation-option-viewport shared-scroll-viewport fluid-scroll-fade">

@@ -6,6 +6,7 @@ import { ImagePromptInfoTip } from './ImagePromptInfoTip';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ScrollArea } from '../ui/scroll-area';
 import { useAnchorPositionObserver } from './useAnchorPositionObserver';
+import { swallowOutsidePointerGesture } from './swallowOutsidePointerGesture';
 import './image-prompt-model-menu.css';
 
 export function ImagePromptModelBrand({ brand }: { brand: string }) {
@@ -109,12 +110,27 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
   }, [pinned]);
 
   useEffect(() => {
-    function outside(event: Event) {
-      if (event.target instanceof Node && !panel.current?.contains(event.target) && !providerPanel.current?.contains(event.target) && !anchor.current?.contains(event.target)) onClose();
+    function isInside(target: EventTarget | null) {
+      return target instanceof Node && Boolean(
+        panel.current?.contains(target)
+        || providerPanel.current?.contains(target)
+        || anchor.current?.contains(target),
+      );
     }
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', outside);
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); };
+    function outsidePointerDown(event: PointerEvent) {
+      if (isInside(event.target)) return;
+      swallowOutsidePointerGesture(event);
+      onClose();
+    }
+    function outsideFocus(event: FocusEvent) {
+      if (!isInside(event.target)) onClose();
+    }
+    document.addEventListener('pointerdown', outsidePointerDown, true);
+    document.addEventListener('focusin', outsideFocus);
+    return () => {
+      document.removeEventListener('pointerdown', outsidePointerDown, true);
+      document.removeEventListener('focusin', outsideFocus);
+    };
   }, [anchor, onClose]);
 
   function select(modelId: Id) {

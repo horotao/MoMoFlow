@@ -14,6 +14,7 @@ import { ImagePromptIcon, type ImagePromptIconName } from './ImagePromptIcon';
 import { requestNodeCommand } from '../../nodes/nodeCommands';
 import { requestImageCrop } from '../../nodes/useCanvasImageCrop';
 import { requestImageRemoveBackground } from '../../nodes/useCanvasImageRemoveBackground';
+import { swallowOutsidePointerGesture } from './swallowOutsidePointerGesture';
 import './image-inspector.css';
 
 export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
@@ -98,10 +99,11 @@ function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, 
         onClick={action} aria-label={supported ? tool.label : `${tool.label}（预留）`}
         title={supported ? tool.label : `${tool.label}（预留）`}><ImagePromptIcon name={tool.icon} /></button>;
     })}
-      <DropdownMenu.Root modal={false}><DropdownMenu.Trigger asChild><button ref={more} type="button" disabled={!asset} className="image-information-more" aria-label="更多图片操作"><ImagePromptIcon name="metadata-more" /></button></DropdownMenu.Trigger>
+      <DropdownMenu.Root modal><DropdownMenu.Trigger asChild><button ref={more} type="button" disabled={!asset} className="image-information-more" aria-label="更多图片操作"><ImagePromptIcon name="metadata-more" /></button></DropdownMenu.Trigger>
         <DropdownMenu.Portal><DropdownMenu.Content className="image-information-menu nodrag nopan nowheel" align="end" sideOffset={6}
           onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => event.stopPropagation()}
           onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
+          onPointerDownOutside={event => swallowOutsidePointerGesture(event.detail.originalEvent)}
           onCloseAutoFocus={event => { if (openingPreview.current) { event.preventDefault(); openingPreview.current = false; } }}>
           <DropdownMenu.Item onSelect={() => { openingPreview.current = true; setPreview(true); }}><span className="image-information-menu-icon"><ImagePromptIcon name="metadata-fullscreen" /></span><span>全屏</span><kbd>F</kbd></DropdownMenu.Item>
           <DropdownMenu.Item disabled><span className="image-information-menu-icon"><ImagePromptIcon name="metadata-save" /></span><span>保存到素材库</span><kbd>2</kbd></DropdownMenu.Item>

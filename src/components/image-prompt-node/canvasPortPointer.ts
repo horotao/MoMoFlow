@@ -4,6 +4,12 @@ import { useStoreApi, type XYPosition } from '@xyflow/react';
 export const magneticPortRadius = 160;
 export const inputAnchorX = -24;
 export const outputAnchorOffset = 28;
+const portPointerOverlaySelector = '.image-inspector, .generation-option-menu, .image-model-menu, .image-information-menu, .image-tools-menu, .image-aspect-menu, [role="menu"], [role="listbox"], [role="dialog"]';
+
+function isOverPortOverlay(event: PointerEvent) {
+  if (document.body.style.pointerEvents === 'none') return true;
+  return event.target instanceof Element && Boolean(event.target.closest(portPointerOverlaySelector));
+}
 
 export type PortPointer = XYPosition & { width: number; height: number };
 type Listener = (pointer: PortPointer | null) => void;
@@ -56,7 +62,8 @@ export function useCanvasPortPointer() {
       if (!frame && (pointer || nearby.size)) frame = requestAnimationFrame(update);
     }
     function move(event: PointerEvent) {
-      pointer = event.pointerType === 'mouse' || event.pointerType === 'pen' ? { x: event.clientX, y: event.clientY } : null;
+      pointer = (event.pointerType === 'mouse' || event.pointerType === 'pen') && !isOverPortOverlay(event)
+        ? { x: event.clientX, y: event.clientY } : null;
       schedule();
     }
     function leave() { pointer = null; schedule(); }
