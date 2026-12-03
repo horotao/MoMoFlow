@@ -94,18 +94,9 @@ export function useCanvasImageDraw(id: string, asset?: FileAsset, disabled = fal
     try {
       drawn = await renderDrawnImageAsset(source, shapes, size);
       if (!mounted.current || token !== operation.current || !matches(source)) return;
-      const targetSize = canvasImageSize('auto', drawn);
       const bounds = flow.getNodesBounds([id]);
-      let x = bounds.x + bounds.width + 64;
+      const x = bounds.x + bounds.width + 64;
       const y = bounds.y;
-      const occupied = flow.getNodes()
-        .filter(node => !node.hidden && node.type !== 'canvas-group')
-        .map(node => flow.getNodesBounds([node.id]));
-      for (const other of occupied.sort((a, b) => a.x - b.x)) {
-        if (y < other.y + other.height && y + targetSize.height > other.y && x < other.x + other.width + 32 && x + targetSize.width + 32 > other.x) {
-          x = other.x + other.width + 64;
-        }
-      }
       const sourceNode = flow.getNode(id);
       const sourceLabel = sourceNode && isCanvasImageNode(sourceNode) ? sourceNode.data.label?.trim() : '';
       const created = createImportedCanvasImage(drawn, { x, y });
