@@ -5,13 +5,13 @@
   text-align: left; vertical-align: bottom; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; caret-color: var(--foreground);
 }
 .image-node .mention-chip {
-  display: inline-flex; align-items: center; vertical-align: -1px; gap: 4px; max-width: 100%; height: var(--control-xs);
+  display: inline-flex; align-items: center; vertical-align: -1px; gap: 4px; max-width: min(100%, 200px); height: var(--control-xs);
   box-sizing: border-box; padding: 4px; border-radius: var(--radius-xs); background: var(--surface-hover);
   color: var(--foreground); font-size: var(--type-body-size); font-weight: var(--font-weight-regular); line-height: 1; white-space: nowrap; user-select: all;
 }
 .image-node .mention-chip-icon-wrap { display: flex; flex: none; width: 14px; height: 14px; overflow: hidden; border-radius: var(--radius-xs); }
 .image-node .mention-chip img { width: 100%; height: 100%; object-fit: cover; }
-.image-node .mention-chip-label { overflow: hidden; text-overflow: ellipsis; line-height: 1; }
+.image-node .mention-chip-label { overflow: hidden; text-overflow: ellipsis; line-height: var(--type-body-line); }
 .image-node .mention-chip.ProseMirror-selectednode { outline: none; background: var(--border-strong); }
 .image-mention-menu {
   position: fixed; z-index: 10000; box-sizing: border-box; width: min(256px, calc(100vw - 16px)); padding: 2px;
