@@ -5,6 +5,7 @@ import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } fr
 import { NodeToolbarTooltip, NodeToolbarTooltipScope } from '../components/NodeToolbarTooltip';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { ProjectNameContext } from '../components/ProjectNameContext';
+import { CanvasNodeToolbarBridge } from '../components/image-prompt-node/CanvasNodeToolbarBridge';
 import { ImageNodeTitle } from '../components/image-prompt-node/ImageNodeTitle';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
 import { useMagneticPorts } from '../components/image-prompt-node/useMagneticPorts';
@@ -319,9 +320,9 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
     data-toolbar-hovered={toolbarHovered || undefined}
     onPointerEnter={enterToolbarHover}
     onPointerLeave={leaveToolbarHover}>
-    {!data.locked && !hideTools && <div className="image-node-toolbar-bridge">
+    {!data.locked && !hideTools && <CanvasNodeToolbarBridge hovered={toolbarHovered} selected={selected}>
       <ExportToolbar rule={rule} busy={busy} disabled={!files.length} change={naming => updateNodeData(id, { naming })} download={download} />
-    </div>}
+    </CanvasNodeToolbarBridge>}
     <header className="image-node-heading"><h1><Monitor className="export-node-icon" aria-hidden="true" /><ImageNodeTitle title={data.label} editable={selected}
       locked={!!data.locked} onChange={label => updateNodeData(id, { label })} /></h1><span className="image-node-model"><span title={`${files.length} 项`}>{files.length} 项</span></span></header>
     <div className="image-node-card">

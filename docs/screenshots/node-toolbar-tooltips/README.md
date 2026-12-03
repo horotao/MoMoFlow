@@ -17,3 +17,5 @@ Flora 首次 Lock node 提示从 pointerover 至挂载约 307.9ms，Download 重
 
 - [框选工具栏提示](selection-main-canvas.png)
 - [群组工具栏提示](group-main-canvas.png)
+
+2026-12-03，在本地主画布选中前方的 Image，再悬停后方节点。重叠处仍能点击后方工具栏，卡片交叠处保持由前方 Image 接收点击。Chrome 覆盖 Image、导入图片、Text、Video、Audio 和导出，另在 WebKit 核对图片工具栏的绘制与命中。[重叠节点主画布截图](overlap-main-canvas.png)

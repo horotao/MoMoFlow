@@ -30,10 +30,33 @@ const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => re
 const result = document.getElementById('results')!;
 function check(value: unknown, message: string) { if (!value) throw new Error(message); result.textContent += `\nPASS ${message}`; }
 const positions = () => JSON.stringify(api.getNodes().map(n => n.position));
+async function checkHoverToolbarLayer() {
+  const original = api.getNodes(), viewport = api.getViewport();
+  const back = canvasImage('hover-back', 40, 340);
+  const front = { ...canvasImage('hover-front', 80, 50), selected: true };
+  api.setNodes([...original.map(node => ({ ...node, selected: false })), back, front]);
+  await api.setViewport({ x: 0, y: 0, zoom: .6 });
+  await settle();
+  const card = document.querySelector('[data-id="hover-back"] .image-node-card')!;
+  card.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  await settle();
+  const button = document.querySelector('[data-id="hover-back"] .image-node-tools-label')!;
+  const rect = button.getBoundingClientRect(), x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+  const cover = document.querySelector('.react-flow__node[data-id="hover-front"]')!;
+  const frontRect = cover.getBoundingClientRect(), backRect = card.getBoundingClientRect();
+  const overlap = document.elementFromPoint(frontRect.left + 10, backRect.top + 10);
+  check(x > frontRect.left && x < frontRect.right && y > frontRect.top && y < frontRect.bottom
+    && button.contains(document.elementFromPoint(x, y)) && cover.contains(overlap),
+  'The hovered toolbar receives input above a selected neighbour while the overlapping cards keep their order');
+  api.setNodes(original);
+  await api.setViewport(viewport);
+  await settle();
+}
 async function run() {
   for (let i = 0; i < 240; i++) { await settle(); if (api?.getNodes().every(n => n.measured?.width)) break; }
   const canvas = document.querySelector<HTMLElement>('.react-flow')!;
   const press = (options: KeyboardEventInit = {}, target = canvas) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', code: 'KeyL', shiftKey: true, bubbles: true, cancelable: true, ...options }));
+  await checkHoverToolbarLayer();
   const before = positions(); const viewport = JSON.stringify(api.getViewport()); const edges = JSON.stringify(api.getEdges());
   canvas.focus(); press(); await settle();
   const arranged = positions();
@@ -105,11 +128,16 @@ async function run() {
   check(scrollBounds.right <= shellBounds.right - 3 && scrollBounds.top >= shellBounds.top + 3
     && getComputedStyle(picker).overflow === 'hidden' && getComputedStyle(scroller.parentElement!).overflow === 'hidden',
     'The scrollbar stays inset inside both rounded clipping layers');
-  const thumbStyle = getComputedStyle(scroller, '::-webkit-scrollbar-thumb');
-  check(getComputedStyle(scroller, '::-webkit-scrollbar').width === '15px' && thumbStyle.borderLeftWidth === '6px'
-    && thumbStyle.backgroundClip === 'padding-box' && scroller.clientWidth === 235
-    && picker.querySelector<HTMLElement>('[role=option]')!.getBoundingClientRect().width === 227,
-    'Flora Image reserves a 15px scrollbar gutter with a 3px visible thumb and 227px options');
+  const track = picker.querySelector<HTMLElement>('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"][data-overflow]');
+  const thumb = track?.querySelector<HTMLElement>('[data-slot="scroll-area-thumb"]');
+  check(track?.offsetWidth === 14 && track.getBoundingClientRect().right === scrollBounds.right
+    && scroller.clientWidth === scrollBounds.width,
+    'The overflowing mention list has a 14px overlay track without a native scrollbar gutter');
+  check(thumb?.offsetWidth === 4 && scrollBounds.right - thumb.getBoundingClientRect().right === 4,
+    'The resting mention scrollbar thumb is 4px wide and inset 4px from the viewport edge');
+  const optionBounds = picker.querySelector<HTMLElement>('[role=option]')!.getBoundingClientRect();
+  check(scrollBounds.right - optionBounds.right === 16,
+    'Mention options leave 16px of clearance at the scrollbar edge');
   const flowViewport = document.querySelector<HTMLElement>('.react-flow__viewport')!;
   const transform = flowViewport.style.transform;
   flowViewport.style.transform = transform;

@@ -46,7 +46,7 @@ export function useAnchorPositionObserver(
     const observed = new Set<Element>();
     for (const target of [
       element?.closest('.react-flow__viewport'),
-      element?.closest('.react-flow__node'),
+      element?.closest('.react-flow__node, .react-flow__node-toolbar'),
     ]) {
       if (target && !observed.has(target)) {
         observed.add(target);

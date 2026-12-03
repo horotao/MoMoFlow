@@ -1,16 +1,18 @@
 import { NodeToolbarTooltip } from '../NodeToolbarTooltip';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useControllableValue } from './useControllableValue';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptModelBrand, ImagePromptModelMenu, type PromptModelSelection } from './ImagePromptModelMenu';
 
 import { deepSeekFlashModel, textModelSelection } from '../../nodes/textGeneration';
 import { textModels, textModelDisplay } from './textModels';
 
-export function TextModelPicker({ selection, onChange, locked = false, hidden = false, appearance = 'toolbar' }: {
+export function TextModelPicker({ selection, onChange, locked = false, hidden = false, appearance = 'toolbar', pinned: pinnedValue, onPinnedChange }: {
+  pinned?: string[]; onPinnedChange?: (ids: string[]) => void;
   selection: PromptModelSelection; onChange: (selection: PromptModelSelection) => void; locked?: boolean; hidden?: boolean; appearance?: 'toolbar' | 'inspector';
 }) {
   const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState<string[]>(() => [deepSeekFlashModel]);
+  const [pinned, setPinned] = useControllableValue(pinnedValue, [deepSeekFlashModel], onPinnedChange);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const close = useCallback((focus = false) => { setOpen(false); if (focus) trigger.current?.focus({ preventScroll: true }); }, []);

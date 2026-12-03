@@ -19,7 +19,7 @@ import { TextModelPicker } from '../components/image-prompt-node/TextModelPicker
 import { usePublishNodeGeneration, usePublishVisibleText } from './visibleCanvasText';
 import { textInputReferences, textReferenceEdges } from './textReferences';
 import { prepareTextRequest, runTextBatch, type TextBatchItem } from './textGenerationClient';
-import { completeTextBatchResult, editTextResult, selectTextResult, textGenerationInput, textHistory, textModelSelection } from './textGeneration';
+import { deepSeekFlashModel, completeTextBatchResult, editTextResult, selectTextResult, textGenerationInput, textHistory, textModelSelection } from './textGeneration';
 import { textModelDisplay } from '../components/image-prompt-node/textModels';
 import { imageInputHandles, isImageInputHandle } from './connectionRules';
 import { isCanvasTextNode, isNodeLocked, type AppNode, type SunburstNode, type CanvasText, type TextComposerData } from './types';
@@ -38,6 +38,7 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
   const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
   const store = useStoreApi();
   const edges = routedEdges(useEdges());
+  const [toolbarPins, setToolbarPins] = useState<string[]>(() => [deepSeekFlashModel]);
   const mentions = useCanvasMentions(id);
   const internals = useUpdateNodeInternals();
   const overview = useStore(state => Math.round(state.transform[2] * 100) <= 14);
@@ -305,9 +306,9 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
       handles={{ image: [...(available ? [available] : []), ...imageInputHandles.filter(handle => occupied.has(handle))].map(handle =>
         <Handle key={handle} type="target" position={Position.Left} id={handle} isConnectable={connectable && handle === available} style={{ pointerEvents: handle === available ? undefined : 'none' }} />),
       output: <Handle type="source" position={Position.Right} id="text" isConnectable={connectable} /> }}
-      toolbar={overview && !selected ? null : <ImagePromptToolbar className="nodrag nopan" {...controls} hidden={toolbarHidden}
+      toolbar={toolbarHidden || (overview && !selected) ? null : <ImagePromptToolbar className="nodrag nopan" {...controls}
         textHasOutput={Boolean(batch || active)}
-        textModelPicker={<TextModelPicker selection={composer.selection} onChange={selection => edit({ selection })} locked={data.locked} hidden={toolbarHidden} />} />}
+        textModelPicker={<TextModelPicker selection={composer.selection} onChange={selection => edit({ selection })} locked={data.locked} pinned={toolbarPins} onPinnedChange={setToolbarPins} />} />}
     />
     {!data.locked && (resizing || (canResize && !dragging)) && <div className="canvas-text-resize-frame nopan nokey" aria-hidden="true">
       <NodeResizer nodeId={id} minWidth={canvasTextMinSize} minHeight={canvasTextMinSize}

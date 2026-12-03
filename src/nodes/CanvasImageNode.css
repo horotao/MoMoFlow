@@ -74,7 +74,7 @@
 .canvas-image-node [data-connection-port] { touch-action: none; }
 .canvas-image-node .is-locked .image-node-heading { cursor: default; }
 
-.canvas-image-node .image-node-toolbar-bridge:empty { display: none; }
+.canvas-image-node .image-node-toolbar-bridge:empty:not([data-floating]) { display: none; }
 
 .canvas-image-node .image-node-toolbar-bridge {
   transform-origin: bottom center;
@@ -134,4 +134,27 @@
 }
 .canvas-image-mount:has(.image-node-variants) > .canvas-image-error {
   top: calc(100% + 78px);
+}
+
+/* The portalled toolbar uses screen coordinates. The original bridge below it
+   still routes heading drags and hover travel through the owning node. */
+.canvas-hover-toolbar { width: max-content; pointer-events: none; }
+.canvas-hover-toolbar:has(> :empty) { display: none; }
+.canvas-hover-toolbar > div {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 150ms cubic-bezier(.42, 0, .58, 1), transform 150ms cubic-bezier(.42, 0, .58, 1);
+}
+.canvas-hover-toolbar[data-active=true] > div,
+.canvas-hover-toolbar:has([aria-expanded=true]) > div {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+@starting-style {
+  .canvas-hover-toolbar[data-active=true] > div { opacity: 0; transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-hover-toolbar > div { transition: none; }
 }

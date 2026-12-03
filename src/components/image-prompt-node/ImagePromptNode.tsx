@@ -1,3 +1,5 @@
+import { useNodeId } from '@xyflow/react';
+import { CanvasNodeToolbarBridge } from './CanvasNodeToolbarBridge';
 import { useNodeColorTags } from '../CanvasColorTagContext';
 import { colorTags, nodeTagHighlight } from '../../nodes/colorTags';
 import { NodeColorGlow } from '../NodeColorGlow';
@@ -113,6 +115,7 @@ export function ImagePromptNode({
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
 }: ImagePromptNodeProps) {
+  const canvasNodeId = useNodeId();
   const nodeTags = useNodeColorTags();
   const tags = colorTags.filter(tag => nodeTags.tags?.includes(tag.id));
   const highlight = nodeTagHighlight(nodeTags.tags ?? [], nodeTags.active);
@@ -258,6 +261,8 @@ export function ImagePromptNode({
     toolbarHideTimer.current = setTimeout(() => setToolbarHovered(false), 75);
   }
 
+  const toolbarContent = toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />;
+
   return (
     <>
       <section
@@ -281,9 +286,9 @@ export function ImagePromptNode({
       >
         {canvasImageToolbar
           ? <CanvasImageToolbarBridge hovered={toolbarHovered} selected={selected} toolbar={canvasImageToolbar} />
-          : toolbar !== null && <div className="image-node-toolbar-bridge">
-              {toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />}
-            </div>}
+          : toolbar !== null && (canvasNodeId
+            ? <CanvasNodeToolbarBridge hovered={toolbarHovered} selected={selected}>{toolbarContent}</CanvasNodeToolbarBridge>
+            : <div className="image-node-toolbar-bridge">{toolbarContent}</div>)}
 
         {highlight && <NodeColorGlow color={highlight} selected={selected} />}
         <header className="image-node-heading">
