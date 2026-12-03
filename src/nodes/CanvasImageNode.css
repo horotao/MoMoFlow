@@ -82,8 +82,23 @@
   scale: calc(1 / var(--canvas-zoom, 1));
   transform: translateY(4px);
 }
-.canvas-image-node .image-node:is([data-toolbar-hovered=true], :focus-within, .is-selected, :has(.image-node-toolbar [aria-expanded=true])) .image-node-toolbar-bridge {
+.canvas-image-node .image-node:is([data-toolbar-hovered=true], :focus-within, .is-selected, :has(:where(.image-node-toolbar) [aria-expanded=true])) .image-node-toolbar-bridge {
   transform: translateY(0);
+}
+
+/* An image toolbar can enter from an empty bridge, including on keyboard focus. */
+.canvas-image-node .image-node .canvas-image-toolbar-bridge[data-active] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .canvas-image-node .image-node .canvas-image-toolbar-bridge[data-active] {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 /* Composite the rounded stroke separately while the hover controls are visible. */

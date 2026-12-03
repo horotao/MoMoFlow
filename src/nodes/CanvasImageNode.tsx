@@ -12,7 +12,6 @@ import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
 import { ImagePromptGeneration } from '../components/image-prompt-node/ImagePromptGeneration';
 import { textOutputValue } from './textGeneration';
 import { textInputReferences, textReferenceEdges } from './textReferences';
-import { ImagePromptToolbar } from '../components/image-prompt-node/ImagePromptToolbar';
 import { ImageAssetPreview } from '../components/image-prompt-node/ImageAssetPreview';
 import { sunburstPreset } from '../components/imageNodePresets';
 import { useModelTasks } from '../components/useModelTasks';
@@ -63,7 +62,6 @@ function hasMultipleSelection(nodes: readonly Node[]) {
 export function CanvasImageNode({ id, data, selected, isConnectable }: NodeProps<CanvasImage>) {
   const { setNodes, getNode, updateNodeData } = useReactFlow<AppNode>();
   const edges = routedEdges(useEdges());
-  const overview = useStore(state => Math.round(state.transform[2] * 100) <= 14);
   const toolbarHidden = useStore(state => state.userSelectionActive || hasMultipleSelection(state.nodes));
   const connectable = isConnectable && !data.locked;
   const { pickerElement, replacing } = useCanvasImageReplacement(id);
@@ -74,7 +72,7 @@ export function CanvasImageNode({ id, data, selected, isConnectable }: NodeProps
       const node = getNode(id);
       if (node && !isNodeLocked(node)) updateNodeData(id, { label });
     },
-    selected, locked: Boolean(data.locked), toolbarHidden, showToolbar: !overview || selected,
+    selected, locked: Boolean(data.locked), toolbarHidden,
     outputConnected: edges.some(edge => edge.source === id),
     output: <Handle type="source" position={Position.Right} id="result" isConnectable={connectable} />,
     onSelectedChange: value => {
@@ -236,7 +234,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     locked: Boolean(data.locked),
     onLockedChange: (locked: boolean) => updateNodeData(id, { locked }),
   };
-  const { output, showToolbar, toolbarHidden, replacing, ...frame } = chrome;
+  const { output, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
     <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
@@ -297,13 +295,15 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
             isConnectable={connectable && handle === available} style={{ pointerEvents: handle === available ? undefined : 'none' }} />),
         output,
       }}
-      toolbar={!showToolbar ? null : <ImagePromptToolbar className="nodrag nopan" {...controls} {...(maskedEdit.inpainting ? maskedEdit.controls : {})} hidden={toolbarHidden} downloadDisabled={!active}
-        onCrop={crop.open} cropActive={crop.active} cropDisabled={!active || replacing || activeTasks.length > 0}
-        onDraw={draw.open} drawActive={draw.active}
-        onRemoveBackground={removeBackground.start} removeBackgroundActive={removeBackground.active}
-        onOutpaint={openOutpaint} outpaintActive={maskedEdit.outpainting}
-        onInpaint={maskedEdit.openInpaint} inpaintActive={maskedEdit.inpainting} inpaintOnly={maskedEdit.inpainting || Boolean(inpaintInput)}
-        onDownload={() => { if (active) void downloadAsset(active).catch(() => setError('图片下载失败。')); }} />}
+      canvasImageToolbar={{
+        className: 'nodrag nopan', ...controls, ...(maskedEdit.inpainting ? maskedEdit.controls : {}), hidden: toolbarHidden, downloadDisabled: !active,
+        onCrop: crop.open, cropActive: crop.active, cropDisabled: !active || replacing || activeTasks.length > 0,
+        onDraw: draw.open, drawActive: draw.active,
+        onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
+        onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
+        onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting || Boolean(inpaintInput),
+        onDownload: () => { if (active) void downloadAsset(active).catch(() => setError('图片下载失败。')); },
+      }}
     />
     {crop.editor}{crop.error}{draw.editor}{draw.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
     {previewOpen && active && <ImageAssetPreview asset={active} assets={results} onClose={() => setPreviewOpen(false)} />}

@@ -11,7 +11,8 @@ import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptHistory, type ImagePromptVariant } from './ImagePromptHistory';
 import { ImagePromptReferences, type ImagePromptReference } from './ImagePromptReferences';
 import { ImagePromptResult } from './ImagePromptResult';
-import { ImagePromptToolbar } from './ImagePromptToolbar';
+import { CanvasImageToolbarBridge } from './CanvasImageToolbarBridge';
+import { ImagePromptToolbar, type ImagePromptToolbarProps } from './ImagePromptToolbar';
 import { imagePromptModels, defaultImagePromptModelSelection, type ImagePromptModelSelection } from './imagePromptModels';
 import { ImagePromptGeneration, type ImagePromptGenerationState } from './ImagePromptGeneration';
 import { ImagePromptGenerateControl } from './ImagePromptGenerateControl';
@@ -67,6 +68,7 @@ export interface ImagePromptNodeProps {
   className?: string;
   /** undefined uses the default toolbar; null hides it. */
   toolbar?: ReactNode;
+  canvasImageToolbar?: ImagePromptToolbarProps;
   generation?: ImagePromptGenerationState | null;
   result?: ReactNode;
   resultOverlay?: ReactNode;
@@ -106,7 +108,7 @@ export function ImagePromptNode({
   selected: selectedValue, defaultSelected = false, onSelectedChange,
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
-  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
+  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
   onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
@@ -277,11 +279,13 @@ export function ImagePromptNode({
           }
         }}
       >
-        {toolbar !== null && <div className="image-node-toolbar-bridge">
-          {toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />}
-        </div>}
+        {canvasImageToolbar
+          ? <CanvasImageToolbarBridge hovered={toolbarHovered} selected={selected} toolbar={canvasImageToolbar} />
+          : toolbar !== null && <div className="image-node-toolbar-bridge">
+              {toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />}
+            </div>}
 
-        {highlight && <NodeColorGlow color={highlight} zoom={nodeTags.zoom} selected={selected} />}
+        {highlight && <NodeColorGlow color={highlight} selected={selected} />}
         <header className="image-node-heading">
           <h1><ImagePromptIcon name={assetKind ?? kind} /><ImageNodeTitle title={title} editable={selected} locked={locked} onChange={onTitleChange} /></h1>
           {editModeLabel ? <span className="image-node-model"><span title={editModeLabel}>{editModeLabel}</span></span> : !assetKind && <span className="image-node-model">{busy && Number.isFinite(generation.estimatedSeconds) && (generation.estimatedSeconds ?? 0) > 0

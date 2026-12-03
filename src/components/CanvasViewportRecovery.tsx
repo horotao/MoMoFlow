@@ -1,4 +1,4 @@
-import { Panel, useReactFlow, useStore, useStoreApi, type ReactFlowState } from '@xyflow/react';
+import { Panel, useOnViewportChange, useReactFlow, useStore, useStoreApi, type ReactFlowState } from '@xyflow/react';
 import { Info } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -7,7 +7,7 @@ import {
   areAllNodesOutsideViewport,
   computeFitViewport,
   computeResetViewport,
-  createCameraFlightSampler,
+  easeCubicInOut,
   RECOVERY_BANNER_EXIT_DURATION_MS,
   RECOVERY_FLIGHT_DURATION_MS,
   type CanvasViewportState,
@@ -52,13 +52,28 @@ export function CanvasViewportRecovery({
 }) {
   const allNodesOutside = useStore(selectAllNodesOutside);
   const store = useStoreApi();
-  const { setViewport } = useReactFlow();
+  const { getViewport, setViewport } = useReactFlow();
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  const flightFrame = useRef<number | null>(null);
-  const flightActive = useRef(false);
-  const flightStartTime = useRef(0);
+  const flight = useRef<{ started: number; moving: boolean } | null>(null);
   const dismissReleaseTimer = useRef<number | null>(null);
+
+  const releaseFlight = useCallback(() => {
+    flight.current = null;
+    setBannerDismissed(false);
+  }, []);
+
+  const onMoveStart = useCallback(() => {
+    if (!flight.current) return;
+    if (flight.current.moving) releaseFlight(); // Another camera command took over.
+    else flight.current.moving = true;
+  }, [releaseFlight]);
+  const onMoveEnd = useCallback((end: CanvasViewportState) => {
+    if (!flight.current?.moving) return;
+    const current = getViewport();
+    if (end.x === current.x && end.y === current.y && end.zoom === current.zoom) releaseFlight();
+  }, [getViewport, releaseFlight]);
+  useOnViewportChange({ onStart: onMoveStart, onEnd: onMoveEnd });
 
   const clearDismissReleaseTimer = useCallback(() => {
     if (dismissReleaseTimer.current !== null) {
@@ -69,15 +84,14 @@ export function CanvasViewportRecovery({
 
   const cancelFlight = useCallback(
     (reason: 'interrupt' | 'replace' | 'cleanup') => {
-      const wasActive = flightActive.current;
-      if (flightFrame.current !== null) {
-        cancelAnimationFrame(flightFrame.current);
-        flightFrame.current = null;
-      }
-      flightActive.current = false;
+      const current = flight.current;
+      if (!current) return;
+      flight.current = null;
+      // An immediate transform interrupts D3 at its current position.
+      void setViewport(getViewport());
 
-      if (reason === 'interrupt' && wasActive) {
-        const elapsedMs = Math.max(0, performance.now() - flightStartTime.current);
+      if (reason === 'interrupt') {
+        const elapsedMs = Math.max(0, performance.now() - current.started);
         clearDismissReleaseTimer();
         const remainingExitMs = Math.max(0, RECOVERY_BANNER_EXIT_DURATION_MS - elapsedMs);
         dismissReleaseTimer.current = window.setTimeout(() => {
@@ -86,7 +100,7 @@ export function CanvasViewportRecovery({
         }, remainingExitMs);
       }
     },
-    [clearDismissReleaseTimer],
+    [clearDismissReleaseTimer, getViewport, setViewport],
   );
 
   useEffect(() => {
@@ -117,39 +131,16 @@ export function CanvasViewportRecovery({
       pendingZoom.current = null;
       setBannerDismissed(true);
 
-      const state = store.getState();
-      const canvasSize = { width: state.width, height: state.height };
-      const from: CanvasViewportState = {
-        x: state.transform[0],
-        y: state.transform[1],
-        zoom: state.transform[2],
-      };
-
-      const sample = createCameraFlightSampler(from, target, canvasSize);
-      const startTime = performance.now();
-      flightStartTime.current = startTime;
-      flightActive.current = true;
-
-      const step = (now: number) => {
-        if (!flightActive.current) return;
-
-        const elapsed = Math.max(0, now - startTime);
-        const rawT = Math.min(1, elapsed / RECOVERY_FLIGHT_DURATION_MS);
-        const next = sample(rawT);
-        void setViewport(next, { duration: 0 });
-
-        if (rawT < 1) {
-          flightFrame.current = requestAnimationFrame(step);
-        } else {
-          flightActive.current = false;
-          flightFrame.current = null;
-          setBannerDismissed(false);
-        }
-      };
-
-      flightFrame.current = requestAnimationFrame(step);
+      flight.current = { started: performance.now(), moving: false };
+      // React Flow's smooth transition uses the same viewport-centered D3 zoom path.
+      // One transition also gives persistence a single move-end at the landing.
+      void setViewport(target, {
+        duration: RECOVERY_FLIGHT_DURATION_MS,
+        ease: easeCubicInOut,
+        interpolate: 'smooth',
+      });
     },
-    [cancelFlight, clearDismissReleaseTimer, pendingZoom, setViewport, store],
+    [cancelFlight, clearDismissReleaseTimer, pendingZoom, setViewport],
   );
 
   const handleResetView = useCallback(() => {

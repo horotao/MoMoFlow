@@ -119,9 +119,8 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
   const colorTagContext = useMemo(() => ({
     nodes: new Map(nodeContents.map(node => [node.id, { tags: nodeColorTags(node), locked: isNodeLocked(node) }])),
     active: activeColorTags,
-    zoom: viewport.zoom,
     change: (id: string, color?: ColorTag) => setNodes(nodes => changeColorTags(nodes, [id], color)),
-  }), [nodeContents, activeColorTags, viewport.zoom, setNodes]);
+  }), [nodeContents, activeColorTags, setNodes]);
   const changeActiveColorTags = useCallback((colors: ColorTag[]) => {
     if (colors.some(color => !activeColorTags.includes(color))) {
       setNodes(current => current.map(node => node.selected ? { ...node, selected: false } : node));
@@ -263,13 +262,18 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     // Limit zoom-dependent styles to controls that use them. Inheriting a changing
     // variable from the canvas invalidates every image, editor and hidden toolbar.
     const style = document.createElement('style');
-    style.textContent = `[data-zoom-scope="${CSS.escape(zoomScope)}"] :is(
-      .image-node-heading, .image-node-toolbar-bridge, .image-node-port-ring, .image-node-port-dot,
+    const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
+    style.textContent = `${scope} :is(
+      .image-node-heading, .image-node-port-ring, .image-node-port-dot,
       .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
-    ) {}`;
+    ) {}
+    ${scope} .canvas-image-node .image-node-toolbar-bridge {}`;
     canvas.append(style);
     const rule = style.sheet!.cssRules[0] as CSSStyleRule;
+    const toolbarRule = style.sheet!.cssRules[1] as CSSStyleRule;
     const updateZoom = (zoom: number) => {
+      // Scale the bridge itself without invalidating inherited styles in every toolbar.
+      toolbarRule.style.scale = String(1 / zoom);
       rule.style.setProperty('--canvas-zoom', String(zoom));
       const percent = Math.round(zoom * 100);
       const heading = percent <= 7 ? 'hidden' : percent <= 14 ? 'icon' : 'labels';

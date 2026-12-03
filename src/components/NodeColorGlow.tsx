@@ -1,7 +1,9 @@
+import { useStore } from '@xyflow/react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { colorTagGlowMetrics, colorTagGlowShadow } from './colorTagGlow';
 
-export function NodeColorGlow({ color, zoom, selected }: { color: string; zoom: number; selected: boolean }) {
+export function NodeColorGlow({ color, selected }: { color: string; selected: boolean }) {
+  const zoom = useStore(state => state.transform[2]);
   const root = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {

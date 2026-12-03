@@ -23,6 +23,8 @@ export interface ImagePromptToolbarProps {
   modelLabel?: string;
   modelSelection?: ImagePromptModelSelection;
   defaultModelSelection?: ImagePromptModelSelection;
+  pinnedModels?: ImagePromptModelId[];
+  onPinnedModelsChange?: (models: ImagePromptModelId[]) => void;
   onModelSelectionChange?: (selection: ImagePromptModelSelection) => void;
   onModelMenuOpenChange?: (open: boolean) => void;
   aspectRatio?: string;
@@ -59,7 +61,7 @@ export interface ImagePromptToolbarProps {
 export function ImagePromptToolbar({
   modelLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, onModelMenuOpenChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange, onAspectRatioMenuOpenChange, locked = false,
   hidden = false, aspectRatioChoices, onLockedChange, onModelClick, onAspectRatioClick, onToolsClick,
-  onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
+  pinnedModels, onPinnedModelsChange, onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
   className = '',
   textModelPicker, textHasOutput = false,
   onCrop, onDraw, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, drawActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
@@ -72,7 +74,7 @@ export function ImagePromptToolbar({
   const aspectTrigger = useRef<HTMLButtonElement>(null);
   const aspectMenuId = useId();
   const aspectTriggerId = useId();
-  const [pinned, setPinned] = useState<ImagePromptModelId[]>(() => [...defaultPinnedImageModelIds]);
+  const [localPins, setLocalPins] = useState<ImagePromptModelId[]>(() => [...defaultPinnedImageModelIds]);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const activeModel = imagePromptModels.find(model => model.id === selection.modelIds[0]);
@@ -113,7 +115,7 @@ export function ImagePromptToolbar({
   </button></NodeToolbarTooltip>
     {menuOpen && !locked && <ImagePromptModelMenu models={inpaintOnly ? inpaintModels : imagePromptModels}
       singleSelection={inpaintOnly} id={menuId} anchor={trigger} selection={selection} onChange={setSelection}
-      pinned={pinned} onPinnedChange={setPinned} onClose={closeMenu} />}</>;
+      pinned={pinnedModels ?? localPins} onPinnedChange={onPinnedModelsChange ?? setLocalPins} onClose={closeMenu} />}</>;
   if (onReplaceImage) return <ImportedMediaToolbar kind="image" className={className}
     tools={<>{inpaintOnly && <>{modelPicker}<span className="image-node-separator" /></>}{imageTools}</>}
     onReplace={onReplaceImage} replaceDisabled={locked || replaceDisabled} onPreview={onPreviewImage}
