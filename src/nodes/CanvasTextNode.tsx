@@ -3,9 +3,10 @@ import { assetResources } from './assetResources';
 import { batchBindings, batchGraph } from './batch';
 import { routedEdges } from './router.ts';
 import { useCanvasMentions } from './CanvasMentionContext';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Handle, Position, useEdges, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, useEdges, useNodesData, useReactFlow, useStore, useStoreApi, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
+import { canvasTextMaxSize, canvasTextMinSize, canvasTextSize } from './canvasImageGeometry';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { ImagePromptToolbar } from '../components/image-prompt-node/ImagePromptToolbar';
@@ -32,14 +33,25 @@ interface TextBatchState {
   finished?: boolean; finalResultId?: string;
 }
 
-export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<CanvasText>) {
+export function CanvasTextNode({ id, data, selected, dragging, isConnectable, width, height }: NodeProps<CanvasText>) {
   const batchReference = useBatchReference(id);
   const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
+  const store = useStoreApi();
   const edges = routedEdges(useEdges());
   const mentions = useCanvasMentions(id);
   const internals = useUpdateNodeInternals();
   const overview = useStore(state => Math.round(state.transform[2] * 100) <= 14);
-  const toolbarHidden = useStore(state => state.userSelectionActive || state.nodes.filter(node => node.selected).length > 1);
+  const resizing = useStore(state => Boolean(state.nodeLookup.get(id)?.resizing));
+  const canResize = useStore(state => state.elementsSelectable && !state.userSelectionRect && !state.connection.inProgress);
+  const toolbarHidden = useStore(state => state.userSelectionActive || state.nodes.filter(node => node.selected).length > 1) || resizing;
+  const size = canvasTextSize(width, height);
+  const startResize = useCallback(() => {
+    const { domNode, unselectNodesAndEdges, addSelectedNodes } = store.getState();
+    store.setState({ nodesSelectionActive: false });
+    unselectNodesAndEdges();
+    addSelectedNodes([id]);
+    domNode?.focus({ preventScroll: true });
+  }, [id, store]);
   const composer = { ...data.textComposer, selection: textModelSelection(data.textComposer.selection) };
   const [batch, setBatch] = useState<TextBatchState | null>(null);
   const [viewingId, setViewing] = useState<string>();
@@ -69,7 +81,7 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
   const connectedText = edges.some(edge => edge.target === id && edge.targetHandle === 'text');
   const batchTextEdge = batchReference && edges.find(edge => edge.id === batchReference.id && edge.targetHandle === 'text');
   const connectable = isConnectable && !data.locked;
-  useLayoutEffect(() => { internals(id); }, [id, internals, connectedText, references.length, available]);
+  useLayoutEffect(() => { internals(id); }, [id, internals, connectedText, references.length, available, size.width, size.height]);
   useEffect(() => () => { request.current?.abort(); clearTimeout(revealTimer.current); }, []);
   const syncOutputTopFade = (el: HTMLDivElement | null) => {
     el?.toggleAttribute('data-scroll-fade-top', el.scrollTop > 1);
@@ -226,7 +238,7 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
   const format = composer.format;
   const model = textModelDisplay(composer.selection);
   const controls = { locked: Boolean(data.locked), onLockedChange: (locked: boolean) => updateNodeData(id, { locked }) };
-  return <div className="canvas-image-mount canvas-text-mount" style={{ width: 384, height: 384 }}>
+  return <div className="canvas-image-mount canvas-text-mount" style={size}>
     <ImagePromptNode batchReference={batchReference} kind="text" {...controls} title={data.label || 'Text'} modelLabel={model.label} modelBrand={model.brand}
       onTitleChange={label => {
         const node = getNode(id);
@@ -297,6 +309,11 @@ export function CanvasTextNode({ id, data, selected, isConnectable }: NodeProps<
         textHasOutput={Boolean(batch || active)}
         textModelPicker={<TextModelPicker selection={composer.selection} onChange={selection => edit({ selection })} locked={data.locked} hidden={toolbarHidden} />} />}
     />
+    {!data.locked && (resizing || (canResize && !dragging)) && <div className="canvas-text-resize-frame nopan nokey" aria-hidden="true">
+      <NodeResizer nodeId={id} minWidth={canvasTextMinSize} minHeight={canvasTextMinSize}
+        maxWidth={canvasTextMaxSize} maxHeight={canvasTextMaxSize} autoScale={false} onResizeStart={startResize}
+        lineClassName="canvas-text-resize" handleClassName="canvas-text-resize" />
+    </div>}
     {error && <div className="text-node-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭文本生成提示" onClick={() => setError('')}>×</button></div>}
   </div>;
 }

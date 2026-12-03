@@ -1,3 +1,5 @@
+import { interpolateZoom } from 'd3-interpolate';
+
 export interface ViewportRectNode {
   x: number;
   y: number;
@@ -15,6 +17,36 @@ export interface CanvasViewportState {
 export interface CanvasSize {
   width: number;
   height: number;
+}
+
+export interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface FitViewportResult {
+  viewport: CanvasViewportState;
+  mode: 'fit-all' | 'fit-all-below-threshold' | 'densest-cluster' | 'empty';
+  fullZoom: number;
+  clusterCount: number;
+  selectedClusterSize: number;
+}
+
+export const RECOVERY_FLIGHT_DURATION_MS = 1000;
+export const RECOVERY_BANNER_EXIT_DURATION_MS = 350;
+export const RESET_VIEW_ZOOM = 0.1;
+export const FIT_VIEW_PADDING = 0.1;
+export const DENSE_CLUSTER_ZOOM_THRESHOLD = 0.105;
+
+/**
+ * Exact d3-ease cubicInOut curve.
+ */
+export function easeCubicInOut(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  const u = clamped * 2;
+  return (u <= 1 ? u * u * u : (u - 2) * (u - 2) * (u - 2) + 2) / 2;
 }
 
 /**
@@ -55,34 +87,11 @@ export function areAllNodesOutsideViewport(
 }
 
 /**
- * Computes a 100% (zoom = 1) viewport centered on the visible nodes' bounding box
- * so "Reset view" always restores default scale while bringing content into view.
- */
-export function computeResetViewport(
-  nodes: readonly ViewportRectNode[],
-  canvasSize: CanvasSize,
-): CanvasViewportState {
-  const bounds = computeVisibleBounds(nodes);
-  if (!bounds || canvasSize.width <= 0 || canvasSize.height <= 0) {
-    return { x: 0, y: 0, zoom: 1 };
-  }
-
-  const centerX = bounds.x + bounds.width / 2;
-  const centerY = bounds.y + bounds.height / 2;
-
-  return {
-    x: Math.round(canvasSize.width / 2 - centerX),
-    y: Math.round(canvasSize.height / 2 - centerY),
-    zoom: 1,
-  };
-}
-
-/**
  * Computes the bounding box covering all visible nodes, or null if none exist.
  */
 export function computeVisibleBounds(
   nodes: readonly ViewportRectNode[],
-): { x: number; y: number; width: number; height: number } | null {
+): Bounds | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -103,27 +112,24 @@ export function computeVisibleBounds(
 }
 
 /**
- * Computes a fit-all viewport matching React Flow's padded bounds framing.
+ * Matches React Flow's numeric padding calculation for `fitView({ padding })`.
  */
-export function computeFitViewport(
-  nodes: readonly ViewportRectNode[],
+function computeUsableSize(canvasSize: CanvasSize, padding: number): CanvasSize {
+  const padX = Math.floor((canvasSize.width - canvasSize.width / (1 + padding)) * 0.5);
+  const padY = Math.floor((canvasSize.height - canvasSize.height / (1 + padding)) * 0.5);
+  return {
+    width: Math.max(1, canvasSize.width - padX * 2),
+    height: Math.max(1, canvasSize.height - padY * 2),
+  };
+}
+
+function centerBoundsInViewport(
+  bounds: Bounds,
   canvasSize: CanvasSize,
-  minZoom: number,
-  maxZoom: number,
-  padding = 0.2,
+  zoom: number,
 ): CanvasViewportState {
-  const bounds = computeVisibleBounds(nodes);
-  if (!bounds || canvasSize.width <= 0 || canvasSize.height <= 0) {
-    return { x: 0, y: 0, zoom: 1 };
-  }
-
-  const xZoom = canvasSize.width / (Math.max(1, bounds.width) * (1 + padding * 2));
-  const yZoom = canvasSize.height / (Math.max(1, bounds.height) * (1 + padding * 2));
-  const zoom = Math.min(maxZoom, Math.max(minZoom, Math.min(xZoom, yZoom)));
-
   const centerX = bounds.x + bounds.width / 2;
   const centerY = bounds.y + bounds.height / 2;
-
   return {
     x: canvasSize.width / 2 - centerX * zoom,
     y: canvasSize.height / 2 - centerY * zoom,
@@ -132,49 +138,225 @@ export function computeFitViewport(
 }
 
 /**
- * Samples a camera flight frame from `from` to `to` with a subtle zoom-out lift
- * followed by a smooth push-in landing in world-focal-point & log-zoom space.
+ * Reset view always lands on canvas origin (0, 0) at 10% zoom, centered in the
+ * available viewport.
  */
-export function sampleCameraFlight(
+export function computeResetViewport(canvasSize: CanvasSize): CanvasViewportState {
+  return {
+    x: canvasSize.width / 2,
+    y: canvasSize.height / 2,
+    zoom: RESET_VIEW_ZOOM,
+  };
+}
+
+interface NodeCluster {
+  nodes: ViewportRectNode[];
+  bounds: Bounds;
+  totalNodeArea: number;
+  density: number;
+  distanceToOrigin: number;
+}
+
+function rectGapX(a: ViewportRectNode, b: ViewportRectNode): number {
+  const aRight = a.x + Math.max(0, a.width);
+  const bRight = b.x + Math.max(0, b.width);
+  return Math.max(0, a.x - bRight, b.x - aRight);
+}
+
+function rectGapY(a: ViewportRectNode, b: ViewportRectNode): number {
+  const aBottom = a.y + Math.max(0, a.height);
+  const bBottom = b.y + Math.max(0, b.height);
+  return Math.max(0, a.y - bBottom, b.y - aBottom);
+}
+
+function buildSpatialClusters(
+  visibleNodes: readonly ViewportRectNode[],
+  maxGapX: number,
+  maxGapY: number,
+): NodeCluster[] {
+  const count = visibleNodes.length;
+  const visited = new Uint8Array(count);
+  const clusters: NodeCluster[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    if (visited[i]) continue;
+    visited[i] = 1;
+    const queue = [i];
+    const members: ViewportRectNode[] = [];
+
+    while (queue.length > 0) {
+      const idx = queue.pop()!;
+      const current = visibleNodes[idx];
+      members.push(current);
+
+      for (let j = 0; j < count; j += 1) {
+        if (visited[j]) continue;
+        const candidate = visibleNodes[j];
+        if (rectGapX(current, candidate) <= maxGapX && rectGapY(current, candidate) <= maxGapY) {
+          visited[j] = 1;
+          queue.push(j);
+        }
+      }
+    }
+
+    const bounds = computeVisibleBounds(members)!;
+    const totalNodeArea = members.reduce(
+      (sum, node) => sum + Math.max(1, node.width) * Math.max(1, node.height),
+      0,
+    );
+    const bboxArea = Math.max(1, bounds.width) * Math.max(1, bounds.height);
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+
+    clusters.push({
+      nodes: members,
+      bounds,
+      totalNodeArea,
+      density: members.length / Math.max(1, Math.sqrt(bboxArea)),
+      distanceToOrigin: Math.hypot(centerX, centerY),
+    });
+  }
+
+  clusters.sort((a, b) => {
+    if (b.nodes.length !== a.nodes.length) return b.nodes.length - a.nodes.length;
+    if (Math.abs(b.density - a.density) > 1e-6) return b.density - a.density;
+    if (Math.abs(b.totalNodeArea - a.totalNodeArea) > 1e-6) return b.totalNodeArea - a.totalNodeArea;
+    return a.distanceToOrigin - b.distanceToOrigin;
+  });
+
+  return clusters;
+}
+
+/**
+ * Computes the Zoom-to-fit target viewport with `padding: 0.1`.
+ *
+ * When the full overview zoom is ~10% or lower:
+ * - If the nodes are highly dispersed across disconnected regions, focuses the
+ *   densest cluster at 10% zoom.
+ * - If the nodes form a cohesive layout that can still be framed together,
+ *   allows zooming out below 10% (clamped to [minZoom, maxZoom]).
+ */
+export function computeFitViewportDetailed(
+  nodes: readonly ViewportRectNode[],
+  canvasSize: CanvasSize,
+  minZoom: number,
+  maxZoom: number,
+  padding = FIT_VIEW_PADDING,
+): FitViewportResult {
+  const visibleNodes = nodes.filter((node) => !node.hidden);
+  const fullBounds = computeVisibleBounds(visibleNodes);
+
+  if (!fullBounds || canvasSize.width <= 0 || canvasSize.height <= 0) {
+    return {
+      viewport: computeResetViewport(canvasSize),
+      mode: 'empty',
+      fullZoom: RESET_VIEW_ZOOM,
+      clusterCount: 0,
+      selectedClusterSize: 0,
+    };
+  }
+
+  const usable = computeUsableSize(canvasSize, padding);
+  const xZoom = usable.width / Math.max(1, fullBounds.width);
+  const yZoom = usable.height / Math.max(1, fullBounds.height);
+  const rawFullZoom = Math.min(xZoom, yZoom);
+  const fullZoom = Math.min(maxZoom, Math.max(minZoom, rawFullZoom));
+
+  if (rawFullZoom > DENSE_CLUSTER_ZOOM_THRESHOLD || visibleNodes.length <= 1) {
+    return {
+      viewport: centerBoundsInViewport(fullBounds, canvasSize, fullZoom),
+      mode: rawFullZoom <= DENSE_CLUSTER_ZOOM_THRESHOLD ? 'fit-all-below-threshold' : 'fit-all',
+      fullZoom,
+      clusterCount: 1,
+      selectedClusterSize: visibleNodes.length,
+    };
+  }
+
+  const windowAtTenPercentW = usable.width / RESET_VIEW_ZOOM;
+  const windowAtTenPercentH = usable.height / RESET_VIEW_ZOOM;
+  const clusters = buildSpatialClusters(
+    visibleNodes,
+    windowAtTenPercentW * 0.5,
+    windowAtTenPercentH * 0.5,
+  );
+
+  const densest = clusters[0];
+  const isHighlyDispersed =
+    clusters.length >= 2 && (densest.nodes.length >= 2 || rawFullZoom < RESET_VIEW_ZOOM * 0.5);
+
+  if (isHighlyDispersed) {
+    const clusterZoom = Math.min(maxZoom, Math.max(minZoom, RESET_VIEW_ZOOM));
+    return {
+      viewport: centerBoundsInViewport(densest.bounds, canvasSize, clusterZoom),
+      mode: 'densest-cluster',
+      fullZoom,
+      clusterCount: clusters.length,
+      selectedClusterSize: densest.nodes.length,
+    };
+  }
+
+  return {
+    viewport: centerBoundsInViewport(fullBounds, canvasSize, fullZoom),
+    mode: 'fit-all-below-threshold',
+    fullZoom,
+    clusterCount: clusters.length,
+    selectedClusterSize: visibleNodes.length,
+  };
+}
+
+export function computeFitViewport(
+  nodes: readonly ViewportRectNode[],
+  canvasSize: CanvasSize,
+  minZoom: number,
+  maxZoom: number,
+  padding = FIT_VIEW_PADDING,
+): CanvasViewportState {
+  return computeFitViewportDetailed(nodes, canvasSize, minZoom, maxZoom, padding).viewport;
+}
+
+/**
+ * Creates a D3 `interpolateZoom` camera flight sampler referenced to the
+ * viewport center. Each sample takes normalized elapsed time `t` in [0, 1],
+ * applies `easeCubicInOut`, interpolates `[centerX, centerY, visibleSpan]`,
+ * and converts back to `{ x, y, zoom }`.
+ */
+export function createCameraFlightSampler(
   from: CanvasViewportState,
   to: CanvasViewportState,
   canvasSize: CanvasSize,
-  t: number,
-  easedProgress: number,
-  minZoom: number,
-  maxZoom: number,
-): CanvasViewportState {
-  if (t <= 0) return { ...from };
-  if (t >= 1) return { ...to };
-
+): (t: number) => CanvasViewportState {
   const cx = canvasSize.width / 2;
   const cy = canvasSize.height / 2;
+  const viewSize = Math.max(1, Math.max(canvasSize.width, canvasSize.height));
 
-  const fromFx = (cx - from.x) / from.zoom;
-  const fromFy = (cy - from.y) / from.zoom;
-  const toFx = (cx - to.x) / to.zoom;
-  const toFy = (cy - to.y) / to.zoom;
+  const fromZoom = Math.max(1e-6, from.zoom);
+  const toZoom = Math.max(1e-6, to.zoom);
 
-  const fx = fromFx + (toFx - fromFx) * easedProgress;
-  const fy = fromFy + (toFy - fromFy) * easedProgress;
+  const fromView: [number, number, number] = [
+    (cx - from.x) / fromZoom,
+    (cy - from.y) / fromZoom,
+    viewSize / fromZoom,
+  ];
+  const toView: [number, number, number] = [
+    (cx - to.x) / toZoom,
+    (cy - to.y) / toZoom,
+    viewSize / toZoom,
+  ];
 
-  const baseLogZoom =
-    Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * easedProgress;
+  const zoomInterpolator = interpolateZoom(fromView, toView);
 
-  // Distance in screen spans determines how deep the zoom-out arc lifts.
-  const travelScreens =
-    (Math.hypot(toFx - fromFx, toFy - fromFy) * Math.min(from.zoom, to.zoom)) /
-    Math.max(1, Math.max(canvasSize.width, canvasSize.height));
+  return (rawT: number): CanvasViewportState => {
+    if (rawT <= 0) return { ...from };
+    if (rawT >= 1) return { ...to };
 
-  const pullbackRatio = Math.min(0.42, Math.max(0.24, 0.2 + travelScreens * 0.08));
-  // Skewed bell curve peaks around t ≈ 0.38 so lift happens early and push-in lands gently.
-  const arc = Math.sin(Math.PI * Math.pow(t, 0.72));
-  const rawZoom = Math.exp(baseLogZoom) * (1 - pullbackRatio * arc);
-  const zoom = Math.min(maxZoom, Math.max(minZoom, rawZoom));
+    const eased = easeCubicInOut(rawT);
+    const [ux, uy, span] = zoomInterpolator(eased);
+    const zoom = span > 0 && Number.isFinite(span) ? viewSize / span : toZoom;
 
-  return {
-    x: cx - fx * zoom,
-    y: cy - fy * zoom,
-    zoom,
+    return {
+      x: cx - ux * zoom,
+      y: cy - uy * zoom,
+      zoom,
+    };
   };
 }

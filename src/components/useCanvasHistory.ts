@@ -9,6 +9,7 @@ import { initialTextDocument } from '../nodes/textDocument';
 import { isTextNode, textInputHandles } from '../nodes/textVariables';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
 import { isCanvasAudio, isCanvasGroup, isCanvasVideo, isCanvasImageNode, isCanvasTextNode, isNodeLocked, type AppNode } from '../nodes/types';
+import { canvasTextSize } from '../nodes/canvasImageGeometry';
 
 export const CanvasHistoryContext = createContext({ canUndo: false, canRedo: false, undo: () => {}, redo: () => {}, endEditGroup: () => {} });
 
@@ -22,13 +23,19 @@ function snapshot(nodes: AppNode[], edges: Edge[]): Snapshot {
   } : node), edges };
 }
 
+function nodeResizableSize(node: AppNode) {
+  if (isCanvasGroup(node)) return { width: node.width, height: node.height };
+  if (isCanvasTextNode(node)) return canvasTextSize(node.width, node.height);
+  return undefined;
+}
+
 function signature({ nodes, edges }: Snapshot) {
   return JSON.stringify({
     nodes: nodes.map(node => ({ id: node.id, type: node.type, position: node.position,
       // A player can discover these after the result is committed or after a preview retry.
       data: isCanvasVideo(node) && node.data.asset ? { ...node.data,
         asset: { ...node.data.asset, width: undefined, height: undefined, duration: undefined } } : node.data,
-      parentId: node.parentId, ...(isCanvasGroup(node) ? { width: node.width, height: node.height } : {}) })),
+      parentId: node.parentId, ...nodeResizableSize(node) })),
     edges: edges.map((edge) => ({ ...edge, selected: undefined })),
   }, (key, value) => key === 'content' && Array.isArray(value) && value.length === 0 ? undefined : value);
 }
@@ -38,7 +45,7 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
   const historyRef = useRef<{ past: Snapshot[]; present: Snapshot; future: Snapshot[]; time: number }>();
   if (!historyRef.current) historyRef.current = { past: [], present: snapshot(nodes, edges), future: [], time: 0 };
   const state = historyRef.current;
-  const moving = nodes.some(node => node.dragging || isCanvasGroup(node) && node.resizing);
+  const moving = nodes.some(node => node.dragging || (isCanvasGroup(node) || isCanvasTextNode(node)) && node.resizing);
   const [availability, setAvailability] = useState({ canUndo: false, canRedo: false });
   const sync = useCallback(() => setAvailability({
     canUndo: state.past.length > 0, canRedo: state.future.length > 0,
@@ -50,10 +57,15 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
     if (signature(next) === signature(state.present)) { state.present = next; return; }
     // Coalesce consecutive editor updates, but keep graph edits separate.
     const dataOnly = nodes.length === state.present.nodes.length
-      && nodes.every((node, i) => node.id === state.present.nodes[i].id
-        && node.parentId === state.present.nodes[i].parentId
-        && (!isCanvasGroup(node) || node.width === state.present.nodes[i].width && node.height === state.present.nodes[i].height)
-        && JSON.stringify(node.position) === JSON.stringify(state.present.nodes[i].position))
+      && nodes.every((node, i) => {
+        const previous = state.present.nodes[i];
+        const currentSize = nodeResizableSize(node);
+        const previousSize = nodeResizableSize(previous);
+        return node.id === previous.id
+          && node.parentId === previous.parentId
+          && (!currentSize || currentSize.width === previousSize?.width && currentSize.height === previousSize?.height)
+          && JSON.stringify(node.position) === JSON.stringify(previous.position);
+      })
       && JSON.stringify(edges) === JSON.stringify(state.present.edges);
     const annotationsChanged = nodes.some(node => {
       if (!isFileNode(node)) return false;
@@ -120,7 +132,7 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
     state.present = target;
     state.time = 0;
     restore({
-      nodes: target.nodes.map((node) => ({ ...node, dragging: false })),
+      nodes: target.nodes.map((node) => ({ ...node, dragging: false, resizing: false })),
       edges: target.edges,
     });
     sync();

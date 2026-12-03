@@ -171,3 +171,14 @@ test('migration keeps valid new wires first and flattens children of retired gro
   assert.equal(saved.nodes[0].parentId, undefined);
   assert.deepEqual(saved.edges.map(edge => edge.id), ['new', 'migrated']);
 });
+
+test('snapshot preserves resized Text dimensions and position while dropping transient resize state', () => {
+  const text = { ...createLibraryNode('text', { x: 120, y: 80 }), width: 720, height: 540, resizing: true, selected: true };
+  const saved = workflowSnapshot({ nodes: [text], edges: [], viewport: { x: 0, y: 0, zoom: 1 }, colorMode: 'dark' });
+  const restored = saved.nodes[0];
+  assert.equal(restored.width, 720);
+  assert.equal(restored.height, 540);
+  assert.deepEqual(restored.position, text.position);
+  assert.equal(restored.resizing, undefined);
+  assert.equal(restored.selected, undefined);
+});

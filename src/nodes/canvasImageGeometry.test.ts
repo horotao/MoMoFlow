@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canvasImageSize } from './canvasImageGeometry.ts';
+import { canvasImageSize, canvasTextMaxSize, canvasTextMinSize, canvasTextSize } from './canvasImageGeometry.ts';
 import { defaultSunburstSettings } from './sunburst.ts';
 import { defaultSeedreamSettings } from './seedream.ts';
 import { defaultNanoBananaSettings } from './nanoBanana.ts';
@@ -52,4 +52,14 @@ test('generation previews handle all image request formats and automatic referen
   assert.deepEqual(canvasImageSize('1:1', previous, reference, {
     seedreamRequest: { ...defaultSeedreamSettings, ...common, size: 'auto' },
   }), { width: 384, height: 512 });
+});
+
+test('Text node dimensions default to 384x384 and clamp each axis independently to 384..1024', () => {
+  assert.equal(canvasTextMinSize, 384);
+  assert.equal(canvasTextMaxSize, 1024);
+  assert.deepEqual(canvasTextSize(), { width: 384, height: 384 });
+  assert.deepEqual(canvasTextSize(undefined, 600), { width: 384, height: 600 });
+  assert.deepEqual(canvasTextSize(200, 1400), { width: 384, height: 1024 });
+  assert.deepEqual(canvasTextSize(1200, 520), { width: 1024, height: 520 });
+  assert.deepEqual(canvasTextSize(Number.NaN, Number.POSITIVE_INFINITY), { width: 384, height: 384 });
 });

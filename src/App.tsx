@@ -265,7 +265,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     const style = document.createElement('style');
     style.textContent = `[data-zoom-scope="${CSS.escape(zoomScope)}"] :is(
       .image-node-heading, .image-node-toolbar-bridge, .image-node-port-ring, .image-node-port-dot,
-      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .image-edit-mode, .image-node-reference
+      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
     ) {}`;
     canvas.append(style);
     const rule = style.sheet!.cssRules[0] as CSSStyleRule;
@@ -646,7 +646,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       onKeyDown={(event) => {
         if ((event.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') || event.nativeEvent.isComposing) return;
         if (!(event.metaKey || event.ctrlKey) && (event.target as HTMLElement).closest('.image-node-reference-viewport')) return;
-        if (nodes.some(node => isCanvasGroup(node) && node.resizing)) return;
+        if (nodes.some(node => node.resizing)) return;
         if (isArrangeShortcut({ ...event, isComposing: event.nativeEvent.isComposing })) {
           const state = canvasStore.getState();
           const blockedTarget = (event.target as HTMLElement).closest('button, select, [role="menu"], [role="dialog"], [role="listbox"], [contenteditable], .react-flow__panel');

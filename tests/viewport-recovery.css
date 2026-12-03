@@ -1,0 +1,218 @@
+.recovery-preview {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.recovery-preview-heading {
+  margin: 18px;
+  pointer-events: none;
+}
+
+.recovery-preview-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d0d0d0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.recovery-preview-brand span {
+  padding: 1px 6px;
+  border: 1px solid #373737;
+  border-radius: 5px;
+  color: #b6b6b6;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.recovery-preview-heading h1 {
+  margin-top: 4px;
+  color: #a4a4a4;
+  font-size: 12px;
+}
+
+.recovery-preview-controls {
+  margin: 16px;
+  width: 268px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--elevation-dropdown);
+  backdrop-filter: blur(var(--blur-md));
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recovery-preview-section-title {
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.recovery-preview-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recovery-preview-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.recovery-preview-preset-btn:hover {
+  background: var(--accent);
+  border-color: var(--stroke-strong);
+}
+
+.recovery-preview-preset-btn[data-active='true'] {
+  background: var(--muted);
+  border-color: var(--stroke-strong);
+}
+
+.recovery-preview-preset-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.recovery-preview-preset-desc {
+  font-size: 11px;
+  color: var(--text-sub);
+  line-height: 1.3;
+}
+
+.recovery-preview-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.recovery-preview-action-btn {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.recovery-preview-action-btn:hover {
+  background: var(--accent);
+}
+
+.recovery-preview-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-sub);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.recovery-preview-telemetry {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--stroke-default);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recovery-preview-telemetry dt {
+  color: var(--text-sub);
+}
+
+.recovery-preview-telemetry dd {
+  margin: 0;
+  color: var(--text-strong);
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Crosshair overlays to verify (0, 0) lands at viewport center */
+.recovery-viewport-center-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 15;
+}
+
+.recovery-viewport-center-marker::before,
+.recovery-viewport-center-marker::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.recovery-viewport-center-marker::before {
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.recovery-viewport-center-marker::after {
+  top: 50%;
+  left: 0;
+  height: 1px;
+  width: 100%;
+  transform: translateY(-50%);
+}
+
+.recovery-origin-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(96, 165, 250, 0.9);
+  background: rgba(96, 165, 250, 0.16);
+  pointer-events: none;
+  z-index: 16;
+}
+
+.recovery-origin-label {
+  position: absolute;
+  left: 14px;
+  top: -6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(25, 25, 24, 0.86);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}

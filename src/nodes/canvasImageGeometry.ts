@@ -2,7 +2,16 @@ import type { Node, NodeOrigin } from '@xyflow/react';
 import type { PreviewTask } from './taskQueue';
 
 export const canvasImageBaseSize = 384;
+export const canvasTextMinSize = canvasImageBaseSize;
+export const canvasTextMaxSize = 1024;
 const imageOrigin: NodeOrigin = [0.5, 0];
+
+export function canvasTextSize(width?: number, height?: number) {
+  const clamp = (value?: number) => typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(canvasTextMaxSize, Math.max(canvasTextMinSize, value))
+    : canvasTextMinSize;
+  return { width: clamp(width), height: clamp(height) };
+}
 
 export function anchorCanvasImage<T extends Node>(node: T): T {
   if (node.origin?.[0] === imageOrigin[0] && node.origin[1] === imageOrigin[1]) return node;
