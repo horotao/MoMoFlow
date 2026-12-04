@@ -10,6 +10,8 @@ Seedream、Nano Banana 2.1、Nano Banana Pro 和 Kling V4 Image 的高级设置�
 
 工具栏与生成选项均可选择 GPT Image 2.6 Sunburst 或 Flare。两者共用渠道、比例、分辨率、背景、画质和输出格式设置，切换模型时沿用当前参数。OpenAI 官方渠道使用所选模型 ID，文生图请求发送至 `/v1/images/generations`，带参考图的编辑请求发送至 `/v1/images/edits`。APIMart 标准直接提交 `gpt-image-2.6-sunburst` 或 `gpt-image-2.6-flare`，APIMart EXT 提交 `gpt-image-2.6-ext` 并按选择传入 `version`。旧节点保存的 Flare 版本也会显示为 Flare。[OpenAI Flare 模型文档](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare) · [APIMart 标准版文档](https://docs.apimart.ai/cn/api-reference/images/gpt-image-2.6/generation)
 
+推荐模型列表前两项依次为 GPT Image 2.5 Sunburst、GPT Image 2.5 Flare，直接在模型列表选择版本，生成选项不单独提供版本控件。两者均可切换 APIMart 标准和 EXT 渠道，参数与对应的 2.6 渠道共用；EXT 提交 `gpt-image-2.5-ext` 与 `version`，标准提交 `gpt-image-2.5-sunburst` 或 `gpt-image-2.5-flare`。选择、参数与版本随节点和生成偏好保存。2.5 费用暂显示「按实际用量」，不套用 2.6 的参考报价。[2.5 EXT 文档](https://docs.apimart.ai/cn/api-reference/images/gpt-image-2.5-ext/generation) · [2.5 标准版文档](https://docs.apimart.ai/cn/api-reference/images/gpt-image-2.5/generation)
+
 GPT Image 的「渠道商」可选 OpenAI 官方、APIMart 标准和 APIMart EXT。切换时同步转换尺寸并保留分辨率，随节点保存且可撤销。新建 Image 的初始配置为 APIMart EXT、Sunburst、1:1、1K、中等画质、PNG。旧项目按已保存的渠道恢复，早期未指定版本的 APIMart 节点按 EXT 恢复。两种 APIMart 渠道共用左侧「更多 → API 设置」中的 APIMart 凭据。Seedream 与 Nano Banana 使用各自的 APIMart 接口。
 
 OpenAI 官方渠道保存 Key 后，浏览器按顺序将参考图及可选蒙版或标注图上传到同一 Base URL 的 `/files`，然后只将文件 ID 送给 MoMoFlow API。若网关不支持浏览器直传，不自动改走内联上传。仅本机使用环境变量默认 Key 时，保留本机接口接收参考图并转成 multipart 的方式。OpenAI 结果由 MoMoFlow API 解码后流式回传原图字节，仍经过该 API；APIMart 则继续让浏览器通过结果 URL 直下。两种渠道都把成图存入浏览器，预览地址不是公开下载链接。

@@ -9,11 +9,11 @@ import { textCostLabel } from '../../nodes/textPricing';
 import { GenerationOptionsPanel } from './GenerationOptionsPanel';
 import type { AppNode, SunburstNode } from '../../nodes/types';
 import { changeComposerChannel, changeComposerSettings, composerAspectRatio, composerAspectRatios, composerChannel, composerModelId, composerModelSelection, composerSettings } from '../../nodes/imageComposerSettings';
-import { extImageOutputCredits, sunburstResolutions, imageQualities, imageQualityLabels, sunburstChannels, sunburstChannelLabels, type SunburstChannel } from '../../nodes/sunburst';
+import { isApimartStandard, isApimartExt, extImageOutputCredits, sunburstResolutions, imageQualities, imageQualityLabels, sunburstChannels, sunburstChannelLabels, type SunburstChannel } from '../../nodes/sunburst';
 import { seedreamChoices, seedreamOutputCredits, seedreamReferenceCredits } from '../../nodes/seedream';
 import { klingImageModel, klingImageModes, klingImageOutputCredits, klingImageResolutions } from '../../nodes/klingImage';
 import { imagePromptGenerationAspectRatios } from './imagePromptAspectRatios';
-import { defaultPinnedImageModelIds, gptImageVariants, imagePromptModels, inpaintModels, type ImagePromptModelId } from './imagePromptModels';
+import { defaultPinnedImageModelIds, gptImageVariants, gptImage25Channels, imagePromptModels, inpaintModels, type ImagePromptModelId } from './imagePromptModels';
 import { ImagePromptModelBrand, ImagePromptModelMenu } from './ImagePromptModelMenu';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptInfoTip } from './ImagePromptInfoTip';
@@ -78,18 +78,19 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const kling = modelId === klingImageModel;
   const klingResolution = kling ? klingImageResolutions.find(resolution => resolution === settings.resolution) : undefined;
   const channel = composerChannel(data);
-  const extResolution = gptImageVariants[modelId] && channel === 'gpt-image-2.6-ext'
+  const gpt25 = channel.startsWith('gpt-image-2.5');
+  const extResolution = gptImageVariants[modelId] && !gpt25 && isApimartExt(channel)
     ? sunburstResolutions.find(value => value === settings.resolution) : undefined;
   const outputCredits = extResolution ? extImageOutputCredits[extResolution] : klingResolution && klingImageOutputCredits[klingResolution];
   const isGpt = !selection.autoSelect && Boolean(gptImageVariants[modelId]);
-  const standard = channel === 'gpt-image-2.6';
+  const standard = isApimartStandard(channel);
   const estimator = standard ? estimateApimartImageCredits : estimateImageCost;
   const seedreamResolution = seedream && !selection.autoSelect
     ? seedreamChoices.resolution.find(value => value === settings.resolution) : undefined;
   const seedreamPrice = seedreamResolution && seedreamOutputCredits[seedreamResolution];
   const prompts = batchPrompts ?? [prompt];
   const count = composer.quantity * prompts.length;
-  const costs = isGpt && (standard || channel === 'openai')
+  const costs = isGpt && !gpt25 && (standard || channel === 'openai')
     ? prompts.map(text => estimator(data, text ?? prompt ?? composer.prompt, referenceCount, composer.quantity)) : undefined;
   const estimate = seedreamPrice !== undefined ? count * (seedreamPrice + referenceCount * seedreamReferenceCredits)
     : costs?.every(cost => cost !== undefined) ? costs.reduce((sum, cost) => sum + cost, 0) : undefined;
@@ -103,7 +104,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const estimateTip = seedreamPrice !== undefined
     ? `APIMart 黄金价。每张输出 ${seedreamPrice} 积分，每次生成使用 ${referenceCount} 张参考图，每张参考图 ${seedreamReferenceCredits} 积分。共生成 ${count} 张。`
     : `${model?.name} 共 ${count} 张，按${rate}估算。提示词按长度估算，${referenceCount} 张参考图按每张约 1536 tokens 计入。图片输出按尺寸与画质估算。${data.size === 'auto' ? autoSize : ''}${data.quality === 'auto' ? autoQuality : ''}实际费用以账单为准。`;
-  const showBackground = !nano && !kling && !grok && (seedream || channel !== 'gpt-image-2.6-ext');
+  const showBackground = !nano && !kling && !grok && (seedream || !isApimartExt(channel));
   const transparent = showBackground && settings.background === 'transparent';
   const automaticSize = Boolean(gptImageVariants[modelId]) && channel === 'openai' && composer.ratio === 'auto';
   const supportedRatios = composerAspectRatios(data);
@@ -128,7 +129,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
         pinned={pinned} onPinnedChange={setPinned} onClose={closeModel}
         onChange={selection => edit(changeComposerSettings(data, { selection }))} />}
       {!inpaintOnly && gptImageVariants[modelId] && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={channel}
-        choices={sunburstChannels} labels={sunburstChannels.map(value => sunburstChannelLabels[value])} disabled={locked}
+        choices={gpt25 ? gptImage25Channels : sunburstChannels} labels={(gpt25 ? gptImage25Channels : sunburstChannels).map(value => sunburstChannelLabels[value])} disabled={locked}
         onChange={value => edit(changeComposerChannel(data, value as SunburstChannel))} /></div>}
       <div className="generation-option-row"><span>画面比例</span><GenerationOptionSelect key={`ratio-${modelId}`} label="画面比例" value={composerAspectRatio(data)} choices={ratios}
         labels={ratios.map(value => value === 'auto' ? '自动' : value)} disabled={locked}

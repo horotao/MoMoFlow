@@ -6,7 +6,7 @@ import { fileAssets } from './fileCollection.ts';
 import { selectedImageResult, isPinnedResultHandle, pinnedResultAsset, pinnedResultInput, sameAnnotationImage } from './annotationGraph.ts';
 import type { AnnotationMark } from './interactiveEdit.ts';
 import { resolveTextValue } from './textVariables.ts';
-import { apimartExtMarkupError, apimartFixedSettings, migrateSunburstProvider, sunburstParameterDefaults, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstVariant, sunburstModelForProvider, validateSunburstProvider, validateSunburstSettings } from './sunburst.ts';
+import { isApimartExt, apimartExtMarkupError, apimartFixedSettings, migrateSunburstProvider, sunburstParameterDefaults, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstVariant, sunburstModelForProvider, validateSunburstProvider, validateSunburstSettings } from './sunburst.ts';
 import type { SunburstRequest } from './sunburst';
 import type { PreviewTask } from './taskQueue';
 
@@ -19,11 +19,11 @@ export function imageOutput(node: AppNode | undefined, handle?: string | null): 
 
 export function effectiveSunburstSettings({ data }: SunburstNode) {
   return { ...sunburstParameterDefaults, ...data, ...migrateSunburstProvider(data.provider), ...apimartFixedSettings,
-    ...(data.inpaint && data.inpaint.mode !== 'outpaint' && { provider: 'openai' as const }) };
+    ...(data.inpaint && data.inpaint.mode !== 'outpaint' && data.channelModel !== 'gpt-image-2.5' && { provider: 'openai' as const }) };
 }
 
 export function usesReferenceOutpaint(data: SunburstNode['data']) {
-  return data.inpaint?.mode === 'outpaint' && data.provider === 'apimart' && data.channelModel === 'gpt-image-2.6-ext';
+  return data.inpaint?.mode === 'outpaint' && data.provider === 'apimart' && isApimartExt(data.channelModel);
 }
 
 export function resolveSunburstEditPrompt(id: string, nodes: AppNode[], edges: Edge[], isApimartExt: boolean) {
@@ -58,7 +58,7 @@ export function prepareSunburstRun(nodes: AppNode[], edges: Edge[], ids: string[
       const inpaint = node.data.inpaint;
       const inputs = inpaint ? [] : edges.filter(edge => edge.target === id);
       const promptEdge = inputs.find(edge => edge.targetHandle === 'prompt');
-      const edit = promptEdge ? resolveSunburstEditPrompt(promptEdge.source, nodes, edges, settings.channelModel === 'gpt-image-2.6-ext') : undefined;
+      const edit = promptEdge ? resolveSunburstEditPrompt(promptEdge.source, nodes, edges, isApimartExt(settings.channelModel)) : undefined;
       const prompt = edit?.prompt ?? node.data.composer?.prompt.trim() ?? '';
       if (!prompt || prompt.length > 32000) throw new Error('请为每个选中节点连接非空 Prompt，最多 32000 个字符。');
       const imageEdges = inputs.filter(edge => edge.targetHandle?.startsWith('image-')).sort((a, b) => Number(a.targetHandle?.slice(6)) - Number(b.targetHandle?.slice(6)));

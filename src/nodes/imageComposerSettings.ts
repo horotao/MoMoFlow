@@ -1,9 +1,9 @@
 import { grokImageModel, grokImageRatios } from './grokImage.ts';
-import { imageSizes, imageSizeLabels, sunburstPresetSize, sunburstSizePreset, sunburstProviderSettings, apimartAspectRatios, apimartStandardAspectRatios, migrateSunburstProvider, type SunburstChannel, type SunburstProvider, type SunburstResolution } from './sunburst.ts';
+import { isApimartStandard, isApimartExt, imageSizes, imageSizeLabels, sunburstPresetSize, sunburstSizePreset, sunburstProviderSettings, apimartAspectRatios, apimartStandardAspectRatios, migrateSunburstProvider, type SunburstChannel, type SunburstProvider, type SunburstResolution } from './sunburst.ts';
 import { defaultSeedreamSettings, seedreamChoices } from './seedream.ts';
 import { defaultNanoBananaSettings, nanoBananaAspectRatios, nanoBananaProAspectRatios, nanoBananaProModel } from './nanoBanana.ts';
 import { defaultKlingImageSettings, klingImageModel, klingImageQuantityRange, klingImageRatios } from './klingImage.ts';
-import { defaultImagePromptModelSelection, gptImageVariants, restoreImagePromptModelSelection, type ImagePromptModelId } from '../components/image-prompt-node/imagePromptModels.ts';
+import { defaultImagePromptModelSelection, gptImageVariants, gptImage25Channel, restoreImagePromptModelSelection, type ImagePromptModelId } from '../components/image-prompt-node/imagePromptModels.ts';
 import type { ImageComposerData, SunburstNode, ImageGeneratorNode, NanoBananaNode, SeedreamNode } from './types';
 
 export function composerModelSelection(data: SunburstNode['data']) {
@@ -17,6 +17,8 @@ export function composerModelSelection(data: SunburstNode['data']) {
 export const composerModelId = (data: SunburstNode['data']) => composerModelSelection(data).modelIds[0] ?? 'gpt-image-2-6';
 
 export function composerChannel(data: SunburstNode['data']): SunburstChannel {
+  const fixedChannel = gptImage25Channel(composerModelId(data), data.inpaint && data.inpaint.mode !== 'outpaint' ? 'gpt-image-2.5' : data.channelModel);
+  if (fixedChannel) return fixedChannel;
   if (data.inpaint && data.inpaint.mode !== 'outpaint') return 'openai';
   const migrated = migrateSunburstProvider(data.provider);
   if (migrated) return migrated.channelModel;
@@ -31,8 +33,8 @@ export function composerAspectRatios(data: SunburstNode['data']): readonly strin
   if (model === 'nano-banana-pro') return nanoBananaProAspectRatios;
   if (model === 'nano-banana-2-1') return nanoBananaAspectRatios;
   const channel = composerChannel(data);
-  if (channel === 'gpt-image-2.6-ext') return apimartAspectRatios;
-  if (channel === 'gpt-image-2.6') return apimartStandardAspectRatios;
+  if (isApimartExt(channel)) return apimartAspectRatios;
+  if (isApimartStandard(channel)) return apimartStandardAspectRatios;
   return ['auto', ...imageSizeLabels.slice(1)];
 }
 
@@ -81,7 +83,12 @@ export function changeComposerSettings(data: SunburstNode['data'], change: Parti
   const variant = gptImageVariants[model];
   const nextVariant = change.selection?.modelIds.map(id => gptImageVariants[id]).find(Boolean);
   const selectedVariant = nextVariant ? { variant: nextVariant } : {};
-  const updated = { ...data, ...selectedVariant, composer };
+  const fixedChannel = gptImage25Channel(model, data.channelModel);
+  const channelPatch = fixedChannel ? { provider: 'apimart' as const, channelModel: fixedChannel,
+    ...sunburstProviderSettings(data, 'apimart', fixedChannel) }
+    : change.selection && data.channelModel?.startsWith('gpt-image-2.5')
+      ? { channelModel: isApimartExt(data.channelModel) ? 'gpt-image-2.6-ext' as const : 'gpt-image-2.6' as const } : {};
+  const updated = { ...data, ...selectedVariant, ...channelPatch, composer };
   if (!variant) composer.modelSettings = {
     ...composer.modelSettings, [model]: { ...savedComposerModelSettings(composer.modelSettings, model), ...settings },
   };
@@ -92,7 +99,7 @@ export function changeComposerSettings(data: SunburstNode['data'], change: Parti
   if (!variant) return { ...selectedVariant, composer };
   if (change.ratio === undefined && settings.resolution === undefined && !change.selection) return { ...settings, composer };
   const next = { ...composerSettings(updated), ...settings };
-  const usesApimart = composerChannel(data) !== 'openai';
+  const usesApimart = composerChannel(updated) !== 'openai';
   // OpenAI accepts a pixel size, so choosing a tier from automatic sizing also
   // chooses an explicit square ratio. Keep the toolbar and request in sync.
   if (settings.resolution !== undefined && composer.ratio === 'auto' && !usesApimart) composer.ratio = '1:1';
@@ -100,7 +107,7 @@ export function changeComposerSettings(data: SunburstNode['data'], change: Parti
   const resolution = next.resolution as SunburstResolution;
   const size = usesApimart ? ratio : ratio === 'auto' ? 'auto'
     : sunburstPresetSize(imageSizes[imageSizeLabels.indexOf(ratio)] ?? 'auto', resolution);
-  return { ...settings, ...selectedVariant, size, resolution, composer };
+  return { ...settings, ...selectedVariant, ...channelPatch, size, resolution, composer };
 }
 
 export function changeComposerChannel(data: SunburstNode['data'], channel: SunburstChannel) {
@@ -124,7 +131,8 @@ export function composerExecutionNode(node: ImageGeneratorNode): ImageGeneratorN
     throw new Error('请选择一个生成模型。');
   }
   const variant = gptImageVariants[model];
-  if (variant) return { ...node, data: { ...node.data, variant, imageInputs: node.data.inpaint ? 1 : 16 } };
+  const fixedChannel = gptImage25Channel(model, node.data.inpaint && node.data.inpaint.mode !== 'outpaint' ? 'gpt-image-2.5' : node.data.channelModel);
+  if (variant) return { ...node, data: { ...node.data, ...(fixedChannel ? { provider: 'apimart', channelModel: fixedChannel } : {}), variant, imageInputs: node.data.inpaint ? 1 : 16 } };
   if (node.data.inpaint) throw new Error('局部重绘需要选择 GPT Image 2.6 Sunburst 或 Flare。');
   if (model === klingImageModel || model === grokImageModel) return node;
   const settings = composerSettings(node.data);

@@ -178,3 +178,31 @@ test('Nano Banana 2.1 options use its existing client with the composer prompt',
     aspectRatio: '4:3', imageSize: '4K', outputFormat: 'jpeg', prompt: 'Draw a green leaf', images: [],
   });
 });
+
+test('GPT Image 2.5 menu versions preserve channel and parameters through switching and restore', () => {
+  for (const channel of ['gpt-image-2.5-ext', 'gpt-image-2.5'] as const) {
+    let node = image();
+    for (const [model, variant] of [['gpt-image-2-5-flare', 'flare'], ['gpt-image-2-5', 'sunburst']] as const) {
+      Object.assign(node.data, changeComposerSettings(node.data, {
+        selection: { modelIds: [model], autoSelect: false, multiple: false }, ratio: '16:9',
+      }, { resolution: '2K', quality: 'high' }));
+      Object.assign(node.data, changeComposerChannel(node.data, channel));
+      node = JSON.parse(JSON.stringify(node));
+      const request = prepareModel({ nodes: [node], edges: [] }, node.id)[0].imageRequest!;
+      const body = buildApimartRequest(request).body;
+      assert.equal(request.provider, 'apimart');
+      assert.equal(request.channelModel, channel);
+      assert.equal(body.model, channel.endsWith('ext') ? channel : `gpt-image-2.5-${variant}`);
+      assert.equal(body.version, channel.endsWith('ext') ? variant : undefined);
+      assert.equal(body.size, '16:9');
+      assert.equal(body.resolution, '2k');
+      assert.equal(body.quality, 'high');
+    }
+    assert.equal(composerAspectRatios(node.data).includes('3:1'), !channel.endsWith('ext'));
+    Object.assign(node.data, changeComposerSettings(node.data, {
+      selection: { modelIds: ['gpt-image-2-6-flare'], autoSelect: false, multiple: false },
+    }));
+    const request = prepareModel({ nodes: [node], edges: [] }, node.id)[0].imageRequest!;
+    assert.equal(buildApimartRequest(request).body.model, channel.endsWith('ext') ? 'gpt-image-2.6-ext' : 'gpt-image-2.6-flare');
+  }
+});

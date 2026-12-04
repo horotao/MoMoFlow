@@ -23,23 +23,30 @@ export function validateSunburstVariant(value: unknown): SunburstVariant {
   throw new Error('不支持的 GPT Image 2.6 模型版本。');
 }
 
-export const apimartChannelModels = ['gpt-image-2.6-ext', 'gpt-image-2.6'] as const;
+export const apimartChannelModels = ['gpt-image-2.6-ext', 'gpt-image-2.6', 'gpt-image-2.5-ext', 'gpt-image-2.5'] as const;
 export type ApimartChannelModel = typeof apimartChannelModels[number];
 export const sunburstChannels = ['openai', 'gpt-image-2.6', 'gpt-image-2.6-ext'] as const satisfies readonly ('openai' | ApimartChannelModel)[];
-export type SunburstChannel = typeof sunburstChannels[number];
+export type SunburstChannel = 'openai' | ApimartChannelModel;
 export const sunburstChannelLabels: Record<SunburstChannel, string> = {
+  'gpt-image-2.5': 'APIMart 标准', 'gpt-image-2.5-ext': 'APIMart EXT',
   openai: 'OpenAI 官方', 'gpt-image-2.6': 'APIMart 标准', 'gpt-image-2.6-ext': 'APIMart EXT',
 };
 export function validateApimartChannelModel(value: unknown): ApimartChannelModel {
   if (value === undefined) return 'gpt-image-2.6-ext';
-  if (value === 'gpt-image-2.6-ext' || value === 'gpt-image-2.6') return value;
+  if (value === 'gpt-image-2.6-ext' || value === 'gpt-image-2.6' || value === 'gpt-image-2.5-ext' || value === 'gpt-image-2.5') return value;
   throw new Error('不支持的 APIMart 渠道模型。');
 }
 
 export function sunburstModelForProvider(provider: SunburstProvider, variant: SunburstVariant = 'Sunburst', channelModel?: ApimartChannelModel): string {
-  if (provider === 'apimart' && validateApimartChannelModel(channelModel) === 'gpt-image-2.6-ext') return 'gpt-image-2.6-ext';
+  if (provider === 'apimart') {
+    const channel = validateApimartChannelModel(channelModel);
+    return isApimartExt(channel) ? channel : `${channel}-${variant.toLowerCase()}`;
+  }
   return `gpt-image-2.6-${variant.toLowerCase()}`;
 }
+
+export const isApimartExt = (channel: unknown) => channel === 'gpt-image-2.6-ext' || channel === 'gpt-image-2.5-ext';
+export const isApimartStandard = (channel: unknown) => channel === 'gpt-image-2.6' || channel === 'gpt-image-2.5';
 
 export const sunburstName = 'GPT Image 2.6';
 export const imageQualities = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -49,7 +56,7 @@ export const imageFormats = ['png', 'jpeg', 'webp', 'svg', 'gif'] as const;
 export function sunburstFormats(provider: SunburstProvider, channelModel?: ApimartChannelModel): readonly typeof imageFormats[number][] {
   // The Ext documentation explicitly warns that SVG is currently unavailable.
   if (provider !== 'apimart') return ['png', 'jpeg', 'webp', 'svg'];
-  return channelModel === 'gpt-image-2.6' ? imageFormats : ['png', 'jpeg', 'webp', 'gif'];
+  return isApimartStandard(channelModel) ? imageFormats : ['png', 'jpeg', 'webp', 'gif'];
 }
 // Keep saved WebP requests valid, but offer only the current formats for new selections.
 export function sunburstOutputChoices(provider: SunburstProvider, channelModel?: ApimartChannelModel) {
@@ -125,7 +132,7 @@ export function validateSunburstSettings(value: unknown): SunburstSettings {
   const input = value as Record<string, unknown>;
   const provider = validateSunburstProvider(input.provider);
   const channelModel = provider === 'apimart' ? validateApimartChannelModel(input.channelModel) : undefined;
-  const standard = channelModel === 'gpt-image-2.6';
+  const standard = isApimartStandard(channelModel);
   validateSunburstVariant(input.variant);
   if (!imageQualities.some(v => v === input.quality) || ((provider !== 'apimart' || standard) && !imageBackgrounds.some(v => v === input.background))
     || !imageFormats.some(v => v === input.outputFormat)) throw new Error('不支持的图片参数。');
@@ -206,7 +213,7 @@ export function validateSunburstMarkup(outputFormat: string, hasImages: boolean,
 }
 
 export function validateSunburstImageInputs(outputFormat: string, hasImages: boolean, hasMask: boolean, provider: SunburstProvider = 'openai', channelModel?: ApimartChannelModel) {
-  if (provider === 'apimart' && channelModel === 'gpt-image-2.6') {
+  if (provider === 'apimart' && isApimartStandard(channelModel)) {
     if (['gif', 'svg'].includes(outputFormat) && hasMask) throw new Error(`${outputFormat.toUpperCase()} 不支持 Mask 蒙版，请断开蒙版后再运行。`);
     return;
   }
@@ -220,7 +227,7 @@ export function sunburstProviderSettings(data: SunburstSettings, provider: Sunbu
   const preset = sunburstSizePreset(data.size);
   const index = preset ? imageSizes.indexOf(preset.ratio) : -1;
   const ratio = index >= 0 ? imageSizeLabels[index] : data.size;
-  const standard = channelModel === 'gpt-image-2.6';
+  const standard = isApimartStandard(channelModel);
   const usesBackground = provider === 'openai' || standard;
   const transparentIncompatible = usesBackground && data.background === 'transparent'
     && (data.outputFormat === 'jpeg' || data.outputFormat === 'gif');

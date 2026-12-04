@@ -5,11 +5,11 @@ import { GenerationOptionsPanel } from '../components/image-prompt-node/Generati
 import { GenerationOptionSelect } from '../components/image-prompt-node/GenerationOptionSelect';
 import { finishImageAnalysisScan } from '../components/image-prompt-node/finishImageAnalysisScan';
 import { analyzeOutpaint } from './imageOutpaintAnalysis';
-import { sunburstChannels, sunburstChannelLabels, type SunburstChannel } from './sunburst';
+import { isApimartExt, sunburstChannels, sunburstChannelLabels, type SunburstChannel } from './sunburst';
 import { ImageOutpaintEditor } from '../components/image-prompt-node/ImageOutpaintEditor';
 import { ImageInpaintEditor } from '../components/image-prompt-node/ImageInpaintEditor';
 import { ImageGenerationSettings } from '../components/image-prompt-node/ImageGenerationOptions';
-import { defaultImagePromptModelSelection, inpaintModels, type ImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels';
+import { defaultImagePromptModelSelection, gptImage25Channels, inpaintModels, type ImagePromptModelSelection } from '../components/image-prompt-node/imagePromptModels';
 import { createLibraryNode } from '../components/libraryCatalog';
 import { selectedImageResult } from './annotationGraph';
 import { assetResources } from './assetResources';
@@ -116,7 +116,7 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
       const node = createLibraryNode('image', { x: x + (targetSize.width - canvasImageBaseSize) / 2, y });
       node.data = {
         ...settings, label: outpainting ? '扩图' : '局部重绘', inpaint: prepared,
-        ...(outpainting && { size: composerChannel(settings) === 'gpt-image-2.6-ext' ? 'auto' : `${prepared.image.width}x${prepared.image.height}` }),
+        ...(outpainting && { size: isApimartExt(composerChannel(settings)) ? 'auto' : `${prepared.image.width}x${prepared.image.height}` }),
         composer: { ...settings.composer, prompt, quantity },
       };
       flushSync(() => {
@@ -153,7 +153,7 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
     editor: active && source && size && (outpainting ? <ImageOutpaintEditor scanCanvas={scanCanvas} finishingScan={finishingScan} source={source} size={size} saving={saving} error={error}
       advancedOptions={<GenerationOptionsPanel label="高级参数" className="image-outpaint-options">
         <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={composerChannel(settings)}
-          choices={sunburstChannels} labels={sunburstChannels.map(channel => sunburstChannelLabels[channel])} disabled={saving}
+          choices={composerChannel(settings).startsWith('gpt-image-2.5') ? gptImage25Channels : sunburstChannels} labels={(composerChannel(settings).startsWith('gpt-image-2.5') ? gptImage25Channels : sunburstChannels).map(channel => sunburstChannelLabels[channel])} disabled={saving}
           onChange={channel => setSettings(current => ({ ...current, ...changeComposerChannel(current, channel as SunburstChannel) }))} /></div>
         <div className="generation-option-row"><span>模型</span><GenerationOptionSelect label="模型" value={composerModelId(settings)}
           choices={inpaintModels.map(model => model.id)} labels={inpaintModels.map(model => model.name)} disabled={saving}

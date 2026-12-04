@@ -4,6 +4,10 @@ import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildApimartRequest, apimartPlugin } from './apimart.ts';
+import { changeComposerChannel, changeComposerSettings } from '../src/nodes/imageComposerSettings.ts';
+import { prepareModel } from '../src/nodes/executionGraph.ts';
+import { requestSunburst } from '../src/nodes/sunburstClient.ts';
+import type { SunburstNode } from '../src/nodes/types.ts';
 import { captureMiddleware } from './testMiddleware.ts';
 import { checkApiConnection } from './apiSettings.ts';
 import { defaultSunburstSettings, imageQualities, apimartAspectRatios, sunburstResolutions } from '../src/nodes/sunburst.ts';
@@ -401,4 +405,51 @@ test('local reference audio upload forwards original bytes and feeds the Seedanc
     return Response.json({ data: [{ task_id: 'audio_reference_task' }] });
   }, { path: '/api/apimart/videos' });
   assert.equal(submitted.body.taskId, 'audio_reference_task');
+});
+
+test('GPT Image 2.5 shares the corresponding 2.6 payload except model version', () => {
+  for (const suffix of ['', '-ext']) for (const variant of ['Sunburst', 'Flare']) {
+    for (const quality of imageQualities) for (const resolution of sunburstResolutions) {
+      const settings = { ...input, variant, quality, resolution, size: '16:9', images: ['https://cdn.example/reference.png'] };
+      const previous = buildApimartRequest({ ...settings, channelModel: `gpt-image-2.6${suffix}` });
+      const added = buildApimartRequest({ ...settings, channelModel: `gpt-image-2.5${suffix}` });
+      assert.deepEqual(added, { ...previous, body: { ...previous.body, model: String(previous.body.model).replace('2.6', '2.5') } });
+    }
+  }
+});
+
+
+test('GPT Image 2.5 switches survive the client and middleware up to the upstream request body', async context => {
+  const node: SunburstNode = { id: 'audit-image', type: 'sunburst', position: { x: 0, y: 0 }, data: {
+    ...defaultSunburstSettings, provider: 'openai', imageInputs: 16,
+    composer: { prompt: 'Audit generation', quantity: 1, ratio: '1:1' },
+  } };
+  let expected: Record<string, unknown>;
+  let sent = 0;
+  context.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    assert.equal(url, '/api/apimart/images');
+    const result = await invoke(JSON.parse(String(init?.body)), async (upstreamUrl, upstreamInit) => {
+      assert.equal(upstreamUrl, 'https://api.apimart.ai/v1/images/generations');
+      assert.deepEqual(JSON.parse(String(upstreamInit?.body)), expected);
+      sent++;
+      return Response.json({ error: { message: 'audit request captured' } }, { status: 400 });
+    });
+    return Response.json(result.body, { status: result.status });
+  });
+  // Alternate both selectors in both directions on the same node, including persisted restore.
+  for (const channel of ['gpt-image-2.5-ext', 'gpt-image-2.5', 'gpt-image-2.5-ext'] as const) {
+    for (const [model, version] of [['gpt-image-2-5-flare', 'flare'], ['gpt-image-2-5', 'sunburst']] as const) {
+      Object.assign(node.data, changeComposerSettings(node.data, {
+        selection: { modelIds: [model], autoSelect: false, multiple: false }, ratio: '16:9',
+      }, { resolution: '2K', quality: 'high', outputFormat: 'jpeg', background: 'opaque' }));
+      Object.assign(node.data, changeComposerChannel(node.data, channel));
+      node.data = JSON.parse(JSON.stringify(node.data));
+      expected = { model: channel.endsWith('ext') ? channel : `gpt-image-2.5-${version}`,
+        ...(channel.endsWith('ext') ? { version } : { background: 'opaque', moderation: 'low' }),
+        prompt: 'Audit generation', size: '16:9', resolution: '2k', quality: 'high', output_format: 'jpeg', n: 1, nsfw_check: false };
+      const request = prepareModel({ nodes: [node], edges: [] }, node.id)[0].imageRequest!;
+      await assert.rejects(requestSunburst(request, new AbortController().signal), /audit request captured/);
+    }
+  }
+  assert.equal(sent, 6);
 });

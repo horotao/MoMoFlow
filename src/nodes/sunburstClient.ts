@@ -7,7 +7,7 @@ import { ModelRequestCancelled, modelTimeoutCode, modelRequestError } from './mo
 import { readImage, dataUrl } from './imageGenerationClient.ts';
 import { assetResources } from './assetResources.ts';
 import type { FileAsset } from './types';
-import { apimartExtMarkupError, validateSunburstSettings, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstProvider, type SunburstRequest } from './sunburst.ts';
+import { isApimartStandard, apimartExtMarkupError, validateSunburstSettings, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstProvider, type SunburstRequest } from './sunburst.ts';
 import { renderSunburstMarkup } from './sunburstMarkup.ts';
 import { validateVectorSvg } from './vectorSvg.ts';
 
@@ -29,7 +29,7 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
   const openAIBaseUrl = credentialHeaders['X-MoMoFlow-Base-Url'];
   const { maskMode, markupMarks, ...request } = input;
   if (markupMarks?.length) {
-    if (apimart && input.channelModel !== 'gpt-image-2.6') throw new Error(apimartExtMarkupError);
+    if (apimart && !isApimartStandard(input.channelModel)) throw new Error(apimartExtMarkupError);
     validateSunburstMarkup(input.outputFormat, input.images.length > 0, Boolean(input.mask));
   }
   validateSunburstImageInputs(input.outputFormat, input.images.length > 0, Boolean(input.mask), provider, input.channelModel);
@@ -42,7 +42,7 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
   }
   const blobs: Blob[] = []; let total = 0;
   for (const url of input.images) {
-    const blob = await readImage(url, signal, false, apimart && (input.channelModel === 'gpt-image-2.6' || (input.resolution ?? '1K') === '1K') ? ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] : undefined); total += blob.size;
+    const blob = await readImage(url, signal, false, apimart && (isApimartStandard(input.channelModel) || (input.resolution ?? '1K') === '1K') ? ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] : undefined); total += blob.size;
     if (apimart && blob.size > 20 * 1024 * 1024) throw new Error('APIMart 单张参考图片不能超过 20 MiB。');
     if (total > 46 * 1024 * 1024) throw new Error('输入图片总大小不能超过 46 MiB。');
     blobs.push(blob);

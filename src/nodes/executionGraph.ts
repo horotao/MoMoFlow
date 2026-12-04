@@ -10,7 +10,7 @@ import { isAnnotationInput } from './interactiveEdit.ts';
 import { hasVariable } from './textDocument.ts';
 import { fileAssets } from './fileCollection.ts';
 import { imageOutput } from './sunburstRun.ts';
-import { apimartFixedSettings, isImageGenerationInput, sunburstParameterDefaults, validateSunburstProvider, validateSunburstImageInputs, validateSunburstMarkup, defaultSunburstSettings, validateSunburstSettings } from './sunburst.ts';
+import { isApimartStandard, apimartFixedSettings, isImageGenerationInput, sunburstParameterDefaults, validateSunburstProvider, validateSunburstImageInputs, validateSunburstMarkup, defaultSunburstSettings, validateSunburstSettings } from './sunburst.ts';
 import { defaultSeedreamSettings, validateSeedreamSettings } from './seedream.ts';
 import { hasSplitSeedreamPrompt, prepareSeedreamRun } from './seedreamRun.ts';
 import { defaultNanoBananaSettings, validateNanoBananaSettings } from './nanoBanana.ts';
@@ -294,7 +294,7 @@ function validateKnownModelInputs(node: AppNode, graph: ExecutionGraph, targets:
     const sunburst = model.type === 'sunburst' && !kling && !grok ? effectiveSunburstSettings(model) : undefined;
     const edit = sunburst && promptEdge && !unknown.has('prompt')
       ? resolveSunburstEditPrompt(promptEdge.source, graph.nodes, graph.edges,
-        sunburst.provider === 'apimart' && sunburst.channelModel !== 'gpt-image-2.6') : undefined;
+        sunburst.provider === 'apimart' && !isApimartStandard(sunburst.channelModel)) : undefined;
     if (!unknown.has('prompt')) {
       if (model.type === 'seedream' && promptEdge && hasSplitSeedreamPrompt(promptEdge.source, graph.nodes, graph.edges)) {
         const nodes = model === node ? graph.nodes : graph.nodes.map(item => item.id === node.id ? model : item);

@@ -8,7 +8,7 @@ import { providerConnection } from './apiCredentials.ts';
 import { apimartInputUrl, apimartResultUrl } from '../src/nodes/apimartResult.ts';
 import { diagnosticText, readErrorDiagnostic, trusted } from './providerDiagnostics.ts';
 import { isTimeoutStatus, modelTimeoutCode } from '../src/nodes/modelRequestError.ts';
-import { apimartExtMarkupError, imageFormats, sunburstModelForProvider, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstSettings, validateSunburstVariant } from '../src/nodes/sunburst.ts';
+import { isApimartStandard, apimartExtMarkupError, imageFormats, sunburstModelForProvider, validateSunburstImageInputs, validateSunburstMarkup, validateSunburstSettings, validateSunburstVariant } from '../src/nodes/sunburst.ts';
 import { parseReferenceImages } from './apimartReferences.ts';
 import { buildNanoBananaRequest } from './nanoBanana.ts';
 import { buildSeedreamRequest } from './seedream.ts';
@@ -26,7 +26,7 @@ export function buildApimartRequest(value: unknown): GenerationRequest {
   const settings = validateSunburstSettings(input);
   if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 32000) throw new Error('请连接非空 Prompt，最多 32000 个字符。');
   if (!Array.isArray(input.images) || input.images.length > 16) throw new Error('最多支持 16 张参考图片。');
-  const standard = settings.channelModel === 'gpt-image-2.6';
+  const standard = isApimartStandard(settings.channelModel);
   validateSunburstImageInputs(settings.outputFormat, input.images.length > 0, Boolean(input.mask), 'apimart', settings.channelModel);
   if (['width', 'height', 'markup_url'].some(field => input[field] !== undefined)) throw new Error('APIMart 请求包含未支持的字段。');
   let markup: InputImage | undefined;
