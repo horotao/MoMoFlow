@@ -135,7 +135,7 @@ test('invariant checker catches registry drift, design token violations, bad fon
   mkdirSync(join(root, 'src/nodes'), { recursive: true });
   writeFileSync(join(root, 'src/index.css'), ':root { --raw-neutral-950: #090908; }\n');
   writeFileSync(join(root, 'src/components/bad.css'), '.x { color: var(--raw-neutral-950); font-family: Arial; transition: opacity 120ms; }\n.x::-webkit-scrollbar-thumb { background: red; }\n');
-  writeFileSync(join(root, 'src/components/Bad.tsx'), "import { toast } from 'sonner';\nexport const X = () => <div className='bg-slate-800'><NodeToolbarTooltip label='a'><button title='dup'>{toast}</button></NodeToolbarTooltip></div>;\n");
+  writeFileSync(join(root, 'src/components/Bad.tsx'), "import { toast } from 'sonner';\nexport const X = () => <div className='bg-slate-800'><NodeToolbarTooltip label='a'><button title='dup'>{toast}</button></NodeToolbarTooltip><dialog role='dialog' /><div aria-modal='true' /><button role='tab' aria-controls='p1' /></div>;\n");
   writeFileSync(join(root, 'src/components/ui/button.tsx'), 'export function Button() { return null; }\n');
   const styleErrors = checkDesignTokensAndStyles(root);
   assert.ok(styleErrors.some(message => message.includes('--raw-neutral-950')));
@@ -148,6 +148,10 @@ test('invariant checker catches registry drift, design token violations, bad fon
   assert.ok(uiErrors.some(message => message.includes('sonner')));
   assert.ok(uiErrors.some(message => message.includes('NodeToolbarTooltip')));
   assert.ok(uiErrors.some(message => message.includes('forwardRef')));
+  assert.ok(uiErrors.some(message => message.includes('原生 <dialog>')));
+  assert.ok(uiErrors.some(message => message.includes('nodrag')));
+  assert.ok(uiErrors.some(message => message.includes('aria-modal')));
+  assert.ok(uiErrors.some(message => message.includes('tabpanel')));
 
   writeFileSync(join(root, 'src/nodes/index.ts'), "export const nodeTypes = { sunburst: Img, text: Txt, 'new-node': NewNode, 'canvas-group': Grp } satisfies NodeTypes;\n");
   writeFileSync(join(root, 'src/components/add-node-menu/addNodeEntries.ts'), "export const addNodeEntries = [{ type: 'image' }, { type: 'ghost' }] as const;\n");

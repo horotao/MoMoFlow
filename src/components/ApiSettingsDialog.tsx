@@ -708,7 +708,7 @@ export function ApiSettingsDialog({ open, onClose, onTestConnection }: Props) {
   return createPortal(
     <dialog
       ref={dialog}
-      className="api-settings-dialog"
+      className="api-settings-dialog nodrag nopan nowheel"
       aria-label="API 设置"
       onCancel={event => {
         event.preventDefault();

@@ -19,11 +19,14 @@ function mentionHandles(target?: AppNode): readonly string[] {
   const composer = target.data.videoComposer ?? defaultVideoComposer;
   return videoOptions(composer).imageMode === 'first-last' ? videoFrameHandles : videoImageHandles.slice(0, videoCapabilities[videoModelId(composer)].imageMax);
 }
-const isMentionHandle = (handle?: string | null) => isImageInputHandle(handle) || isVideoFrameHandle(handle);
+export function isMentionTargetHandle(target: AppNode | undefined, handle?: string | null): boolean {
+  return isImageInputHandle(handle) || (isVideoComposerNode(target) && isVideoFrameHandle(handle));
+}
 
 export function mentionCandidates(target: string, nodes: AppNode[], edges: Edge[]): MentionCandidate[] {
-  const occupied = routedEdges(edges).filter(edge => edge.target === target && isMentionHandle(edge.targetHandle));
-  const handles = mentionHandles(nodes.find(node => node.id === target));
+  const targetNode = nodes.find(node => node.id === target);
+  const occupied = routedEdges(edges).filter(edge => edge.target === target && isMentionTargetHandle(targetNode, edge.targetHandle));
+  const handles = mentionHandles(targetNode);
   const handle = handles.find(handle => !occupied.some(edge => edge.targetHandle === handle));
   // Nodes are appended when added to this canvas. File completion dates do
   // not describe that order, and newly created empty Images belong first too.
@@ -73,14 +76,16 @@ export function editPromptMentions(id: string, edit: MentionEdit, nodes: AppNode
 
 // A relay can lose or switch its source while the final wire stays on the canvas.
 export function pruneChangedInputMentions(nodes: AppNode[], before: Edge[], after: Edge[]) {
+  const nodesById = new Map(nodes.map(node => [node.id, node]));
   const current = new Map<string, Set<string>>();
   for (const edge of routedEdges(after)) {
-    if (!isMentionHandle(edge.targetHandle)) continue;
+    if (!isMentionTargetHandle(nodesById.get(edge.target), edge.targetHandle)) continue;
     const sources = current.get(edge.target) ?? new Set<string>();
     sources.add(edge.source);
     current.set(edge.target, sources);
   }
-  const removed = routedEdges(before).filter(edge => isMentionHandle(edge.targetHandle) && !current.get(edge.target)?.has(edge.source));
+  const removed = routedEdges(before).filter(edge =>
+    isMentionTargetHandle(nodesById.get(edge.target), edge.targetHandle) && !current.get(edge.target)?.has(edge.source));
   return pruneDisconnectedMentions(nodes, removed);
 }
 
@@ -88,7 +93,7 @@ export function pruneChangedInputMentions(nodes: AppNode[], before: Edge[], afte
 export function pruneDisconnectedMentions(nodes: AppNode[], removed: readonly Edge[]): AppNode[] {
   if (!removed.length) return nodes;
   return nodes.map(node => {
-    const sources = new Set(removed.filter(edge => edge.target === node.id && isMentionHandle(edge.targetHandle)).map(edge => edge.source));
+    const sources = new Set(removed.filter(edge => edge.target === node.id && isMentionTargetHandle(node, edge.targetHandle)).map(edge => edge.source));
     const composer = isCanvasTextNode(node) ? node.data.textComposer : isCanvasImageNode(node) ? node.data.composer : isVideoComposerNode(node) ? node.data.videoComposer : undefined;
     if (!composer || !composer.mentions?.some(item => sources.has(item.nodeId))) return node;
     let prompt = '', offset = 0;

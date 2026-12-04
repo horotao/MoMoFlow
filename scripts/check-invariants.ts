@@ -105,6 +105,32 @@ export function checkUiContracts(root: string): string[] {
         errors.push(`${file} 在 NodeToolbarTooltip 内使用了原生 title 属性，会导致重复提示。`);
       }
     }
+    // Check native <dialog> elements: must isolate canvas gestures (nodrag nopan nowheel)
+    // and must not attach static role="dialog" on an always-mounted <dialog> (use dialog[open] via modalGuards).
+    if (file.endsWith('.tsx')) {
+      for (const match of content.matchAll(/<dialog\b([^>]*)>/g)) {
+        const attrs = match[1];
+        if (/\brole\s*=\s*['"]dialog['"]/.test(attrs)) {
+          errors.push(`${file} 在原生 <dialog> 上硬编码了静态 role="dialog"（关闭态会误触发弹层守卫，请依赖原生 dialog[open] 与 modalGuards）。`);
+        }
+        if (file.startsWith('src/components/') || file.startsWith('src/nodes/')) {
+          if (!attrs.includes('nodrag') || !attrs.includes('nopan') || !attrs.includes('nowheel')) {
+            errors.push(`${file} 的原生 <dialog> 缺少 nodrag / nopan / nowheel 画布手势隔离类名。`);
+          }
+        }
+      }
+      // Custom non-<dialog> elements with aria-modal="true" must declare role="dialog" or role="alertdialog".
+      for (const match of content.matchAll(/<(?!dialog\b)[A-Za-z][A-Za-z0-9._-]*\b([^>]*\baria-modal\s*=\s*["'{][^>]*)/g)) {
+        const attrs = match[1];
+        if (!/\brole\s*=\s*['"](?:dialog|alertdialog)['"]/.test(attrs)) {
+          errors.push(`${file} 声明了 aria-modal 但缺少 role="dialog" 或 role="alertdialog"。`);
+        }
+      }
+      // Tabs declaring aria-controls must pair with role="tabpanel" in the component.
+      if (/\brole\s*=\s*['"]tab['"]/.test(content) && /\baria-controls\s*=/.test(content) && !/\brole\s*=\s*['"]tabpanel['"]/.test(content)) {
+        errors.push(`${file} 的 role="tab" 使用了 aria-controls，但缺少对应的 role="tabpanel"。`);
+      }
+    }
   }
   for (const uiFile of FORWARD_REF_UI_FILES) {
     const abs = resolve(root, uiFile);

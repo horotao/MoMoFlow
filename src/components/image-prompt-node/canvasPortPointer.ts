@@ -1,10 +1,11 @@
 import { createContext, useCallback, useEffect, useRef } from 'react';
 import { useStoreApi, type XYPosition } from '@xyflow/react';
+import { OVERLAY_CONTAINER_SELECTOR } from '../modalGuards';
 
 export const magneticPortRadius = 160;
 export const inputAnchorX = -24;
 export const outputAnchorOffset = 28;
-const portPointerOverlaySelector = '.image-inspector, .generation-option-menu, .image-model-menu, .image-information-menu, .image-tools-menu, .image-aspect-menu, [role="menu"], [role="listbox"], [role="dialog"]';
+const portPointerOverlaySelector = `.image-inspector, .generation-option-menu, .image-model-menu, .image-information-menu, .image-tools-menu, .image-aspect-menu, ${OVERLAY_CONTAINER_SELECTOR}`;
 
 function isOverPortOverlay(event: PointerEvent) {
   if (document.body.style.pointerEvents === 'none') return true;

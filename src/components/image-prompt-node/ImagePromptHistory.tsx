@@ -1,6 +1,7 @@
 import { Component, createRef, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
+import { OVERLAY_CONTAINER_SELECTOR } from '../modalGuards';
 import './image-prompt-history.css';
 
 export interface ImagePromptVariantDragPreview {
@@ -37,7 +38,7 @@ function isCanvasDropPoint(x: number, y: number, strip: HTMLElement | null): boo
   }
   const element = document.elementFromPoint(x, y);
   if (!element) return false;
-  if (element.closest('.image-inspector, [role="dialog"], [role="menu"], .canvas-dock, .canvas-topbar')) return false;
+  if (element.closest(`.image-inspector, ${OVERLAY_CONTAINER_SELECTOR}, .canvas-dock, .canvas-topbar`)) return false;
   const canvas = document.querySelector('.react-flow__renderer');
   return canvas ? Boolean(element.closest('.react-flow__renderer')) : true;
 }

@@ -27,6 +27,7 @@ import { duplicateDragChanges, duplicateNodes } from './nodes/duplicateNodes';
 import { requestCanvasRun } from './nodes/selectionGeneration';
 import { alignSelectedNodes, arrangeSelectedNodes, isArrangeShortcut } from './components/canvasLayout';
 import { CanvasBackground } from './components/CanvasBackground';
+import { hasOpenCanvasModal, hasOpenCanvasOverlay, isInsideCanvasOverlay } from './components/modalGuards';
 import { canvasGridOrigin, readGridSnap, saveGridSnap, snapDragChanges, type GridDragAnchor } from './components/canvasGrid';
 import { ApiSettingsDialog } from './components/ApiSettingsDialog';
 import { testApiConnection } from './components/apiSettings';
@@ -194,7 +195,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .image-edit-mode')) return;
       const hit = document.elementFromPoint(pointer.x, pointer.y);
       if (!canvas.contains(hit?.closest('.react-flow__pane') ?? null) || hit?.closest('.image-edit-mode')) return;
-      if (document.querySelector('dialog[open], [role="dialog"], [role="menu"]:not([data-state="closed"]), [role="listbox"]:not([data-state="closed"])')) return;
+      if (hasOpenCanvasOverlay()) return;
 
       const state = canvasStore.getState();
       if (canvas.querySelector('.canvas-selection-output[data-dragging]') || state.paneDragging || state.userSelectionActive || state.connection.inProgress || state.connectionClickStartHandle
@@ -497,10 +498,10 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       const target = event.target;
       if (!canvas || !clipboard || event.defaultPrevented || canvas.hasAttribute('inert')) return;
       if (target instanceof Element) {
-        if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="dialog"]')) return;
+        if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') || isInsideCanvasOverlay(target)) return;
         if (target !== document.body && target !== document.documentElement && !canvas.contains(target)) return;
       }
-      if (document.querySelector('dialog[open]') || canvas.querySelector('.image-edit-mode')) return;
+      if (hasOpenCanvasModal() || canvas.querySelector('.image-edit-mode')) return;
 
       const pointer = canvasPointer.current;
       const surface = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest('.react-flow__pane, .react-flow__node');
@@ -657,10 +658,10 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         if (nodes.some(node => node.resizing)) return;
         if (isArrangeShortcut({ ...event, isComposing: event.nativeEvent.isComposing })) {
           const state = canvasStore.getState();
-          const blockedTarget = (event.target as HTMLElement).closest('button, select, [role="menu"], [role="dialog"], [role="listbox"], [contenteditable], .react-flow__panel');
+          const blockedTarget = (event.target as HTMLElement).closest('button, select, [contenteditable], .react-flow__panel') || isInsideCanvasOverlay(event.target);
           if (blockedTarget || apiSettingsOpen || pendingNodeMenu || state.connection.inProgress
             || state.userSelectionActive || nodes.some(node => node.dragging)
-            || document.querySelector('[role="dialog"], [role="menu"]')) return;
+            || hasOpenCanvasOverlay()) return;
           event.preventDefault();
           arrangeSelection();
           return;

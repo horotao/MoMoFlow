@@ -6,8 +6,10 @@ import { workflowSnapshot } from '../persistence/workflowStorage.ts';
 import { canConnect, imageInputHandles } from './connectionRules.ts';
 import { choiceConnection, portChoices } from './connectionRecommendations.ts';
 import { duplicateNodes } from './duplicateNodes.ts';
+import { isModelNode } from './executionGraph.ts';
+import { isMentionTargetHandle } from './promptMentions.ts';
 import { canvasOutputHandle } from './router.ts';
-import type { AppNode, CanvasGroup } from './types.ts';
+import type { AppNode, CanvasGroup, FileAsset } from './types.ts';
 
 test('every addNodeEntries type has a typed library factory that produces a valid anchored node', () => {
   const menuTypes = addNodeEntries.map(entry => entry.type);
@@ -129,4 +131,24 @@ test('canonical port IDs, self-loop blocking, cycle blocking, and portChoices <-
       );
     }
   }
+});
+
+test('mention target handles scope video frame slots to video nodes and inpaint nodes remain generative without incoming wires', () => {
+  const imageNode = createLibraryNode('image', { x: 0, y: 0 });
+  const textNode = createLibraryNode('text', { x: 200, y: 0 });
+  const videoNode = createLibraryNode('video', { x: 400, y: 0 });
+
+  assert.equal(isMentionTargetHandle(imageNode, 'image-0'), true);
+  assert.equal(isMentionTargetHandle(textNode, 'image-0'), true);
+  assert.equal(isMentionTargetHandle(videoNode, 'first-frame'), true);
+  assert.equal(isMentionTargetHandle(videoNode, 'last-frame'), true);
+  assert.equal(isMentionTargetHandle(imageNode, 'first-frame'), false);
+  assert.equal(isMentionTargetHandle(textNode, 'last-frame'), false);
+
+  const asset: FileAsset = { id: 'a1', name: 'base.png', url: 'blob:base', kind: 'image' };
+  const inpaintNode = createLibraryNode('image', { x: 600, y: 0 });
+  inpaintNode.data.inpaint = { image: asset, mask: { ...asset, id: 'm1', name: 'mask.png' } };
+  assert.equal(isModelNode(inpaintNode), true);
+  assert.equal(canConnect({ source: imageNode.id, sourceHandle: 'result', target: inpaintNode.id, targetHandle: 'image-0' }, [imageNode, inpaintNode], []), false);
+  assert.equal(canConnect({ source: textNode.id, sourceHandle: 'text', target: inpaintNode.id, targetHandle: 'prompt' }, [textNode, inpaintNode], []), false);
 });
