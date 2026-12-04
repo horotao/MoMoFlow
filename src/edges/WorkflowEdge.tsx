@@ -5,6 +5,7 @@ import { useModelTaskStore } from '../components/useModelTasks';
 import { useNodeGenerationRunning } from '../nodes/visibleCanvasText';
 import { portCenter, workflowPort } from './workflowPort';
 import { wireCurve, wirePacket, wirePacketCenter } from './wireGeometry';
+import { scheduleFrameBatch, type ReadOnce } from '../components/frameBatch';
 import './workflowWire.css';
 
 // A hidden port still has a layout box outside the card. Keep its input row
@@ -54,6 +55,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
   useLayoutEffect(() => {
     const element = group.current!;
     const root = store.getState().domNode;
+    const viewport = element.closest('.react-flow__viewport') ?? element;
     const a = workflowPort(root, source, 'source', sourceHandleId);
     const b = workflowPort(root, target, 'target', targetHandleId);
     const paths = element.querySelectorAll('path');
@@ -61,43 +63,46 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let packet: ReturnType<typeof wirePacket> | undefined;
     let curve = '';
-    let frame = 0, awakeUntil = 0;
+    let cancelDraw: (() => void) | undefined;
+    let awakeUntil = 0;
     if (!running) clock.current.duration = 0;
-    function draw(now = performance.now()) {
-      frame = 0;
+    function measure(now: number, readOnce: ReadOnce) {
+      cancelDraw = undefined;
+      let nextCurve = curve;
       // Only geometry changes read port layout; the running light reuses it.
       if (!curve || now < awakeUntil) {
-        const inverse = element.getScreenCTM()?.inverse();
+        const inverse = readOnce(viewport, () => element.getScreenCTM()?.inverse());
         const start = wireEndpoint(a, 'right', inverse, { x: sourceX, y: sourceY });
         const end = wireEndpoint(b, 'left', inverse, { x: targetX, y: targetY });
-        const d = wireCurve(start, end, 1);
-        if (d !== curve) {
-          curve = d;
-          paths.forEach(path => path.setAttribute('d', d));
-          if (light) {
-            packet = wirePacket(start, end);
-            light.setAttribute('r', String(packet.radius));
+        nextCurve = wireCurve(start, end, 1);
+        if (nextCurve !== curve && light) packet = wirePacket(start, end);
+      }
+      // All edges finish reading their ports before any path invalidates layout.
+      return () => {
+        if (nextCurve !== curve) {
+          curve = nextCurve;
+          paths.forEach(path => path.setAttribute('d', curve));
+          if (light && packet) light.setAttribute('r', String(packet.radius));
+        }
+        const animating = packet && light && !reduced.matches;
+        if (packet && light && animating) {
+          const timing = clock.current;
+          if (timing.duration !== packet.durationMs) {
+            // Keep the same phase when dragging changes the length or duration.
+            const phase = timing.duration ? ((now - timing.started) / timing.duration) % 1 : 0;
+            timing.duration = packet.durationMs;
+            timing.started = now - phase * timing.duration;
           }
+          const center = wirePacketCenter(packet, ((now - timing.started) / timing.duration) % 1);
+          light.setAttribute('cx', String(center.x));
+          light.setAttribute('cy', String(center.y));
         }
-      }
-      const animating = packet && light && !reduced.matches;
-      if (packet && light && animating) {
-        const timing = clock.current;
-        if (timing.duration !== packet.durationMs) {
-          // Keep the same phase when dragging changes the length or duration.
-          const phase = timing.duration ? ((now - timing.started) / timing.duration) % 1 : 0;
-          timing.duration = packet.durationMs;
-          timing.started = now - phase * timing.duration;
-        }
-        const center = wirePacketCenter(packet, ((now - timing.started) / timing.duration) % 1);
-        light.setAttribute('cx', String(center.x));
-        light.setAttribute('cy', String(center.y));
-      }
-      if (animating || now < awakeUntil) frame = requestAnimationFrame(draw);
+        if (animating || now < awakeUntil) cancelDraw = scheduleFrameBatch(measure);
+      };
     }
     function wake() {
       awakeUntil = performance.now() + 180;
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (!cancelDraw) cancelDraw = scheduleFrameBatch(measure);
     }
     const hosts = [a, b].map(port => port?.closest('.react-flow__node')).filter((host): host is Element => !!host);
     const observer = new MutationObserver(wake);
@@ -117,12 +122,12 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     element.addEventListener('pointerleave', hide);
     reduced.addEventListener('change', wake);
     if (element.matches(':hover')) reveal();
-    draw();
+    cancelDraw = scheduleFrameBatch(measure, true);
     return () => {
       hide();
       observer.disconnect();
       reduced.removeEventListener('change', wake);
-      cancelAnimationFrame(frame);
+      cancelDraw?.();
       hosts.forEach(host => geometryEvents.forEach(type => host.removeEventListener(type, wake)));
       element.removeEventListener('pointerenter', reveal);
       element.removeEventListener('pointerleave', hide);

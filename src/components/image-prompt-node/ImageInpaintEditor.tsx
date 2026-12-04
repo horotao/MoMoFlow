@@ -5,6 +5,7 @@ import type { FileAsset } from '../../nodes/types';
 import { ImageInpaintOptions } from './ImageInpaintOptions';
 import { ImageInspectorElement } from './ImageInspectorContext';
 import { ImagePromptGenerateControl } from './ImagePromptGenerateControl';
+import { useImageEditorMode } from './useImageEditorMode';
 import './image-inpaint.css';
 
 const suggestion = '将选中的物体替换成一个红苹果';
@@ -25,6 +26,7 @@ export function ImageInpaintEditor({ source, size, saving, error, generationOpti
 }) {
   const { width, height } = size;
   const root = useRef<HTMLDivElement>(null);
+  useImageEditorMode(root);
   const surface = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLSpanElement>(null);
   const currentLine = useRef<SVGPathElement>(null);

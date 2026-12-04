@@ -11,6 +11,7 @@ import { CanvasMentionContext } from './nodes/CanvasMentionContext';
 import { editPromptMentions, pruneChangedInputMentions, type MentionEdit, type MentionSources } from './nodes/promptMentions';
 import { animateMentionWire } from './edges/mentionWireAnimation';
 import { preventCanvasImageDrag, withCanvasImageDrag } from './components/canvasImageDrag';
+import { useCanvasModalPointerBlock } from './components/useCanvasModalPointerBlock';
 import { ImageInspector } from './components/image-prompt-node/ImageInspector';
 import { ImageInspectorElement } from './components/image-prompt-node/ImageInspectorContext';
 import { TextInspector } from './components/image-prompt-node/TextInspector';
@@ -174,6 +175,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
   const history = useCanvasHistory(nodes, edges, restore);
   useLayoutEffect(() => { storage.releaseRestoredAssets(); }, [storage]);
   const canvasRef = useRef<HTMLDivElement>(null);
+  useCanvasModalPointerBlock(canvasRef);
   const zoomScope = useId();
   const canvasPointer = useRef<XYPosition | null>(null);
   const contextPress = useRef<XYPosition | null>(null);

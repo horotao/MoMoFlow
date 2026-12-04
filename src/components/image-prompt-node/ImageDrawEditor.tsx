@@ -12,6 +12,7 @@ import {
 } from '../../nodes/imageDraw';
 import type { FileAsset } from '../../nodes/types';
 import { DrawColorPicker } from './DrawColorPicker';
+import { useImageEditorMode } from './useImageEditorMode';
 import './image-draw.css';
 
 const drawMenus = '.image-node-tools-menu, .image-model-menu, .image-aspect-menu';
@@ -31,6 +32,7 @@ export function ImageDrawEditor({ source, size, saving, error, onApply, onCancel
 }) {
   const { width, height } = size;
   const root = useRef<HTMLDivElement>(null);
+  useImageEditorMode(root);
   const surface = useRef<HTMLDivElement>(null);
   const currentPath = useRef<SVGPathElement>(null);
   const currentRect = useRef<SVGRectElement>(null);

@@ -494,9 +494,10 @@
 /* Pin each hidden port to its own row even when the pointer enters its magnetic field. */
 .canvas-node-ports-hidden [data-connection-port] { transform: none !important; }
 
-/* Let the group receive drags on selected node bodies, including nodes with inline pointer events. */
-.canvas-selection.canvas-tool-select[data-multiple="true"]:has(.react-flow__nodesselection-rect)
-  :is(.react-flow__node.selected, .react-flow__node.selected :not(.react-flow__handle, .react-flow__handle *)) {
+/* Let the group receive drags on selected node bodies, including nodes with inline pointer events.
+   Keep the node ancestor explicit in both branches to narrow selection-style invalidation. */
+.canvas-selection.canvas-tool-select[data-multiple="true"][data-group-drag-active] .react-flow__node.selected,
+.canvas-selection.canvas-tool-select[data-multiple="true"][data-group-drag-active] .react-flow__node.selected :not(.react-flow__handle, .react-flow__handle *) {
   pointer-events: none !important;
 }
 
@@ -520,8 +521,8 @@
 }
 
 /* Keep React Flow's pointer-events: all nodes from bypassing Radix modal/Select body pointer-events: none. */
-body[style*='pointer-events: none'] .react-flow,
-body[style*='pointer-events: none'] .react-flow * {
+.react-flow[data-modal-pointer-blocked],
+.react-flow[data-modal-pointer-blocked] * {
   pointer-events: none !important;
 }
 

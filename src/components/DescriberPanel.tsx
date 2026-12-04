@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { useReactFlow } from '@xyflow/react';
 import { TaskManager } from './TaskManager';
 import { useModelTaskStore } from './useModelTasks';
+import type { PreviewTask } from '../nodes/taskQueue';
 import { isCanvasImageNode, isCanvasTextNode, isNodeLocked, isSunburstNode } from '../nodes/types';
 import type { AppNode } from '../nodes/types';
 import { imageModelBranches } from '../nodes/imageModelBranches';
@@ -106,19 +107,18 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       window.removeEventListener(canvasRunSelectionEvent, runSelection);
     };
   }, [getNodes, getEdges, getNode, runImage, clearToasts, showToast]);
+  const retryTask = useCallback((task: PreviewTask) => {
+    const node = getNodes().find((item) => item.id === task.nodeId);
+    if (!node || !isModelNode(node) || node.data.locked) return;
+    try {
+      const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
+        ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
+      void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { batchBinding: task.batchBinding } });
+      clearToasts();
+    } catch (error) { showToast(executionErrorToast(error, '无法重试任务')); }
+  }, [getNodes, execution, clearToasts, showToast]);
   return <>
-    <TaskManager
-      onRetry={(task) => {
-        const node = getNodes().find((item) => item.id === task.nodeId);
-        if (!node || !isModelNode(node) || node.data.locked) return;
-        try {
-          const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
-            ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
-          void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { batchBinding: task.batchBinding } });
-          clearToasts();
-        } catch (error) { showToast(executionErrorToast(error, '无法重试任务')); }
-      }}
-      onFocus={focusNode} />
+    <TaskManager onRetry={retryTask} onFocus={focusNode} />
     <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="top-center" placement="fixed"
       labels={executionToastLabels} classNames={executionToastClassNames} />
   </>;

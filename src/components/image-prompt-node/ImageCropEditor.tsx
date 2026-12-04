@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { constrainCrop, dragCrop, imageFrameHandles, type CropHandle } from '../../nodes/imageCrop';
 import type { FileAsset, ImageCropRect } from '../../nodes/types';
+import { useImageEditorMode } from './useImageEditorMode';
 import './image-crop.css';
 
 export function ImageCropEditor({ source, initial, saving, onApply, onCancel, onError }: {
@@ -9,6 +10,7 @@ export function ImageCropEditor({ source, initial, saving, onApply, onCancel, on
 }) {
   const width = source.width!, height = source.height!;
   const root = useRef<HTMLDivElement>(null);
+  useImageEditorMode(root);
   const frame = useRef<HTMLDivElement>(null);
   const mask = useRef<SVGPathElement>(null);
   const rect = useRef(initial ?? { x: 0, y: 0, width, height });

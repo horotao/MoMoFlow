@@ -3,7 +3,7 @@ import { NodeToolbarTooltip, NodeToolbarTooltipScope } from './NodeToolbarToolti
 import { getNodesBounds, useStore, ViewportPortal, type ReactFlowState } from '@xyflow/react';
 import { Columns2, Download, FolderPlus, Group, Link, Lock, LockOpen, MessagesSquare, Play, Presentation, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion, useIsPresent, type HTMLMotionProps } from 'motion/react';
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import { useLayoutEffect, useSyncExternalStore, type CSSProperties } from 'react';
 import { colorTags, nodeColorTags, selectedTagNodes, type ColorTag } from '../nodes/colorTags';
 import { selectionLockState } from '../nodes/nodeLocks';
 import { maxSelectionGenerationNodes, selectedGenerationNodes } from '../nodes/selectionGeneration';
@@ -64,10 +64,18 @@ function selectedBounds(state: ReactFlowState) {
 }
 
 export function CanvasSelectionOutline() {
+  const canvas = useStore(state => state.domNode);
+  // Match React Flow's drag surface, including selections with hidden nodes.
+  // The visible outline below can be absent while that surface still exists.
+  const active = useStore(state => state.nodesSelectionActive && !state.userSelectionActive);
   const bounds = useStore(
     state => state.nodesSelectionActive && !state.userSelectionActive ? selectedBounds(state) : undefined,
     (a, b) => a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height,
   );
+  useLayoutEffect(() => {
+    canvas?.toggleAttribute('data-group-drag-active', active);
+    return () => { canvas?.removeAttribute('data-group-drag-active'); };
+  }, [canvas, active]);
   if (!bounds) return null;
   return <ViewportPortal>
     <div className="canvas-selection-outline" aria-hidden="true" style={{

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { clearFinishedTasks, isActiveTask, modelTaskLabel, type PreviewTask, type TaskState } from '../nodes/taskQueue';
 import { TaskQueue, type QueueTask } from './TaskQueue';
 import { useModelTaskStore, useModelTasks } from './useModelTasks';
@@ -19,7 +19,7 @@ type Props = {
   onRetry: (task: PreviewTask) => void;
 };
 
-export function TaskManager({ onFocus, onRetry }: Props) {
+export const TaskManager = memo(function TaskManager({ onFocus, onRetry }: Props) {
   const tasks = useModelTasks();
   const store = useModelTaskStore();
   const [expanded, setExpanded] = useState(false);
@@ -36,4 +36,4 @@ export function TaskManager({ onFocus, onRetry }: Props) {
       onFocus={id => { const task = tasks.find(item => item.id === id); if (task) onFocus(task.nodeId); }}
       onRetry={id => { const task = tasks.find(item => item.id === id); if (task && !isActiveTask(task)) onRetry(task); }} />
   </div>;
-}
+});

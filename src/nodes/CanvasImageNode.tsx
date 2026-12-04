@@ -4,8 +4,9 @@ import { useNodeCommand } from './nodeCommands';
 import { routedEdges } from './router.ts';
 import { useCanvasImageReplacement } from './useCanvasImageReplacement';
 import { useCanvasMentions } from './CanvasMentionContext';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
-import { Handle, Position, useEdges, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { Handle, Position, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import { sameEdgeConnections } from './sameEdgeConnections';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
@@ -60,8 +61,15 @@ function hasMultipleSelection(nodes: readonly Node[]) {
 }
 
 export function CanvasImageNode({ id, data, selected, isConnectable }: NodeProps<CanvasImage>) {
+  // React Flow moves the wrapper. The card only needs content/selection changes,
+  // not every positionAbsolute/dragging update during a multi-node drag.
+  return <CanvasImageContent id={id} data={data} selected={selected} isConnectable={isConnectable} />;
+}
+
+const CanvasImageContent = memo(function CanvasImageContent({ id, data, selected, isConnectable }:
+  Pick<NodeProps<CanvasImage>, 'id' | 'data' | 'selected' | 'isConnectable'>) {
   const { setNodes, getNode, updateNodeData } = useReactFlow<AppNode>();
-  const edges = routedEdges(useEdges());
+  const edges = routedEdges(useStore(state => state.edges, sameEdgeConnections));
   const toolbarHidden = useStore(state => state.userSelectionActive || hasMultipleSelection(state.nodes));
   const connectable = isConnectable && !data.locked;
   const { pickerElement, replacing } = useCanvasImageReplacement(id);
@@ -86,7 +94,7 @@ export function CanvasImageNode({ id, data, selected, isConnectable }: NodeProps
       : <GeneratingCanvasImage id={id} data={data} edges={edges} connectable={connectable} chrome={chrome} />}
     {pickerElement}
   </>;
-}
+});
 
 function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   id: string; data: CanvasImage['data']; edges: Edge[]; connectable: boolean; chrome: CanvasImageChrome;

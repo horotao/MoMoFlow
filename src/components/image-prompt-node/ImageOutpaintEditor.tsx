@@ -6,6 +6,7 @@ import { imageFrameHandles } from '../../nodes/imageCrop';
 import { resizeMargins, zeroMargins, type Margins, type OutpaintHandle } from '../../nodes/imageOutpaintGeometry';
 import type { FileAsset } from '../../nodes/types';
 import { ImagePromptGenerateControl } from './ImagePromptGenerateControl';
+import { useImageEditorMode } from './useImageEditorMode';
 import './image-outpaint.css';
 
 export function ImageOutpaintEditor({ scanCanvas, finishingScan, source, size, saving, error, advancedOptions, onSubmit, onCancel, onError }: {
@@ -16,6 +17,7 @@ export function ImageOutpaintEditor({ scanCanvas, finishingScan, source, size, s
   onCancel: (restoreFocus?: boolean) => void; onError: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  useImageEditorMode(root);
   const inspector = useContext(ImageInspectorElement);
   const pattern = useId();
   const [margins, setMargins] = useState(zeroMargins);

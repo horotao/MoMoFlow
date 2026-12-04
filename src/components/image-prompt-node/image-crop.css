@@ -6,8 +6,8 @@
 .image-crop-editor[data-panning], .image-crop-editor[data-panning] :is(.image-crop-frame, .image-crop-handle) { cursor: grab; }
 .image-crop-editor[data-panning]:active, .image-crop-editor[data-panning]:active :is(.image-crop-frame, .image-crop-handle) { cursor: grabbing; }
 /* Space drags must reach the pane: React Flow marks draggable node wrappers nopan. */
-.react-flow:has(.image-edit-mode[data-panning]) .react-flow__viewport,
-.react-flow:has(.image-edit-mode[data-panning]) .react-flow__viewport * { pointer-events: none !important; }
+.react-flow[data-image-editor-panning] .react-flow__viewport,
+.react-flow[data-image-editor-panning] .react-flow__viewport * { pointer-events: none !important; }
 .image-crop-mask { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: rgb(0 0 0 / 65%); }
 .image-crop-frame { position: absolute; box-shadow: inset 0 0 0 var(--crop-px) #fff; cursor: move; touch-action: none; }
 .image-crop-handle {
@@ -35,7 +35,7 @@
 .canvas-image-mount:has(> .image-edit-mode) > .image-node :is(.image-node-card, .image-node-history) { visibility: hidden; pointer-events: none; }
 .canvas-image-mount:has(> .image-edit-mode) > .image-node .image-node-toolbar-bridge { opacity: 1; visibility: visible; pointer-events: auto; }
 /* Flora dims the rendered content, while names, model labels and tags stay readable. */
-.react-flow:has(.image-edit-mode) .react-flow__node:not(:has(.image-edit-mode)) .image-node > :not(.image-node-heading) { filter: brightness(.4); }
-.react-flow:has(.image-edit-mode) .react-flow__edges { filter: brightness(.4); }
-.react-flow:has(.image-edit-mode) .react-flow__node:has(.image-edit-mode) { z-index: 1002 !important; }
-body:has(.image-edit-mode) .node-toolbar-tooltip { display: none; }
+.react-flow[data-image-editing] .react-flow__node:not([data-image-editing]) .image-node > :not(.image-node-heading) { filter: brightness(.4); }
+.react-flow[data-image-editing] .react-flow__edges { filter: brightness(.4); }
+.react-flow[data-image-editing] .react-flow__node[data-image-editing] { z-index: 1002 !important; }
+body[data-image-editing] .node-toolbar-tooltip { display: none; }

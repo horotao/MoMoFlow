@@ -1,0 +1,19 @@
+{
+  "note": "Separate diagnostic trace; not used for formal timing comparison. Whole-canvas threshold: >4000 affected elements.",
+  "before": {
+    "styleRecalcCount": 941,
+    "wholeCanvasRecalcCount": 34,
+    "styleDurationMs": 858.94,
+    "maxStyleDurationMs": 22.76,
+    "titleInsertInvalidations": 160,
+    "trace": "/tmp/momoflow-selection-followup-20261204/baseline/diagnostic/trace-select.json"
+  },
+  "after": {
+    "styleRecalcCount": 1151,
+    "wholeCanvasRecalcCount": 2,
+    "styleDurationMs": 246.3,
+    "maxStyleDurationMs": 20.08,
+    "titleInsertInvalidations": 0,
+    "trace": "/tmp/momoflow-selection-followup-20261204/diagnostic/trace-select.json"
+  }
+}
