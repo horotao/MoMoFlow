@@ -1,4 +1,4 @@
-/* MoMoFlow Projects Page Prototype — Strictly aligned with DESIGN.md tokens */
+/* MoMoFlow Projects Page — uses semantic tokens from src/index.css */
 
 .projects-shell {
   --projects-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -1282,7 +1282,7 @@
 }
 
 /* ==========================================================================
-   Dropdowns & Modals (DESIGN.md Elevation Tokens)
+   Dropdowns & Modals (Elevation Tokens)
    ========================================================================== */
 
 .projects-dropdown {

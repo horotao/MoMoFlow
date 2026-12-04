@@ -72,7 +72,7 @@
 }
 
 @theme {
-  /* Radius scale tokens (see DESIGN.md). */
+  /* Radius scale tokens. */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -90,7 +90,7 @@
   --font-ui: Inter, 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC Variable', sans-serif;
   --font-mono-ui: GeistMono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Typography scale tokens (see DESIGN.md). */
+  /* Typography scale tokens. */
   --type-micro-size: 0.6875rem;      /* 11px */
   --type-micro-line: 1rem;           /* 16px */
   --type-caption-size: 0.75rem;      /* 12px */
@@ -117,14 +117,14 @@
   --tracking-tight: -0.02em;
   --radius: var(--radius-md);
 
-  /* Control size tokens (see DESIGN.md). */
+  /* Control size tokens. */
   --control-xs: 24px;
   --control-sm: 28px;
   --control-md: 32px;
   --control-lg: 36px;
   --control-xl: 40px;
 
-  /* 01 Foundations: raw palette primitives (never reference directly in components; see DESIGN.md). */
+  /* 01 Foundations: raw palette primitives (enforced by check-invariants; never reference directly in components). */
   --raw-neutral-950: #090908;
   --raw-neutral-900: #111110;
   --raw-neutral-850: #191918;
@@ -183,13 +183,13 @@
   --raw-violet-400: #b79ef5;
   --raw-teal-400: #6ecfc2;
 
-  /* 02 Theme: swappable accent layer (see DESIGN.md). */
+  /* 02 Theme: swappable accent layer. */
   --theme-primary: var(--raw-neutral-50);
   --theme-primary-foreground: var(--raw-neutral-900);
   --theme-ring: var(--raw-sand-32);
   --theme-selection-bg: var(--raw-sand-14);
 
-  /* 03 Semantic tokens: scoped by job (see DESIGN.md). */
+  /* 03 Semantic tokens: scoped by job. */
   --background: var(--raw-neutral-900);
   --card: var(--raw-neutral-850);
   --popover: var(--raw-neutral-850);
@@ -304,7 +304,7 @@
   --outpaint-fill: #213f29;
   --outpaint-pattern: #70c982;
 
-  /* 04 Effects: elevation, glass & interaction rings (see DESIGN.md). */
+  /* 04 Effects: elevation, glass & interaction rings. */
   --blur-sm: 8px;
   --blur-md: 16px;
   --blur-lg: 24px;
