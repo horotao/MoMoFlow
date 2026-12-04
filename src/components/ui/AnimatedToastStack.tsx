@@ -122,7 +122,7 @@ const STATUS_CLASS: Record<ToastStatus, string> = {
   neutral: "text-muted-foreground bg-muted/60",
   info: "text-primary bg-muted",
   loading: "text-primary bg-muted",
-  success: "text-emerald-600 bg-emerald-500/10 dark:text-emerald-400",
+  success: "text-state-success-text bg-state-success-bg",
   error: "text-destructive bg-destructive/10",
 };
 

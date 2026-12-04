@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const steps = ['lint', 'test', 'build', 'check:docs', 'check:diff'];
+const steps = ['lint', 'test', 'build', 'check:invariants', 'check:diff'];
 
 export function isMain(url: string) {
   return Boolean(process.argv[1]) && process.argv[1] !== '-'

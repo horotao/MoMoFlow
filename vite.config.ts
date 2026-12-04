@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
   };
   return {
     plugins: [textPlugin(keys), apimartPlugin(keys.apimart), apiSettingsPlugin(keys), react(), tailwindcss(), sunburstPlugin(keys.openai)],
+    css: { postcss: { plugins: [] } },
     worker: { format: 'es' },
     resolve: {
       alias: {

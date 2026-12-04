@@ -5,8 +5,16 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test, { type TestContext } from 'node:test';
 import { checkDiff } from './check-diff.ts';
-import { checkNodeDocs } from './check-node-docs.ts';
+import {
+  checkDesignTokensAndStyles,
+  checkInvariants,
+  checkMarkdownLinks,
+  checkNodeRegistryWiring,
+  checkRuntimeAndLockfiles,
+  checkUiContracts,
+} from './check-invariants.ts';
 import { fingerprint, git, projectRoot, runQuality } from './quality.ts';
+import { discoverTestFiles } from './run-tests.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'momoflow-quality-'));
@@ -31,7 +39,7 @@ test('only a full successful check is reusable, while manual checks always run',
   const calls: string[] = [];
   const execute = (step: string) => { calls.push(step); return pass(); };
   assert.equal(runQuality(root, { execute }).ok, true);
-  assert.deepEqual(calls, ['lint', 'test', 'build', 'check:docs', 'check:diff']);
+  assert.deepEqual(calls, ['lint', 'test', 'build', 'check:invariants', 'check:diff']);
   assert.equal(runQuality(root, { execute, useCache: true }).cached, true);
   assert.equal(calls.length, 5);
   assert.equal(runQuality(root, { execute }).cached, false);
@@ -112,18 +120,50 @@ test('CI diff checks inspect committed changes in a clean checkout and reject a 
   assert.throws(() => checkDiff(root, 'missing-quality-base'));
 });
 
-test('node documentation check catches undocumented registration and broken local links', t => {
+test('invariant checker catches registry drift, design token violations, bad fonts, missing reduced motion, stale lockfiles, and broken links', t => {
   const root = fixture(t);
-  mkdirSync(join(root, 'src/nodes'));
-  writeFileSync(join(root, 'src/nodes/index.ts'), "export const nodeTypes = { text: TextNode, 'new-node': NewNode } satisfies NodeTypes;\n");
-  writeFileSync(join(root, 'src/nodes/README.md'), '| Text | `text` | [TextNode](./Missing.tsx) |\n');
-  mkdirSync(join(root, 'src/nodes/guides'));
-  writeFileSync(join(root, 'src/nodes/guides/connections.md'), '[注册](../index.ts) · [端口](./missing.md)\n');
-  const errors = checkNodeDocs(root);
-  assert.ok(errors.some(message => message.includes('new-node')));
-  assert.ok(errors.some(message => message.includes('Missing.tsx')));
-  assert.ok(errors.some(message => message.includes('connections.md') && message.includes('missing.md')));
-  assert.ok(!errors.some(message => message.includes('../index.ts')));
+  writeFileSync(join(root, '.nvmrc'), '24\n');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ engines: { node: '22.x' } }));
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
+  const runtimeErrors = checkRuntimeAndLockfiles(root);
+  assert.ok(runtimeErrors.some(message => message.includes('.nvmrc')));
+  assert.ok(runtimeErrors.some(message => message.includes('package-lock.json')));
+  assert.ok(runtimeErrors.some(message => message.includes('pnpm-lock.yaml')));
+
+  mkdirSync(join(root, 'src/components/add-node-menu'), { recursive: true });
+  mkdirSync(join(root, 'src/components/ui'), { recursive: true });
+  mkdirSync(join(root, 'src/nodes'), { recursive: true });
+  writeFileSync(join(root, 'src/index.css'), ':root { --raw-neutral-950: #090908; }\n');
+  writeFileSync(join(root, 'src/components/bad.css'), '.x { color: var(--raw-neutral-950); font-family: Arial; transition: opacity 120ms; }\n.x::-webkit-scrollbar-thumb { background: red; }\n');
+  writeFileSync(join(root, 'src/components/Bad.tsx'), "import { toast } from 'sonner';\nexport const X = () => <div className='bg-slate-800'><NodeToolbarTooltip label='a'><button title='dup'>{toast}</button></NodeToolbarTooltip></div>;\n");
+  writeFileSync(join(root, 'src/components/ui/button.tsx'), 'export function Button() { return null; }\n');
+  const styleErrors = checkDesignTokensAndStyles(root);
+  assert.ok(styleErrors.some(message => message.includes('--raw-neutral-950')));
+  assert.ok(styleErrors.some(message => message.includes('Arial')));
+  assert.ok(styleErrors.some(message => message.includes('滚动条')));
+  assert.ok(styleErrors.some(message => message.includes('prefers-reduced-motion')));
+  assert.ok(styleErrors.some(message => message.includes('bg-slate-800')));
+
+  const uiErrors = checkUiContracts(root);
+  assert.ok(uiErrors.some(message => message.includes('sonner')));
+  assert.ok(uiErrors.some(message => message.includes('NodeToolbarTooltip')));
+  assert.ok(uiErrors.some(message => message.includes('forwardRef')));
+
+  writeFileSync(join(root, 'src/nodes/index.ts'), "export const nodeTypes = { sunburst: Img, text: Txt, 'new-node': NewNode, 'canvas-group': Grp } satisfies NodeTypes;\n");
+  writeFileSync(join(root, 'src/components/add-node-menu/addNodeEntries.ts'), "export const addNodeEntries = [{ type: 'image' }, { type: 'ghost' }] as const;\n");
+  const registryErrors = checkNodeRegistryWiring(root);
+  assert.ok(registryErrors.some(message => message.includes('new-node')));
+  assert.ok(registryErrors.some(message => message.includes('ghost')));
+
+  writeFileSync(join(root, 'AGENTS.md'), '[ok](src/index.css) [broken](src/missing.ts)\n');
+  const linkErrors = checkMarkdownLinks(root);
+  assert.ok(linkErrors.some(message => message.includes('src/missing.ts')));
+  assert.ok(!linkErrors.some(message => message.includes('src/index.css')));
+
+  mkdirSync(join(root, 'src/edges'), { recursive: true });
+  writeFileSync(join(root, 'src/edges/sample.test.ts'), 'export {};\n');
+  assert.ok(discoverTestFiles(root).includes('src/edges/sample.test.ts'));
+  assert.ok(checkInvariants(projectRoot).length === 0, checkInvariants(projectRoot).join('\n'));
 });
 
 test('real Stop hook emits JSON, reports failed checks, rechecks once and avoids endless continuation', t => {

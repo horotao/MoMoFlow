@@ -1,4 +1,5 @@
 import type { Connection, Edge, XYPosition } from '@xyflow/react';
+import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
 import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
 import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
@@ -18,7 +19,7 @@ export type PendingConnection = {
 };
 export type ConnectionChoice = {
   id: string;
-  itemId: 'text' | 'image' | 'video' | 'audio' | 'export' | 'batch' | 'router';
+  itemId: AddNodeType;
   handleId: string | null;
   portX: number;
   portY: number;

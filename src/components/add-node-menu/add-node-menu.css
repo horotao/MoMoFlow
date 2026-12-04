@@ -67,3 +67,7 @@
   .flora-add-node-row .flora-add-node-replaceable { display: none; }
   .flora-add-node-row .flora-add-node-quantity { display: flex; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .flora-add-node-quantity button { transition: none; }
+}

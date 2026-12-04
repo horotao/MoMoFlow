@@ -29,7 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - name: Lint, tests, types, build, node docs and diff
+      - name: Lint, tests, types, build, invariants and diff
         run: npm run check
         env:
           MOMOFLOW_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
