@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Panel } from '@xyflow/react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { Home } from 'lucide-react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Add01Icon, ArrowDown01Icon, Delete02Icon, Tick02Icon, WorkflowSquare10Icon } from '@hugeicons/core-free-icons';
 import type { CanvasProject } from '../persistence/projectLibrary';
@@ -22,9 +23,10 @@ export type CanvasProjectActions = {
   create: () => Promise<void>;
   rename: (name: string) => Promise<void>;
   remove: (project: CanvasProject) => Promise<void>;
+  goHome?: () => Promise<void>;
 };
 
-export function CanvasProjectHeader({ project, projects, refresh, open: openProject, create, rename, remove, nodeCount, status }: CanvasProjectActions & {
+export function CanvasProjectHeader({ project, projects, refresh, open: openProject, create, rename, remove, goHome, nodeCount, status }: CanvasProjectActions & {
   nodeCount: number;
   status: string;
 }) {
@@ -91,7 +93,7 @@ export function CanvasProjectHeader({ project, projects, refresh, open: openProj
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('.canvas-project-row, .canvas-project-create') ?? []);
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('.canvas-project-home, .canvas-project-row, .canvas-project-create') ?? []);
     const index = items.indexOf(item?.querySelector('.canvas-project-row') ?? document.activeElement as HTMLButtonElement);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
       : (index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
@@ -140,6 +142,14 @@ export function CanvasProjectHeader({ project, projects, refresh, open: openProj
       </div>
       {open && <div ref={menu} id={menuId} role="menu" aria-label="项目" aria-busy={busy}
         className="canvas-project-menu" style={{ transformOrigin: `${menuOrigin}px -6px` }} onKeyDown={navigate}>
+        {goHome && <>
+          <button type="button" role="menuitem" tabIndex={-1} className="canvas-project-home" aria-disabled={busy}
+            onClick={() => { if (!busy) void run(goHome); }}>
+            <Home size={15} aria-hidden="true" />
+            <span>返回首页</span>
+          </button>
+          <div className="canvas-project-menu-divider" role="separator" />
+        </>}
         <div className="canvas-project-heading">项目</div>
         <ScrollArea className="canvas-project-list-area" viewportClassName="canvas-project-list fluid-scroll-fade" viewportProps={{ role: 'group', 'aria-label': '项目列表' }}>
           {projects.map(item => <div key={item.id} className="canvas-project-item" role="none">

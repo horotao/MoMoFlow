@@ -2,11 +2,21 @@
 import { mapAssets, WorkflowStorage, type Workflow } from './workflowStorage.ts';
 import { earliestSavedImagePrompt } from '../nodes/executionGraph.ts';
 
+export type ProjectFolder = {
+  id: string;
+  name: string;
+  createdAt: number;
+};
+
 export type CanvasProject = {
   id: string;
   name: string;
   updatedAt: number;
+  createdAt?: number;
   thumbnail?: string;
+  cover?: string;
+  folderId?: string | null;
+  pinned?: boolean;
   deletedAt?: number;
   nameStatus?: 'manual' | 'automatic' | 'auto-attempted';
 };
@@ -36,14 +46,15 @@ function completed(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-async function thumbnail(workflow: Workflow): Promise<string | undefined> {
+async function previews(workflow: Workflow): Promise<{ thumbnail?: string; cover?: string }> {
+  // Prefer the latest image asset in the workflow so the card reflects the most recent image.
   let source: string | undefined;
   mapAssets(workflow.nodes, asset => {
-    if (!source && asset.kind === 'image') source = asset.url;
+    if (asset.kind === 'image' && asset.url) source = asset.url;
     return asset;
   });
-  if (!source) return undefined;
-  // Persist a small preview, never a temporary blob URL or the original image.
+  if (!source) return {};
+  // Persist compact previews, never temporary blob URLs or full-resolution images.
   try {
     const image = new Image();
     image.crossOrigin = 'anonymous';
@@ -54,14 +65,44 @@ async function thumbnail(workflow: Workflow): Promise<string | undefined> {
         timer = setTimeout(() => reject(new Error('预览读取超时。')), 1500);
       })]);
     } finally { clearTimeout(timer); }
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 48;
-    const context = canvas.getContext('2d');
-    if (!context) return undefined;
-    const size = Math.min(image.naturalWidth, image.naturalHeight);
-    context.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size, 0, 0, 48, 48);
-    return canvas.toDataURL('image/webp', 0.75);
-  } catch { return undefined; }
+
+    const squareCanvas = document.createElement('canvas');
+    squareCanvas.width = squareCanvas.height = 48;
+    const squareCtx = squareCanvas.getContext('2d');
+    let small: string | undefined;
+    if (squareCtx) {
+      const size = Math.min(image.naturalWidth, image.naturalHeight);
+      squareCtx.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size, 0, 0, 48, 48);
+      small = squareCanvas.toDataURL('image/webp', 0.75);
+    }
+
+    const coverWidth = 480;
+    const coverHeight = 300;
+    const coverCanvas = document.createElement('canvas');
+    coverCanvas.width = coverWidth;
+    coverCanvas.height = coverHeight;
+    const coverCtx = coverCanvas.getContext('2d');
+    let cover: string | undefined;
+    if (coverCtx) {
+      const targetRatio = coverWidth / coverHeight;
+      const sourceRatio = image.naturalWidth / image.naturalHeight;
+      let sx = 0;
+      let sy = 0;
+      let sw = image.naturalWidth;
+      let sh = image.naturalHeight;
+      if (sourceRatio > targetRatio) {
+        sw = image.naturalHeight * targetRatio;
+        sx = (image.naturalWidth - sw) / 2;
+      } else {
+        sh = image.naturalWidth / targetRatio;
+        sy = (image.naturalHeight - sh) / 2;
+      }
+      coverCtx.drawImage(image, sx, sy, sw, sh, 0, 0, coverWidth, coverHeight);
+      cover = coverCanvas.toDataURL('image/webp', 0.8);
+    }
+
+    return { thumbnail: small, cover };
+  } catch { return {}; }
 }
 
 /** Project metadata is separate from graph databases so asset cleanup stays project-local. */
@@ -115,8 +156,15 @@ export class ProjectLibrary {
     await done;
   }
 
-  async create(name = untitledProjectName): Promise<CanvasProject> {
-    const project = { id: crypto.randomUUID(), name: name.trim() || untitledProjectName, updatedAt: Date.now() };
+  async create(name = untitledProjectName, folderId: string | null = null): Promise<CanvasProject> {
+    const now = Date.now();
+    const project: CanvasProject = {
+      id: crypto.randomUUID(),
+      name: name.trim() || untitledProjectName,
+      updatedAt: now,
+      createdAt: now,
+      folderId,
+    };
     // A real empty snapshot prevents a new project from inheriting initial/demo nodes.
     const storage = this.storage(project);
     try { await storage.save({ nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 }, colorMode: 'dark' }); }
@@ -218,14 +266,182 @@ export class ProjectLibrary {
   }
 
   async updatePreview(id: string, workflow: Workflow) {
-    const preview = await thumbnail(workflow);
+    const { thumbnail, cover } = await previews(workflow);
     const db = await this.open();
     const transaction = db.transaction('projects', 'readwrite');
     const done = completed(transaction);
     const store = transaction.objectStore('projects');
     const request = store.get(id);
     request.onsuccess = () => {
-      if (request.result) store.put({ ...request.result, thumbnail: preview, updatedAt: Date.now() });
+      if (request.result) {
+        store.put({
+          ...request.result,
+          thumbnail,
+          cover,
+          updatedAt: Date.now(),
+        });
+      }
+    };
+    await done;
+  }
+
+  async listWorkspace(): Promise<{
+    projects: CanvasProject[];
+    trashed: CanvasProject[];
+    folders: ProjectFolder[];
+    active: CanvasProject;
+  }> {
+    const restored = await this.restore();
+    const db = await this.open();
+    const transaction = db.transaction(['projects', 'preferences'], 'readonly');
+    const done = completed(transaction);
+    const allReq = transaction.objectStore('projects').getAll();
+    const foldersReq = transaction.objectStore('preferences').get('folders');
+    await done;
+    const all = (allReq.result as CanvasProject[]) ?? [];
+    const trashed = all
+      .filter(project => Boolean(project.deletedAt))
+      .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
+    const folders = Array.isArray(foldersReq.result)
+      ? (foldersReq.result as ProjectFolder[])
+      : [];
+    return {
+      projects: restored.projects,
+      trashed,
+      folders,
+      active: restored.active,
+    };
+  }
+
+  async saveFolders(folders: ProjectFolder[]) {
+    const db = await this.open();
+    const transaction = db.transaction('preferences', 'readwrite');
+    const done = completed(transaction);
+    transaction.objectStore('preferences').put(folders, 'folders');
+    await done;
+  }
+
+  async updateMeta(
+    id: string,
+    patch: Partial<Pick<CanvasProject, 'folderId' | 'pinned' | 'updatedAt'>>,
+  ) {
+    const db = await this.open();
+    const transaction = db.transaction('projects', 'readwrite');
+    const done = completed(transaction);
+    const store = transaction.objectStore('projects');
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const project = request.result as CanvasProject | undefined;
+      if (project) store.put({ ...project, ...patch });
+    };
+    await done;
+  }
+
+  async duplicate(id: string): Promise<CanvasProject | undefined> {
+    const db = await this.open();
+    const readTx = db.transaction('projects', 'readonly');
+    const readDone = completed(readTx);
+    const req = readTx.objectStore('projects').get(id);
+    await readDone;
+    const source = req.result as CanvasProject | undefined;
+    if (!source || source.deletedAt) return undefined;
+
+    const now = Date.now();
+    const copy: CanvasProject = {
+      ...source,
+      id: crypto.randomUUID(),
+      name: `${source.name} 副本`,
+      updatedAt: now,
+      createdAt: now,
+      pinned: false,
+      deletedAt: undefined,
+      nameStatus: 'manual',
+    };
+
+    const sourceStorage = this.storage(source);
+    const copyStorage = this.storage(copy);
+    try {
+      const saved = await sourceStorage.load();
+      await copyStorage.save(
+        saved ?? { nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 }, colorMode: 'dark' },
+      );
+    } finally {
+      sourceStorage.dispose();
+      copyStorage.dispose();
+    }
+    try { await this.put(copy); }
+    catch (cause) { indexedDB.deleteDatabase(`${this.databaseName}-${copy.id}`); throw cause; }
+    return copy;
+  }
+
+  async restoreProject(id: string) {
+    const db = await this.open();
+    const transaction = db.transaction('projects', 'readwrite');
+    const done = completed(transaction);
+    const store = transaction.objectStore('projects');
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const project = request.result as CanvasProject | undefined;
+      if (!project || !project.deletedAt) return;
+      const restored = { ...project, updatedAt: Date.now() };
+      delete restored.deletedAt;
+      store.put(restored);
+    };
+    await done;
+  }
+
+  async permanentDelete(id: string) {
+    const db = await this.open();
+    const transaction = db.transaction('projects', 'readwrite');
+    const done = completed(transaction);
+    transaction.objectStore('projects').delete(id);
+    await done;
+    if (id !== 'current') {
+      indexedDB.deleteDatabase(`${this.databaseName}-${id}`);
+    }
+  }
+
+  async emptyTrash() {
+    const db = await this.open();
+    const transaction = db.transaction('projects', 'readwrite');
+    const done = completed(transaction);
+    const store = transaction.objectStore('projects');
+    const allReq = store.getAll();
+    const deletedIds: string[] = [];
+    allReq.onsuccess = () => {
+      const all = (allReq.result as CanvasProject[]) ?? [];
+      for (const project of all) {
+        if (project.deletedAt) {
+          store.delete(project.id);
+          deletedIds.push(project.id);
+        }
+      }
+    };
+    await done;
+    for (const id of deletedIds) {
+      if (id !== 'current') indexedDB.deleteDatabase(`${this.databaseName}-${id}`);
+    }
+  }
+
+  async deleteFolder(folderId: string) {
+    const db = await this.open();
+    const transaction = db.transaction(['projects', 'preferences'], 'readwrite');
+    const done = completed(transaction);
+    const store = transaction.objectStore('projects');
+    const prefs = transaction.objectStore('preferences');
+    const foldersReq = prefs.get('folders');
+    const projectsReq = store.getAll();
+    foldersReq.onsuccess = () => {
+      const existing = Array.isArray(foldersReq.result) ? (foldersReq.result as ProjectFolder[]) : [];
+      prefs.put(existing.filter(f => f.id !== folderId), 'folders');
+    };
+    projectsReq.onsuccess = () => {
+      const all = (projectsReq.result as CanvasProject[]) ?? [];
+      for (const project of all) {
+        if (project.folderId === folderId) {
+          store.put({ ...project, folderId: null });
+        }
+      }
     };
     await done;
   }

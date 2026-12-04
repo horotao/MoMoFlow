@@ -83,6 +83,7 @@ import { ProjectLibrary, type CanvasProject } from './persistence/projectLibrary
 import { ProjectNameContext } from './components/ProjectNameContext';
 import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
 import { CanvasProjectHeader } from './components/CanvasProjectHeader';
+import { ProjectsPage } from './components/projects/ProjectsPage';
 
 const defaultEdgeOptions = { type: 'default' };
 const canvasDeleteKeys = ['Backspace', 'Delete'];
@@ -98,6 +99,7 @@ type ProjectSession = {
   rename: (name: string) => Promise<void>;
   autoName: (prompt: string) => Promise<void>;
   remove: (project: CanvasProject, workflow: Workflow) => Promise<void>;
+  goHome?: (workflow: Workflow) => Promise<void>;
 };
 
 export function Flow({ storage, saved, projectSession }: { storage: WorkflowStorage; saved: Workflow | null; projectSession?: ProjectSession }) {
@@ -701,7 +703,8 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         refresh={() => projectSession.refresh(workflow)}
         open={project => withSavedWorkflow(snapshot => projectSession.open(project, snapshot))}
         create={() => withSavedWorkflow(projectSession.create)} rename={projectSession.rename}
-        remove={project => withSavedWorkflow(snapshot => projectSession.remove(project, snapshot))} />}
+        remove={project => withSavedWorkflow(snapshot => projectSession.remove(project, snapshot))}
+        goHome={projectSession.goHome ? () => withSavedWorkflow(projectSession.goHome!) : undefined} />}
       {actionNode && <CanvasNodeActions key={actionNode.id} node={actionNode} nodes={nodes} edges={edges} canvas={canvasRef}
         location={actionMenu?.id === actionNode.id ? actionMenu : null} onClose={() => setActionMenu(null)}
         onError={setMediaImportError} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
@@ -768,6 +771,7 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
   const [library] = useState(() => projectLibrary ?? new ProjectLibrary());
   const [projects, setProjects] = useState<CanvasProject[]>([]);
   const [loaded, setLoaded] = useState<{ project: CanvasProject; storage: WorkflowStorage; saved: Workflow | null }>();
+  const [view, setView] = useState<'canvas' | 'projects'>('canvas');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const refreshProjects = useCallback(async () => {
@@ -822,6 +826,19 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
     } catch (cause) { storage.dispose(); throw cause; }
   };
 
+  if (view === 'projects') {
+    return (
+      <ProjectsPage
+        library={library}
+        onProjectsSynced={setProjects}
+        onOpenProject={async project => {
+          await open(project);
+          setView('canvas');
+        }}
+      />
+    );
+  }
+
   if (!loaded) return <div className="canvas-loading" role={error ? 'alert' : 'status'}>
     <p>{error ? `无法恢复画布：${error}` : '正在恢复画布…'}</p>
     {error && <><p>原有数据不会被覆盖。请检查浏览器存储权限后重试。</p>
@@ -832,6 +849,10 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
       <ModelTasksProvider><Flow storage={loaded.storage} saved={loaded.saved} projectSession={{
         project: projects.find(project => project.id === loaded.project.id) ?? loaded.project,
         projects, refresh, autoName,
+        goHome: async workflow => {
+          await refresh(workflow);
+          setView('projects');
+        },
         open: async (project, workflow) => { await refresh(workflow); await open(project); },
         create: async workflow => { await refresh(workflow); await open(await library.create()); },
         rename: async name => {
