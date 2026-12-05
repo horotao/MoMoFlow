@@ -12,7 +12,7 @@ const text = (id: string, extra: Partial<CanvasText> = {}): CanvasText => ({
 const edge: Edge = { id: 'wire', source: 'image', target: 'text', sourceHandle: 'result', targetHandle: 'image-0', data: { mention: true } };
 const idFactory = () => { let i = 0; return () => `copy-${++i}`; };
 
-test('duplicates only internal connections and remaps prompt references without sharing mutable data', () => {
+test('duplicates internal connections once and remaps prompt references without sharing mutable data', () => {
   const nodes = [text('image'), text('text'), text('outside')];
   const result = duplicateNodes(nodes, [edge, { ...edge, id: 'out', target: 'outside' }], ['image', 'text'], idFactory());
   assert.equal(result.nodes.length, 2);
@@ -25,8 +25,21 @@ test('duplicates only internal connections and remaps prompt references without 
   assert.equal(copy.dragging, true);
 });
 
-test('a single copy retains its content but drops external reference capsules and edges', () => {
-  const result = duplicateNodes([text('image'), text('text')], [edge], ['text'], idFactory());
+test('Alt drag shares upstream ports and references without connecting to downstream nodes', () => {
+  const second = { ...edge, id: 'second', source: 'other', targetHandle: 'image-1' };
+  const out = { ...edge, id: 'out', source: 'text', target: 'outside' };
+  const nodes = [text('image'), text('other'), text('text'), text('outside')];
+  const result = duplicateNodes(nodes, [edge, second, out], ['text'], idFactory());
+  assert.deepEqual(result.edges, [
+    { ...edge, id: 'copy-2', target: 'copy-1', selected: false },
+    { ...second, id: 'copy-3', target: 'copy-1', selected: false },
+  ]);
+  assert.deepEqual((result.nodes[0] as CanvasText).data.textComposer.mentions, nodes[2].data.textComposer.mentions);
+  assert.notEqual(result.edges[0].data, edge.data);
+});
+
+test('a command copy retains its content but drops external reference capsules and edges', () => {
+  const result = duplicateNodes([text('image'), text('text')], [edge], ['text'], idFactory(), 'command');
   assert.equal(result.edges.length, 0);
   const copy = result.nodes[0] as CanvasText;
   assert.equal(copy.data.textComposer.prompt, '@Image');

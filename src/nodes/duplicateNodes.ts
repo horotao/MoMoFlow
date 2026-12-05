@@ -17,6 +17,7 @@ export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: stri
     for (const node of nodes) if (node.parentId && included.has(node.parentId)) included.add(node.id);
   }
   const ids = new Map(nodes.filter(node => included.has(node.id)).map(node => [node.id, newId()]));
+  const incoming = edges.filter(edge => ids.has(edge.target) && (mode === 'drag' || ids.has(edge.source)));
   const copies = nodes.filter(node => ids.has(node.id)).map(node => {
     const data = structuredClone(node.data);
     const copy = { ...node, id: ids.get(node.id)!, data, position: { ...node.position },
@@ -25,16 +26,17 @@ export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: stri
     const composer = isCanvasTextNode(copy) ? copy.data.textComposer : isCanvasImageNode(copy) ? copy.data.composer
       : isCanvasVideo(copy) ? copy.data.videoComposer : undefined;
     if (composer?.mentions) {
-      // Uncopied references become ordinary prompt text, with no dangling capsules.
+      // Keep external references only when their input wire follows the copy.
       composer.mentions = composer.mentions.flatMap(mention => {
-        const nodeId = ids.get(mention.nodeId);
+        const nodeId = ids.get(mention.nodeId) ?? (incoming.some(edge =>
+          edge.target === node.id && edge.source === mention.nodeId) ? mention.nodeId : undefined);
         return nodeId ? [{ ...mention, nodeId }] : [];
       });
     }
     return copy;
   });
-  const connections = edges.filter(edge => ids.has(edge.source) && ids.has(edge.target)).map(edge => ({
-    ...edge, id: newId(), source: ids.get(edge.source)!, target: ids.get(edge.target)!,
+  const connections = incoming.map(edge => ({
+    ...edge, id: newId(), source: ids.get(edge.source) ?? edge.source, target: ids.get(edge.target)!,
     data: edge.data ? structuredClone(edge.data) : undefined, selected: false,
   }));
   return { ids, nodes: copies, edges: connections };
