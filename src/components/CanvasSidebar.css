@@ -11,15 +11,18 @@
   pointer-events: none;
 }
 .canvas-sidebar {
+  --dock-padding: 4px;
+  --dock-border-width: 1px;
+  --dock-button-radius: var(--radius-lg);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--dock-menu-space-10);
   width: 50px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  padding: var(--dock-padding);
+  border: var(--dock-border-width) solid var(--border);
+  border-radius: calc(var(--dock-button-radius) + var(--dock-padding) + var(--dock-border-width));
   background: var(--surface-overlay);
   backdrop-filter: blur(var(--blur-lg));
   color: var(--muted-foreground);
@@ -34,7 +37,7 @@
   height: var(--control-xl);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--dock-button-radius);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -42,10 +45,10 @@
 .canvas-sidebar-tool-indicator {
   position: absolute;
   top: 0;
-  left: 4px;
+  left: var(--dock-padding);
   width: var(--control-xl);
   height: var(--control-xl);
-  border-radius: var(--radius-md);
+  border-radius: var(--dock-button-radius);
   background: var(--surface-hover);
   pointer-events: none;
   transition-property: none;
