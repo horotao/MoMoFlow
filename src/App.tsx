@@ -2,6 +2,8 @@ import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNod
 import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
 import { CanvasPortPointerContext, useCanvasPortPointer } from './components/image-prompt-node/canvasPortPointer';
 import { CanvasColorTags } from './components/CanvasColorTags';
+import { CanvasNotificationsProvider } from './components/CanvasNotifications';
+import { useCanvasNotifications } from './components/CanvasNotificationsContext';
 import './components/canvas-right-panels.css';
 import { CanvasColorTagContext } from './components/CanvasColorTagContext';
 import { changeColorTags, changeSelectedColorTags, nodeColorTags, type ColorTag } from './nodes/colorTags';
@@ -80,7 +82,7 @@ import { useConnectionGesture } from './edges/useConnectionGesture';
 
 import { WorkflowStorage, type Workflow } from './persistence/workflowStorage';
 import { migrateLegacyImageGraph } from './persistence/legacyImageMigration';
-import { useWorkflowPersistence } from './persistence/useWorkflowPersistence';
+import { useWorkflowPersistence, type WorkflowSaveResult } from './persistence/useWorkflowPersistence';
 import { ProjectLibrary, type CanvasProject, type ProjectFolder } from './persistence/projectLibrary';
 import { ProjectNameContext } from './components/ProjectNameContext';
 import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
@@ -100,10 +102,17 @@ type ProjectSession = Omit<CanvasProjectActions, 'create' | 'duplicate' | 'goHom
   autoName: (prompt: string) => Promise<void>;
 };
 
-export function Flow({ storage, saved, projectSession }: { storage: WorkflowStorage; saved: Workflow | null; projectSession?: ProjectSession }) {
+type FlowProps = { storage: WorkflowStorage; saved: Workflow | null; projectSession?: ProjectSession };
+
+export function Flow(props: FlowProps) {
+  return <CanvasNotificationsProvider><CanvasFlow {...props} /></CanvasNotificationsProvider>;
+}
+
+function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const [imageInspector, setImageInspector] = useState<HTMLElement | null>(null);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
-  const [mediaImportError, setMediaImportError] = useState('');
+  const [nodeActionError, setNodeActionError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [gridSnap, setGridSnap] = useState(() => readGridSnap());
   const colorMode = 'dark' as const;
   const [viewport, setViewport] = useState(saved?.viewport ?? { x: 0, y: 0, zoom: 1 });
@@ -129,7 +138,12 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     setActiveColorTags(colors);
   }, [activeColorTags, setNodes, setEdges]);
   const workflow = useMemo(() => ({ nodes, edges, viewport, colorMode }), [nodes, edges, viewport, colorMode]);
-  const persistence = useWorkflowPersistence(storage, workflow);
+  const onSaveResult = useCallback((result: WorkflowSaveResult) => {
+    if (result.state === 'failed') showNotice({ kind: 'save-failed', description: result.message, retry: result.retry });
+    else if (result.state === 'saved') showNotice({ kind: 'saved' });
+    else dismissNotice('save-failed');
+  }, [showNotice, dismissNotice]);
+  const persistence = useWorkflowPersistence(storage, workflow, onSaveResult);
   const withSavedWorkflow = async (action: (snapshot: Workflow) => Promise<void>) => {
     // Keep edits from arriving after the final flush while the destination loads.
     const canvas = canvasRef.current;
@@ -397,7 +411,8 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
   }
 
   const addMediaFiles = useCallback(async (files: File[], position: XYPosition, canvas: HTMLDivElement) => {
-    setMediaImportError('');
+    setNodeActionError('');
+    dismissNotice('media-import');
     const settled = await Promise.allSettled(files.map(file => isMp4File(file) ? readCanvasVideo(file) : readCanvasImage(file)));
     const assets = settled.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
     if (canvasRef.current !== canvas || canvas.hasAttribute('inert')) {
@@ -407,8 +422,11 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
     const failures = files.length - assets.length;
     if (failures) {
       const only = settled.length === 1 ? settled[0] : undefined;
-      setMediaImportError(only?.status === 'rejected' && only.reason instanceof Error
-        ? only.reason.message : `${failures} 个文件无法导入。请选择浏览器支持的图片或 MP4 视频。`);
+      showNotice({
+        kind: 'media-import',
+        description: only?.status === 'rejected' && only.reason instanceof Error
+          ? only.reason.message : `${failures} 个文件无法导入。请选择浏览器支持的图片或 MP4 视频。`,
+      });
     }
     if (!assets.length) return;
     let x = position.x;
@@ -418,7 +436,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       return item;
     });
     setNodes(current => [...current.map(node => ({ ...node, selected: false })), ...imported]);
-  }, [setNodes]);
+  }, [setNodes, showNotice, dismissNotice]);
 
   const pasteText = useCallback((plain: string, position: XYPosition, canvas: HTMLDivElement, atMenu = false) => {
     if (isNodeClipboard(plain)) {
@@ -429,7 +447,10 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         }
         setNodes(current => [...current.map(n => n.selected ? { ...n, selected: false } : n), ...graph.nodes]);
         setEdges(current => [...current.map(e => e.selected ? { ...e, selected: false } : e), ...graph.edges]);
-      }).catch(error => setMediaImportError(error instanceof Error ? error.message : '粘贴节点失败。'));
+      }).catch(error => {
+        if (canvasRef.current !== canvas || canvas.hasAttribute('inert')) return;
+        showNotice({ kind: 'node-paste', description: error instanceof Error ? error.message : '粘贴节点失败。' });
+      });
       return true;
     }
     if (plain) {
@@ -450,7 +471,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
       } catch { /* Clipboard text can accompany an image. */ }
     }
     return false;
-  }, [setNodes, setEdges]);
+  }, [setNodes, setEdges, showNotice]);
 
   const pasteClipboardData = useCallback((clipboard: DataTransfer, position: XYPosition, atMenu = false) => {
     const canvas = canvasRef.current;
@@ -704,7 +725,10 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         goHome={() => withSavedWorkflow(projectSession.goHome)} />}
       {actionNode && <CanvasNodeActions key={actionNode.id} node={actionNode} nodes={nodes} edges={edges} canvas={canvasRef}
         location={actionMenu?.id === actionNode.id ? actionMenu : null} onClose={() => setActionMenu(null)}
-        onError={setMediaImportError} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
+        onError={(message, action) => {
+          if (action === 'paste') showNotice({ kind: 'node-paste', description: message });
+          else setNodeActionError(message);
+        }} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
       <input ref={importPicker} type="file" accept="image/*,video/mp4,.mp4" multiple hidden aria-label="导入图片或 MP4 视频"
         onChange={event => {
           const files = Array.from(event.currentTarget.files ?? []);
@@ -719,9 +743,11 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
           : 'nodeId' in pendingNodeMenu ? connectionChoices(pendingNodeMenu, nodes, edges).map(choice => choice.itemId) : undefined}
         canvasActions={paneMenu ? {
           import: () => { importPosition.current = paneMenu.position; importPicker.current?.click(); },
-          paste: () => { void pasteAtMenu(paneMenu.position).catch(error => setMediaImportError(
-            error instanceof Error && error.name !== 'NotAllowedError' ? error.message : '无法读取剪贴板，请在画布上使用粘贴快捷键。'
-          )); },
+          paste: () => { void pasteAtMenu(paneMenu.position).catch(error => showNotice({
+            kind: 'node-paste',
+            description: error instanceof Error && error.name !== 'NotAllowedError'
+              ? error.message : '无法读取剪贴板，请在画布上使用粘贴快捷键。',
+          })); },
           pasteData: clipboard => pasteClipboardData(clipboard, paneMenu.position, true),
         } : undefined}
         triggerRef={dockMenu ? addTrigger : undefined}
@@ -731,13 +757,9 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
           dismissNodeMenu();
           if (restoreFocus) (dockMenu ? addTrigger.current : canvasRef.current)?.focus({ preventScroll: true });
         }} />}
-      {persistence.error && <Panel position="top-left" className="canvas-save-status" role="alert">
-        <span>{persistence.error}</span>
-        <button type="button" onClick={persistence.retry}>重试保存</button>
-      </Panel>}
-      {!persistence.error && mediaImportError && <Panel position="top-left" className="canvas-save-status" role="alert">
-        <span>{mediaImportError}</span>
-        <button type="button" onClick={() => setMediaImportError('')}>关闭</button>
+      {!persistence.error && nodeActionError && <Panel position="top-left" className="canvas-save-status" role="alert">
+        <span>{nodeActionError}</span>
+        <button type="button" onClick={() => setNodeActionError('')}>关闭</button>
       </Panel>}
       <CanvasSidebar tool={tool} onToolChange={setTool} addTrigger={addTrigger}
         gridSnap={{ enabled: gridSnap, toggle: toggleGridSnap }}

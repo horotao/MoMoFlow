@@ -104,8 +104,6 @@
   .color-tag-action-item:not([data-disabled]):hover { background: var(--accent); }
 }
 .color-tag-danger { color: var(--destructive); }
-.color-tag-error { max-width: 300px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
-.color-tag-error button { margin-left: 8px; }
 .color-tag-menu :focus-visible, .canvas-color-tag-group button:focus-visible { outline: 1px solid var(--ring); outline-offset: 2px; }
 @keyframes color-tag-enter { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
 @keyframes color-tag-exit { to { opacity: 0; transform: scale(.97); } }

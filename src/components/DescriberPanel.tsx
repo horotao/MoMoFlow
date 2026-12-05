@@ -14,22 +14,21 @@ import type { AppNode } from '../nodes/types';
 import { imageModelBranches } from '../nodes/imageModelBranches';
 import { startCanvasComposerRun } from '../nodes/canvasComposerRun';
 import { canvasRunSelectionEvent, generationNodes, maxSelectionGenerationNodes, runGenerationSelection, selectedGenerationNodes } from '../nodes/selectionGeneration';
-import { AnimatedToastStack, type ToastInput } from './ui/AnimatedToastStack';
+import { AnimatedToastStack } from './ui/AnimatedToastStack';
 import { useAnimatedToastStack } from './ui/useAnimatedToastStack';
+import { useCanvasNotifications } from './CanvasNotificationsContext';
 
 const executionToastLabels = { dismiss: '关闭通知' };
-const executionToastClassNames = { description: 'line-clamp-none wrap-anywhere' };
+const executionToastClassNames = { root: 'canvas-selection-run-toast', description: 'line-clamp-none wrap-anywhere' };
 
-function executionErrorToast(error: unknown, title: string): ToastInput {
+function executionErrorDetails(error: unknown) {
   const reason = error instanceof ExecutionProblem ? error.reason : error instanceof Error ? error.message : undefined;
   const unsupportedMarkup = reason === apimartExtMarkupError;
   return {
-    id: `${title}:${reason ?? ''}`,
-    title: unsupportedMarkup ? '当前模型不支持标注' : title,
+    reason, unsupportedMarkup,
     description: unsupportedMarkup
       ? 'APIMart 的 GPT Image 2.6 EXT 无法读取标注。请改用标准版或 OpenAI 官方渠道。'
       : reason || '未能获取具体原因，请重试。',
-    status: 'error',
   };
 }
 
@@ -38,20 +37,25 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
   const taskStore = useModelTaskStore();
   const execution = useWorkflowExecution(onImageGenerated);
   const { toasts, showToast, dismissToast, clearToasts } = useAnimatedToastStack({ limit: 4 });
+  const { show: showNotice } = useCanvasNotifications();
   const focusNode = useCallback((id: string) => {
     if (!getNodes().some(node => node.id === id)) return;
     const { x, y, width, height } = getNodesBounds([id]);
     setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     void setCenter(x + width / 2, y + height / 2, { zoom: .8, duration: 300 });
   }, [getNodes, getNodesBounds, setNodes, setCenter]);
-  const reportError = useCallback((id: string, error: unknown, title: string) => {
+  const reportError = useCallback((id: string, error: unknown, source: 'model' | 'selection') => {
     const node = getNode(id);
-    const toast = executionErrorToast(error, title);
-    if (node && isCanvasImageNode(node) && !taskStore.getSnapshot().some(task =>
-      task.nodeId === id && (task.state === 'Running' || task.state === 'Queued'))) {
-      taskStore.feedback.fail(id, 'image', node.data.label || 'Image', String(toast.description || title));
-    } else showToast(toast);
-  }, [getNode, taskStore, showToast]);
+    const { reason, unsupportedMarkup, description } = executionErrorDetails(error);
+    const inline = node && isCanvasImageNode(node) && !taskStore.getSnapshot().some(task =>
+      task.nodeId === id && (task.state === 'Running' || task.state === 'Queued'));
+    if (inline) taskStore.feedback.fail(id, 'image', node.data.label || 'Image', description);
+    if (unsupportedMarkup) showNotice({ kind: 'model-markup', description });
+    else if (source === 'model') showNotice({ kind: 'model-run', description });
+    else if (!inline) showToast({
+      id: `无法运行所选节点:${reason ?? ''}`, title: '无法运行所选节点', description, status: 'error',
+    });
+  }, [getNode, taskStore, showNotice, showToast]);
   const runImage = useCallback((ids: string[], existingImagesOnly = false) => {
     const node = ids.length === 1 ? getNode(ids[0]) : undefined;
     const quantity = (node && isSunburstNode(node) ? node.data.composer?.quantity : undefined) ?? taskStore.getRuns();
@@ -77,7 +81,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
         void runImage(ids);
         clearToasts();
       } catch (error) {
-        reportError(ids[0], error, '无法运行模型');
+        reportError(ids[0], error, 'model');
         if (error instanceof ExecutionProblem) focusNode(getNode(error.nodeId) ? error.nodeId : ids[0]);
       }
     };
@@ -104,7 +108,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
           if (!isModelNode(node)) return false;
           return Boolean(await runImage([id], true));
         } catch (error) {
-          reportError(id, error, '无法运行所选节点');
+          reportError(id, error, 'selection');
           return false;
         }
       }, selectedRuns);
@@ -124,11 +128,11 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { taskId: task.id, batchBinding: task.batchBinding } });
       clearToasts();
     } catch (error) {
-      const toast = executionErrorToast(error, '无法重试任务');
-      if (isCanvasImageNode(node)) taskStore.feedback.rejectRetry(task, String(toast.description));
-      else showToast(toast);
+      const { description, unsupportedMarkup } = executionErrorDetails(error);
+      if (isCanvasImageNode(node)) taskStore.feedback.rejectRetry(task, description);
+      showNotice({ kind: unsupportedMarkup ? 'model-markup' : 'model-retry', description });
     }
-  }, [getNodes, execution, clearToasts, taskStore, showToast]);
+  }, [getNodes, execution, clearToasts, taskStore, showNotice]);
   return <>
     <TaskManager onRetry={retryTask} onFocus={focusNode} />
     <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="top-center" placement="fixed"

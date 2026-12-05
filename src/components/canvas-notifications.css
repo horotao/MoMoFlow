@@ -1,0 +1,50 @@
+.canvas-notification-stack {
+  --canvas-notification-top: 28px;
+  /* BeUI's dark theme status colors, scoped to the notification stack. */
+  --destructive: oklch(62% 0.22 25);
+  --state-success-text: oklch(76.5% 0.177 163.223);
+  top: var(--canvas-notification-top);
+}
+
+body:has(.canvas-viewport-recovery, .canvas-selection-run-toast > li) .canvas-notification-stack {
+  --canvas-notification-top: 116px;
+}
+
+.canvas-notification-stack ol {
+  max-height: calc(100dvh - var(--canvas-notification-top) - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.canvas-notification-surface {
+  background-color: color-mix(in srgb, var(--card) 88%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.canvas-notification-row {
+  background-color: transparent;
+}
+
+.canvas-notification-action {
+  border-radius: 7px;
+}
+
+.canvas-notification-action[data-toast-action="primary"] {
+  background-color: color-mix(in srgb, var(--primary) 92%, var(--card));
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.canvas-notification-action[data-toast-action="primary"]:hover {
+  background-color: var(--primary);
+}
+
+.canvas-notification-action[data-toast-action="secondary"] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.canvas-notification-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

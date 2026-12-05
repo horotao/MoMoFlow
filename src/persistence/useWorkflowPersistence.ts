@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
-import { sameWorkflowSnapshot } from './sameWorkflowSnapshot';
+import { sameWorkflowContent, sameWorkflowSnapshot } from './sameWorkflowSnapshot';
 import { workflowSnapshot, WorkflowStorage, type Workflow } from './workflowStorage';
 
-export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workflow) {
+export type WorkflowSaveResult =
+  | { state: 'saved' }
+  | { state: 'failed'; message: string; retry: () => void }
+  | { state: 'clean' };
+
+export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workflow,
+  onSaveResult?: (result: WorkflowSaveResult) => void) {
   const [status, setStatus] = useState('已保存到此浏览器');
   const snapshot = useMemo(() => workflowSnapshot(workflow), [workflow]);
   const [error, setError] = useState('');
@@ -14,7 +20,14 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
   const assetOwner = useRef(Symbol('pending canvas save'));
   const saving = useRef<Promise<boolean> | null>(null);
   const dirty = useRef(false);
+  const failed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+
+  const clearFailure = useCallback(() => {
+    if (!failed.current) return;
+    failed.current = false;
+    onSaveResult?.({ state: 'clean' });
+  }, [onSaveResult]);
 
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
@@ -23,35 +36,46 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
       dirty.current = false;
       setError('');
       setStatus('已保存到此浏览器');
+      clearFailure();
       return Promise.resolve(true);
     }
     dirty.current = true;
     setStatus('正在保存…');
     const pending = (async () => {
+      let result: WorkflowSaveResult | undefined;
+      // A recovered save is worth announcing even when the failed write only
+      // changed the viewport. Routine viewport writes stay quiet.
+      let announce = failed.current;
       try {
         while (!sameWorkflowSnapshot(latest.current.snapshot, savedSnapshot.current)) {
           const next = latest.current;
           await storage.save(next.workflow);
+          if (onSaveResult && !announce) announce = !sameWorkflowContent(next.snapshot, savedSnapshot.current);
           // Advance only after commit. If undo or another edit happened during
           // the write, the loop persists that newer content before reporting saved.
           savedSnapshot.current = next.snapshot;
         }
         dirty.current = false;
+        failed.current = false;
         setError('');
         setStatus('已保存到此浏览器');
-        return true;
+        if (announce) result = { state: 'saved' };
       } catch (cause) {
-        setError(cause instanceof Error && cause.name === 'WorkflowConflictError' ? cause.message
+        const message = cause instanceof Error && cause.name === 'WorkflowConflictError' ? cause.message
           : cause instanceof Error && cause.name === 'QuotaExceededError'
           ? '浏览器存储空间不足，画布尚未保存。请释放空间后重试。'
-          : '画布尚未保存，请重试并保持页面打开。');
+          : '画布尚未保存，请重试并保持页面打开。';
+        failed.current = true;
+        setError(message);
         setStatus('保存失败');
-        return false;
+        result = { state: 'failed', message, retry: () => { void flush(); } };
       } finally { saving.current = null; }
+      if (result) onSaveResult?.(result);
+      return result?.state !== 'failed';
     })();
     saving.current = pending;
     return pending;
-  }, [storage]);
+  }, [clearFailure, onSaveResult, storage]);
 
   useLayoutEffect(() => {
     const previous = latest.current.snapshot;
@@ -63,11 +87,12 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
     if (!dirty.current) {
       setError('');
       setStatus('已保存到此浏览器');
+      clearFailure();
     } else if (!saving.current) {
       setStatus('等待保存…');
       timer.current = setTimeout(() => { void flush(); }, 250);
     }
-  }, [workflow, snapshot, flush]);
+  }, [workflow, snapshot, clearFailure, flush]);
 
   useLayoutEffect(() => {
     assetResources.adopt(assetOwner.current, nodeAssetUrls(workflow.nodes));

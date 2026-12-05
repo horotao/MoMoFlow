@@ -33,7 +33,7 @@ export type NodeMenuLocation = { id: string; screen: XYPosition };
 
 export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClose, onPaste, onError }: {
   node: AppNode; nodes: AppNode[]; edges: Edge[]; location: NodeMenuLocation | null; canvas: RefObject<HTMLDivElement>;
-  onClose: () => void; onPaste: (screen: XYPosition) => Promise<void>; onError: (message: string) => void;
+  onClose: () => void; onPaste: (screen: XYPosition) => Promise<void>; onError: (message: string, action: Action) => void;
 }) {
   const { setNodes, setEdges, deleteElements, updateNodeData } = useReactFlow<AppNode>();
   const store = useStoreApi();
@@ -107,7 +107,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
         }
       }
     } catch (error) {
-      onError(error instanceof Error && error.name !== 'NotAllowedError' ? error.message : '操作未完成，请检查浏览器的剪贴板权限后重试。');
+      onError(error instanceof Error && error.name !== 'NotAllowedError' ? error.message : '操作未完成，请检查浏览器的剪贴板权限后重试。', action);
     }
   }
 

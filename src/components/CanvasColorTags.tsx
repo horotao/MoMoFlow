@@ -7,6 +7,7 @@ import type { AppNode } from '../nodes/types';
 import { canvasDownloadContents } from '../nodes/canvasDownloads';
 import { downloadAssets } from '../nodes/fileMedia';
 import { ScrollArea } from './ui/scroll-area';
+import { useCanvasNotifications } from './CanvasNotificationsContext';
 import './canvas-color-tags.css';
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
@@ -30,7 +31,7 @@ export function CanvasColorTags({ nodes, active, onActiveChange, setNodes, onRes
   const [busy, setBusy] = useState(false);
   const downloading = useRef(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
-  const [error, setError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const expanded = hover || focused || open;
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, getServerReducedMotion);
   const transition = { duration: keyboard || reducedMotion ? 0 : 0.2, ease: 'easeOut' as const };
@@ -47,10 +48,13 @@ export function CanvasColorTags({ nodes, active, onActiveChange, setNodes, onRes
   async function download(color?: ColorTag) {
     if (downloading.current) return;
     const { assets, extraFiles } = canvasDownloadContents(tagged(color));
-    if (!assets.length && !extraFiles.length) { setError('这些标记节点还没有可下载的内容。'); return; }
-    downloading.current = true; setBusy(true); setError('');
+    if (!assets.length && !extraFiles.length) {
+      showNotice({ kind: 'tag-download', status: 'info', description: '这些标记节点还没有可下载的内容。' });
+      return;
+    }
+    downloading.current = true; setBusy(true); dismissNotice('tag-download');
     try { await downloadAssets(assets, { extraFiles, name: 'tagged.zip' }); }
-    catch { setError('标记内容下载失败，请重试。'); }
+    catch { showNotice({ kind: 'tag-download', status: 'error', description: '标记内容下载失败，请重试。' }); }
     finally { downloading.current = false; setBusy(false); }
   }
   if (!availableColors.length) return null;
@@ -101,6 +105,5 @@ export function CanvasColorTags({ nodes, active, onActiveChange, setNodes, onRes
         </Menu.Content></Menu.Portal>
       </Menu.Root>
     </div>
-    {error && <div className="color-tag-error" role="alert">{error}<button type="button" aria-label="关闭下载提示" onClick={() => setError('')}>×</button></div>}
   </Panel>;
 }
