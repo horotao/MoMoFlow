@@ -33,19 +33,17 @@ async function run() {
       throw new Error('Expected the Image, Text, Video, Audio, Export, Batch and Router menu entries');
     }
     const canvasActions = menu.querySelector('[role="group"][aria-label="画布操作"]');
-    if (open === openContextMenu) {
-      const actionItems = canvasActions ? Array.from(canvasActions.querySelectorAll('[role=menuitem]'), item => item.textContent ?? '') : [];
-      if (!menu.querySelector('[role="separator"]') || actionItems.length !== 3
-        || !actionItems[0].includes('导入') || !actionItems[1].includes('导出') || !actionItems[2].includes('粘贴')) {
-        throw new Error('Expected Import, Export and Paste actions on the blank canvas');
-      }
-    } else if (canvasActions) throw new Error('Dock menu should only offer node creation');
+    const actionItems = Array.from(canvasActions?.querySelectorAll('.flora-add-node-title') ?? [], item => item.textContent);
+    const expectedActions = open === openContextMenu ? '导入,导出,粘贴' : '导入,导出';
+    if (menu.querySelectorAll('[role="separator"]').length !== 2 || actionItems.join(',') !== expectedActions) {
+      throw new Error(`Expected canvas actions ${expectedActions}, got ${actionItems.join(',')}`);
+    }
     menu.querySelector<HTMLButtonElement>(`[data-type="${type}"] [role=menuitem]`)!.click();
     await element(`.react-flow__node-${type === 'image' ? 'sunburst' : type}`);
     await new Promise(requestAnimationFrame);
   }
   if (document.querySelectorAll('.react-flow__node').length !== 7) throw new Error('Node creation failed');
   result.dataset.result = 'passed';
-  result.textContent = 'PASS · 七种节点可创建，空白画布右键另含导入与粘贴分组';
+  result.textContent = 'PASS · 七种节点可创建，侧栏和右键均有导入与导出，右键另有粘贴';
 }
 void run().catch(error => { result.dataset.result = 'failed'; result.textContent = String(error); });

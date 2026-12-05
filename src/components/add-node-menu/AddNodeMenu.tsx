@@ -13,8 +13,10 @@ export interface AddNodeMenuProps {
   onSelect: (request: AddNodeRequest) => void;
   canvasActions?: {
     import: () => void;
-    paste: () => void;
-    pasteData: (clipboard: DataTransfer) => boolean;
+    paste?: {
+      run: () => void;
+      fromData: (clipboard: DataTransfer) => boolean;
+    };
   };
   onClose: (restoreFocus: boolean) => void;
   /** Excludes the opener from outside-click dismissal. The host restores its focus. */
@@ -58,7 +60,8 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   const rows = addNodeEntries
     .filter(entry => !allowedTypes || allowedTypes.includes(entry.type)).map(entry => ({ ...entry, quantity: allowQuantity }));
   const term = query.trim().toLowerCase();
-  const actions = canvasActions ? canvasEntries.filter(entry => (entry.type + entry.label + entry.description).toLowerCase().includes(term)) : [];
+  const actions = canvasEntries.filter(entry => canvasActions?.[entry.type]
+    && (entry.type + entry.label + entry.description).toLowerCase().includes(term));
   const filtered = rows.filter(entry => `${entry.type} ${entry.label} ${entry.description}`.toLowerCase().includes(term));
   const exportInActions = Boolean(canvasActions);
   const isUtilityNode = (type: AddNodeType) => type === 'batch' || type === 'router';
@@ -108,9 +111,10 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     onClose(true);
   }
   function selectAction(action: typeof canvasEntries[number]['type']) {
-    if (!canvasActions) return;
+    const run = action === 'paste' ? canvasActions?.paste?.run : canvasActions?.import;
+    if (!run) return;
     onClose(true);
-    canvasActions[action]();
+    run();
   }
   function changeQuantity(type: AddNodeType, value: number) {
     setCounts(current => ({ ...current, [type]: String(Math.max(1, Math.min(20, value))) }));
@@ -165,7 +169,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     onPointerDown={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} onWheel={event => event.stopPropagation()}
     onPaste={event => {
       if (event.target instanceof HTMLInputElement && event.target !== search.current) return;
-      if (canvasActions?.pasteData(event.clipboardData)) {
+      if (canvasActions?.paste?.fromData(event.clipboardData)) {
         event.preventDefault();
         event.stopPropagation();
         onClose(true);
@@ -177,7 +181,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
       if (event.key === 'Escape') { event.preventDefault(); onClose(true); return; }
       const input = event.target instanceof HTMLInputElement ? event.target : null;
       if (input?.getAttribute('role') === 'spinbutton') return;
-      if (!input && canvasActions && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v') {
+      if (!input && canvasActions?.paste && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v') {
         event.preventDefault(); selectAction('paste'); return;
       }
       if (!event.metaKey && !event.ctrlKey && !event.altKey) {

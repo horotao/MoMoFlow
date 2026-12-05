@@ -165,8 +165,8 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     setMenuGeneration(generation => generation + 1);
     setPendingNodeMenu(menu);
   }, []);
-  const paneMenu = pendingNodeMenu && 'origin' in pendingNodeMenu && pendingNodeMenu.origin === 'pane' ? pendingNodeMenu : null;
-  const dockMenu = pendingNodeMenu && 'origin' in pendingNodeMenu && pendingNodeMenu.origin === 'dock';
+  const canvasMenu = pendingNodeMenu && 'origin' in pendingNodeMenu ? pendingNodeMenu : null;
+  const dockMenu = canvasMenu?.origin === 'dock';
   const importPicker = useRef<HTMLInputElement>(null);
   const importPosition = useRef<XYPosition | null>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
@@ -743,14 +743,16 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       {pendingNodeMenu && <AddNodeMenu key={menuGeneration} position={pendingNodeMenu.screen}
         allowedTypes={selectionMenu ? selectionConnectionChoices(nodes, selectionMenu.sourceIds, edges).map(choice => choice.itemId)
           : 'nodeId' in pendingNodeMenu ? connectionChoices(pendingNodeMenu, nodes, edges).map(choice => choice.itemId) : undefined}
-        canvasActions={paneMenu ? {
-          import: () => { importPosition.current = paneMenu.position; importPicker.current?.click(); },
-          paste: () => { void pasteAtMenu(paneMenu.position).catch(error => showNotice({
-            kind: 'node-paste',
-            description: error instanceof Error && error.name !== 'NotAllowedError'
-              ? error.message : '无法读取剪贴板，请在画布上使用粘贴快捷键。',
-          })); },
-          pasteData: clipboard => pasteClipboardData(clipboard, paneMenu.position, true),
+        canvasActions={canvasMenu ? {
+          import: () => { importPosition.current = canvasMenu.position; importPicker.current?.click(); },
+          paste: canvasMenu.origin === 'pane' ? {
+            run: () => { void pasteAtMenu(canvasMenu.position).catch(error => showNotice({
+              kind: 'node-paste',
+              description: error instanceof Error && error.name !== 'NotAllowedError'
+                ? error.message : '无法读取剪贴板，请在画布上使用粘贴快捷键。',
+            })); },
+            fromData: clipboard => pasteClipboardData(clipboard, canvasMenu.position, true),
+          } : undefined,
         } : undefined}
         triggerRef={dockMenu ? addTrigger : undefined}
         allowQuantity={!('direction' in pendingNodeMenu) || pendingNodeMenu.direction === 'source'}

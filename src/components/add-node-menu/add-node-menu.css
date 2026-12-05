@@ -8,6 +8,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   --menu-inner-blur: blur(40px);
+  --menu-option-fill: #fafaf223;
   backdrop-filter: blur(var(--blur-md));
   -webkit-backdrop-filter: blur(var(--blur-md));
   box-shadow: var(--shadow-overlay);
@@ -53,16 +54,16 @@
   padding: 8px 8px 8px 12px; border-radius: var(--radius-md); text-align: left;
 }
 .flora-add-node-action:has(.flora-add-node-description) { min-height: 48px; }
-.flora-add-node-action:is(:hover, :focus-visible) { background: var(--accent); }
+.flora-add-node-action:is(:hover, :focus-visible) { background: var(--menu-option-fill); }
 .flora-add-node-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding-right: 8px; border-radius: var(--radius-md); }
-.flora-add-node-row:hover, .flora-add-node-row:focus-within { background: var(--accent); }
+.flora-add-node-row:hover, .flora-add-node-row:focus-within { background: var(--menu-option-fill); }
 .flora-add-node-row .flora-add-node-item { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 48px; padding: 6px 0 6px 12px; border-radius: var(--radius-md); text-align: left; }
-.flora-add-node-badge { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); background: var(--accent); backdrop-filter: var(--menu-inner-blur); }
+.flora-add-node-badge { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); background: var(--menu-option-fill); backdrop-filter: var(--menu-inner-blur); }
 .flora-add-node-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .flora-add-node-title { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .flora-add-node-new { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--success); }
 .flora-add-node-description { overflow: hidden; color: var(--foreground-subtle); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-overflow: ellipsis; white-space: nowrap; }
-.flora-add-node-menu .flora-add-node-shortcut { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-xs); color: var(--muted-foreground); background: var(--accent); font-family: var(--font-mono-ui); font-size: var(--type-mono-size); font-weight: var(--font-weight-medium); line-height: 1; user-select: none; }
+.flora-add-node-menu .flora-add-node-shortcut { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 6px; color: var(--muted-foreground); background: var(--accent); font-family: var(--font-mono-ui); font-size: var(--type-mono-size); font-weight: var(--font-weight-medium); line-height: 1; user-select: none; }
 .flora-add-node-quantity { display: none; flex: none; align-items: center; gap: 2px; height: var(--control-md); padding: 0 4px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--background) 52%, transparent); }
 .flora-add-node-row:is(:hover, :focus-within) .flora-add-node-replaceable { display: none; }
 .flora-add-node-row:is(:hover, :focus-within) .flora-add-node-quantity { display: flex; }
