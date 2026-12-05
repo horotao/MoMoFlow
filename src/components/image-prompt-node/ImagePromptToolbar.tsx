@@ -9,6 +9,7 @@ import { defaultPinnedImageModelIds, imagePromptModels, inpaintModels, defaultIm
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { Zap } from 'lucide-react';
 import { ImageToolsMenu } from './ImageToolsMenu';
+import type { ImageGridMode, ImageGridSize } from '../../nodes/imageGridSplit';
 import './image-prompt-toolbar.css';
 
 function stopToolbarNavigation(event: KeyboardEvent<HTMLDivElement>) {
@@ -40,6 +41,7 @@ export interface ImagePromptToolbarProps {
   onToolsClick?: () => void;
   onCrop?: () => void;
   onDraw?: () => void;
+  onSplitGrid?: (size: ImageGridSize, mode: ImageGridMode) => void;
   onRemoveBackground?: () => void;
   onOutpaint?: () => void;
   outpaintActive?: boolean;
@@ -64,7 +66,7 @@ export function ImagePromptToolbar({
   pinnedModels, onPinnedModelsChange, onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
   className = '',
   textModelPicker, textHasOutput = false,
-  onCrop, onDraw, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, drawActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
+  onCrop, onDraw, onSplitGrid, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, drawActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
 }: ImagePromptToolbarProps) {
   const [selection, setSelection] = useControllableValue(modelSelection, defaultModelSelection, onModelSelectionChange);
   const [aspectRatio, setAspectRatio] = useControllableValue(aspectRatioValue, defaultAspectRatio, onAspectRatioChange);
@@ -106,7 +108,7 @@ export function ImagePromptToolbar({
     }
   }, [locked, hidden, menuOpen, aspectMenuOpen, closeMenu, closeAspectMenu]);
   if (hidden) return null;
-  const imageTools = <ImageToolsMenu onCrop={onCrop} onDraw={onDraw} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint} onOutpaint={onOutpaint}
+  const imageTools = <ImageToolsMenu onCrop={onCrop} onDraw={onDraw} onSplitGrid={onSplitGrid} onRemoveBackground={onRemoveBackground} onInpaint={onInpaint} onOutpaint={onOutpaint}
     active={outpaintActive ? 'outpaint' : cropActive ? 'crop' : drawActive ? 'draw' : inpaintActive ? 'inpaint' : removeBackgroundActive ? 'remove-background' : undefined} disabled={locked || cropDisabled} />;
   const modelPicker = <><NodeToolbarTooltip label="选择图像模型"><button ref={trigger} type="button" className="image-node-toolbar-label" aria-label={`选择图像模型：${label}`} aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} disabled={locked}
     onClick={() => { onModelClick?.(); if (menuOpen) closeMenu(); else openModelMenu(); }}

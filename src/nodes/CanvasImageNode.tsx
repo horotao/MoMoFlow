@@ -32,6 +32,7 @@ import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
+import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import { enhanceImagePrompt } from './imagePromptEnhance';
@@ -157,6 +158,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const draw = useCanvasImageDraw(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
   const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active);
+  const gridSplit = useCanvasImageGridSplit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
   usePublishVisibleImage(id, active);
@@ -244,7 +246,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
+    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
@@ -307,6 +309,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         className: 'nodrag nopan', ...controls, ...(maskedEdit.inpainting ? maskedEdit.controls : {}), hidden: toolbarHidden, downloadDisabled: !active,
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !active || replacing || activeTasks.length > 0,
         onDraw: draw.open, drawActive: draw.active,
+        onSplitGrid: gridSplit.onSplit,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting || Boolean(inpaintInput),

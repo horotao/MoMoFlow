@@ -6,6 +6,7 @@ import { canvasImageSize } from './canvasImageGeometry';
 import { downloadAsset } from './fileMedia';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
+import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import type { FileAsset } from './types';
@@ -24,11 +25,12 @@ export function ImportedCanvasImage({ id, asset, chrome }: { id: string; asset?:
   const draw = useCanvasImageDraw(id, asset, Boolean(frame.locked) || replacing || crop.active);
   const maskedEdit = useCanvasMaskedImageEdit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active);
+  const gridSplit = useCanvasImageGridSplit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
 
   return <div className="canvas-image-mount" style={maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize('auto', asset)}>
-    <ImagePromptNode {...frame} assetKind="image" className="canvas-imported-image" editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : undefined)}
+    <ImagePromptNode {...frame} assetKind="image" className="canvas-imported-image" editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : undefined)}
       result={asset && <img src={asset.url} alt={asset.name} />}
       resultOverlay={removeBackground.overlay}
       onPreviewImage={asset ? () => setPreviewOpen(true) : undefined}
@@ -37,6 +39,7 @@ export function ImportedCanvasImage({ id, asset, chrome }: { id: string; asset?:
         className: 'nodrag nopan', ...(maskedEdit.inpainting ? maskedEdit.controls : {}), hidden: toolbarHidden, locked: frame.locked,
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !asset || replacing,
         onDraw: draw.open, drawActive: draw.active,
+        onSplitGrid: gridSplit.onSplit,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting,
