@@ -63,7 +63,7 @@ function Swap({
 
 export interface ToastBodyProps {
   toast: AnimatedToast;
-  /** The one-line pill: icon, title and a count of the others. No details. */
+  /** The compact pill: icon, title, count and optional inline actions. */
   compact?: boolean;
   /** How many other toasts are waiting, shown as +N. */
   others?: number;
@@ -96,7 +96,32 @@ export function ToastBody({
   const icon = icons?.[status] ?? toast.icon ?? <Icon className="h-3.5 w-3.5" />;
   const canDismiss = toast.dismissible !== false && Boolean(onDismiss);
   const hasActions = Boolean(toast.action || toast.secondaryAction);
-  const details = !compact && Boolean(toast.description || hasActions);
+  const inlineActions = hasActions && toast.actionPlacement === "inline";
+  const details = !compact && Boolean(toast.description || (hasActions && !inlineActions));
+
+  const actions = hasActions ? (
+    <div data-toast-actions={inlineActions ? "inline" : undefined} className={cn("flex", inlineActions
+      ? "ml-auto shrink-0 items-center gap-2.5 pl-1 max-[420px]:gap-1.5 max-[420px]:pl-0"
+      : "mt-2 flex-wrap gap-2")}>
+      {([["primary", toast.action], ["secondary", toast.secondaryAction]] as const).map(([priority, action]) =>
+        action ? (
+          <button
+            key={priority}
+            type="button"
+            data-toast-action={priority}
+            onClick={() => action.onClick(toast)}
+            className={cn(
+              "inline-flex h-7 items-center rounded-full bg-foreground/[0.06] text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.1]",
+              inlineActions ? "h-8 whitespace-nowrap px-3 max-[420px]:px-2" : "px-3",
+              classNames?.action,
+            )}
+          >
+            {action.label}
+          </button>
+        ) : null
+      )}
+    </div>
+  ) : null;
 
   const chip = (
     <span
@@ -127,7 +152,10 @@ export function ToastBody({
   if (compact) {
     return (
       // At least the 40px pill; a long title grows it to two lines.
-      <div className="flex min-h-10 items-center gap-2 py-1.5 pr-3 pl-1.5">
+      <div className={cn(
+        "flex min-h-10 items-center gap-2 py-1.5 pr-3 pl-1.5",
+        inlineActions && "min-h-12 max-w-[calc(100vw-2rem)] gap-3 py-2 pl-3 pr-2 max-[420px]:gap-2 max-[420px]:pl-2",
+      )}>
         {chip}
         <span className={cn("relative min-w-0 max-w-[15rem] text-sm font-medium leading-5 text-foreground", classNames?.title)}>
           {/* The clamp sits on the block that holds the text: set on the outer
@@ -138,12 +166,16 @@ export function ToastBody({
           </Swap>
         </span>
         {count}
+        {inlineActions ? actions : null}
       </div>
     );
   }
 
   return (
-    <div className={cn("flex gap-3 p-3", details ? "items-start" : "items-center")}>
+    <div className={cn(
+      "flex gap-3 p-3",
+      details ? "items-start" : "items-center",
+    )}>
       {chip}
       <div className={cn("relative min-w-0 flex-1", classNames?.content)}>
         {/* The count rides the title line, so the description keeps the full
@@ -171,27 +203,9 @@ export function ToastBody({
             </Swap>
           </div>
         ) : null}
-        {hasActions ? (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {([["primary", toast.action], ["secondary", toast.secondaryAction]] as const).map(([priority, action]) =>
-              action ? (
-                <button
-                  key={priority}
-                  type="button"
-                  data-toast-action={priority}
-                  onClick={() => action.onClick(toast)}
-                  className={cn(
-                    "inline-flex h-7 items-center rounded-full bg-foreground/[0.06] px-3 text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.1]",
-                    classNames?.action,
-                  )}
-                >
-                  {action.label}
-                </button>
-              ) : null
-            )}
-          </div>
-        ) : null}
+        {inlineActions ? null : actions}
       </div>
+      {inlineActions ? actions : null}
       {canDismiss ? (
         <button
           type="button"

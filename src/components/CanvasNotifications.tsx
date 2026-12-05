@@ -9,10 +9,16 @@ const noticeAppearance = {
   'model-markup': { title: '当前模型不支持标注', status: 'error' },
   'model-retry': { title: '无法重试任务', status: 'error' },
   'save-failed': { title: '画布保存失败', status: 'error', duration: 0 },
-  saved: { title: '画布已保存', description: '已保存到此浏览器。', status: 'success' },
   'media-import': { title: '媒体导入失败', status: 'error', duration: 0 },
   'node-paste': { title: '粘贴节点失败', status: 'error', duration: 0 },
+  'node-copy': { title: '复制节点失败', status: 'error', duration: 0 },
+  'node-copy-png': { title: '复制 PNG 失败', status: 'error', duration: 0 },
+  'node-download': { title: '下载失败', status: 'error', duration: 0 },
   'tag-download': { title: '颜色标记下载提示', status: 'info', duration: 0 },
+  'viewport-recovery': {
+    title: '画布内容已移出视野', status: 'info', duration: 0, dismissible: false,
+    titleOnly: true, actionPlacement: 'inline',
+  },
 } satisfies Record<CanvasNotice['kind'], ToastInput>;
 
 const stackLimit = Object.keys(noticeAppearance).length;
@@ -24,25 +30,24 @@ const classNames = {
   action: 'canvas-notification-action',
 };
 
-function noticeId(kind: CanvasNotice['kind']) {
-  // Success replaces the save failure in place, including its action buttons.
-  return kind === 'saved' ? 'save-failed' : kind;
-}
-
 export function CanvasNotificationsProvider({ children }: { children: ReactNode }) {
   const { toasts, showToast, dismissToast, pause, resume } = useAnimatedToastStack({ limit: stackLimit });
-  const dismiss = useCallback((kind: CanvasNotice['kind']) => dismissToast(noticeId(kind)), [dismissToast]);
   const show = useCallback((notice: CanvasNotice) => {
-    const toast: ToastInput = { ...noticeAppearance[notice.kind], id: noticeId(notice.kind) };
+    const toast: ToastInput = { ...noticeAppearance[notice.kind], id: notice.kind };
     if ('description' in notice) toast.description = notice.description;
     if (notice.kind === 'tag-download') toast.status = notice.status;
+    if (notice.kind === 'node-download' && notice.isImage) toast.title = '下载图片失败';
     if (notice.kind === 'save-failed') {
       toast.action = { label: '重试保存', onClick: notice.retry };
-      toast.secondaryAction = { label: '稍后', onClick: () => dismiss('save-failed') };
+      toast.secondaryAction = { label: '稍后', onClick: () => dismissToast('save-failed') };
+    }
+    if (notice.kind === 'viewport-recovery') {
+      toast.action = { label: '重置视图', onClick: notice.reset };
+      toast.secondaryAction = { label: '适应画布', onClick: notice.fit };
     }
     showToast(toast);
-  }, [dismiss, showToast]);
-  const actions = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  }, [dismissToast, showToast]);
+  const actions = useMemo(() => ({ show, dismiss: dismissToast }), [show, dismissToast]);
 
   return <CanvasNotificationsContext.Provider value={actions}>
     {children}

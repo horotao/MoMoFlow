@@ -1,8 +1,7 @@
-import { Panel, useOnViewportChange, useReactFlow, useStore, useStoreApi, type ReactFlowState } from '@xyflow/react';
-import { Info } from 'lucide-react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { useOnViewportChange, useReactFlow, useStore, useStoreApi, type ReactFlowState } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { canvasMaxZoom, canvasMinZoom, type ZoomTarget } from './CanvasNavigation';
+import { useCanvasNotifications } from './CanvasNotificationsContext';
 import {
   areAllNodesOutsideViewport,
   computeFitViewport,
@@ -13,11 +12,8 @@ import {
   type CanvasViewportState,
   type ViewportRectNode,
 } from './viewportRecoveryGeometry';
-import './CanvasViewportRecovery.css';
-
 const DEFAULT_NODE_WIDTH = 240;
 const DEFAULT_NODE_HEIGHT = 180;
-const BANNER_ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
 function collectViewportNodes(nodeLookup: ReactFlowState['nodeLookup']): ViewportRectNode[] {
   const rects: ViewportRectNode[] = [];
@@ -53,6 +49,7 @@ export function CanvasViewportRecovery({
   const allNodesOutside = useStore(selectAllNodesOutside);
   const store = useStoreApi();
   const { getViewport, setViewport } = useReactFlow();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const flight = useRef<{ started: number; moving: boolean } | null>(null);
@@ -161,74 +158,11 @@ export function CanvasViewportRecovery({
   }, [flyToViewport, store]);
 
   const showBanner = allNodesOutside && !bannerDismissed;
+  useEffect(() => {
+    if (!showBanner) return;
+    showNotice({ kind: 'viewport-recovery', reset: handleResetView, fit: handleZoomToFit });
+    return () => dismissNotice('viewport-recovery');
+  }, [showBanner, showNotice, dismissNotice, handleResetView, handleZoomToFit]);
 
-  return (
-    <Panel
-      position="top-center"
-      className="canvas-viewport-recovery-panel nodrag nopan nowheel"
-      role="region"
-      aria-label="恢复画布视图"
-    >
-      {/* Keep full 350ms slide+fade exit even when prefers-reduced-motion: reduce is active */}
-      <MotionConfig reducedMotion="never">
-        <AnimatePresence>
-          {showBanner && (
-            <motion.div
-              key="canvas-viewport-recovery"
-              role="status"
-              aria-live="polite"
-              className="canvas-viewport-recovery"
-              initial={{ opacity: 0, y: -10, scale: 0.975 }}
-              animate={{
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                transition: {
-                  duration: 0.22,
-                  ease: BANNER_ENTER_EASE,
-                },
-              }}
-              exit={{
-                opacity: 0,
-                y: '-100%',
-                pointerEvents: 'none',
-                transition: {
-                  duration: RECOVERY_BANNER_EXIT_DURATION_MS / 1000,
-                  ease: 'easeOut',
-                },
-              }}
-            >
-              <div className="canvas-viewport-recovery-status">
-                <Info
-                  className="canvas-viewport-recovery-icon"
-                  size={16}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <span>画布内容已移出视野</span>
-              </div>
-
-              <span className="canvas-viewport-recovery-divider" aria-hidden="true" />
-
-              <button
-                type="button"
-                className="canvas-viewport-recovery-btn canvas-viewport-recovery-btn--ghost"
-                onClick={handleResetView}
-              >
-                <span>重置视图</span>
-              </button>
-
-              <button
-                type="button"
-                className="canvas-viewport-recovery-btn canvas-viewport-recovery-btn--outlined"
-                onClick={handleZoomToFit}
-              >
-                <span>适应画布</span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </MotionConfig>
-    </Panel>
-  );
+  return null;
 }

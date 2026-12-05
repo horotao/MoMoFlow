@@ -32,6 +32,10 @@ export type AnimatedToast = {
   action?: AnimatedToastAction;
   /** Optional alternative beside the primary action. */
   secondaryAction?: AnimatedToastAction;
+  /** Show the compact pill when the stack is collapsed. */
+  titleOnly?: boolean;
+  /** Place actions beside the title, including in the compact pill. */
+  actionPlacement?: "inline";
   /** Time before the toast closes, in ms; 0 keeps it open. Default: the stack's `defaultDuration` */
   duration?: number;
   /** Set to false to hide the close button. Default: true */

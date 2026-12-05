@@ -1,6 +1,6 @@
 // BeUI Animated Toast Stack, MIT (see licenses/beui.txt).
 import { AnimatePresence, motion, type PanInfo, useReducedMotion } from "motion/react";
-import { forwardRef, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EASE_OUT } from "./ease";
 import { cn } from "@/lib/utils";
@@ -73,9 +73,14 @@ const DOT = 40;
 // One radius, never animated: the browser clamps it to half the height, so
 // the dot, the pill and the card all fall out of the size spring.
 const RADIUS = 20;
+const SURFACE_STYLE = {
+  borderRadius: "var(--beui-toast-radius, var(--beui-toast-default-radius))",
+  "--beui-toast-default-radius": `${RADIUS}px`,
+} as CSSProperties;
 // The card and the open list share one width, so swapping between them only
 // moves the height.
 const CARD = "w-[22rem] max-w-[calc(100vw-2rem)]";
+const INLINE_ACTION_CARD = "w-[24rem] max-w-[calc(100vw-2rem)]";
 // Closing waits a beat, so a shell resizing under the pointer never flaps.
 const COLLAPSE_DELAY = 120;
 // The island's size spring. Less bounce than SPRING_MORPH: a toast resizes
@@ -228,7 +233,7 @@ function Island({
   const others = toasts.length - 1;
   const fromBottom = position.startsWith("bottom");
   const edge = fromBottom ? 1 : -1;
-  const compact = !newest.description && !newest.action && !newest.secondaryAction && !renderToast;
+  const compact = !renderToast && (newest.titleOnly || (!newest.description && !newest.action && !newest.secondaryAction));
   const canSwipe = newest.dismissible !== false && Boolean(onDismiss);
 
   // The island opens into the full list while it is hovered or focused, or
@@ -268,6 +273,9 @@ function Island({
   }, [tapped]);
 
   const ordered = fromBottom ? toasts : [...toasts].reverse();
+  const rows = open ? ordered : [newest];
+  const hasInlineActions = rows.some(toast => toast.actionPlacement === "inline");
+  const cardWidth = hasInlineActions ? INLINE_ACTION_CARD : CARD;
   const rowTransition = reduce ? FADE : CONTENT_IN;
   const shellTransition = reduce
     ? { width: { duration: 0 }, height: { duration: 0 }, default: { duration: 0.15, ease: EASE_OUT } }
@@ -347,13 +355,14 @@ function Island({
         setTapped(false);
         (document.activeElement as HTMLElement | null)?.blur();
       }}
-      style={{ borderRadius: RADIUS }}
+      style={SURFACE_STYLE}
       className={cn(
         // A ring, not a border: the shell's box stays exactly the content's
         // size, so leaving content is pinned where it was drawn.
         "pointer-events-auto relative flex touch-pan-y overflow-hidden bg-card text-foreground shadow-[0_8px_24px_-8px_rgb(0_0_0/0.16)] ring-1 ring-border outline-none",
         "focus-visible:ring-2 focus-visible:ring-ring",
         PIN_CLASS[position],
+        hasInlineActions && "shrink-0",
         classNames?.surface,
       )}
     >
@@ -365,10 +374,10 @@ function Island({
             // The card and the open list are one stack: the newest toast's row
             // stays mounted while the others fade in around it, so opening
             // never redraws the text that is already on screen.
-            <Slot key="stack" fromBottom={fromBottom} origin={origin} reduce={reduce} className={CARD}>
+            <Slot key="stack" fromBottom={fromBottom} origin={origin} reduce={reduce} className={cardWidth}>
               <ol className="relative divide-y divide-border">
                 <AnimatePresence initial={false} mode="popLayout" anchorY={anchorY} onExitComplete={syncFocusAfterExit}>
-                  {(open ? ordered : [newest]).map((toast) => (
+                  {rows.map((toast) => (
                     <Row
                       key={toast.id}
                       toast={toast}

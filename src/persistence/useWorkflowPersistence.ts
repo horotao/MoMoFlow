@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
-import { sameWorkflowContent, sameWorkflowSnapshot } from './sameWorkflowSnapshot';
+import { sameWorkflowSnapshot } from './sameWorkflowSnapshot';
 import { workflowSnapshot, WorkflowStorage, type Workflow } from './workflowStorage';
 
 export type WorkflowSaveResult =
-  | { state: 'saved' }
   | { state: 'failed'; message: string; retry: () => void }
   | { state: 'clean' };
 
@@ -42,24 +41,18 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
     dirty.current = true;
     setStatus('正在保存…');
     const pending = (async () => {
-      let result: WorkflowSaveResult | undefined;
-      // A recovered save is worth announcing even when the failed write only
-      // changed the viewport. Routine viewport writes stay quiet.
-      let announce = failed.current;
+      let failure: Extract<WorkflowSaveResult, { state: 'failed' }> | undefined;
       try {
         while (!sameWorkflowSnapshot(latest.current.snapshot, savedSnapshot.current)) {
           const next = latest.current;
           await storage.save(next.workflow);
-          if (onSaveResult && !announce) announce = !sameWorkflowContent(next.snapshot, savedSnapshot.current);
           // Advance only after commit. If undo or another edit happened during
           // the write, the loop persists that newer content before reporting saved.
           savedSnapshot.current = next.snapshot;
         }
         dirty.current = false;
-        failed.current = false;
         setError('');
         setStatus('已保存到此浏览器');
-        if (announce) result = { state: 'saved' };
       } catch (cause) {
         const message = cause instanceof Error && cause.name === 'WorkflowConflictError' ? cause.message
           : cause instanceof Error && cause.name === 'QuotaExceededError'
@@ -68,10 +61,14 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
         failed.current = true;
         setError(message);
         setStatus('保存失败');
-        result = { state: 'failed', message, retry: () => { void flush(); } };
+        failure = { state: 'failed', message, retry: () => { void flush(); } };
       } finally { saving.current = null; }
-      if (result) onSaveResult?.(result);
-      return result?.state !== 'failed';
+      if (failure) {
+        onSaveResult?.(failure);
+        return false;
+      }
+      clearFailure();
+      return true;
     })();
     saving.current = pending;
     return pending;

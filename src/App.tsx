@@ -75,7 +75,7 @@ import { DescriberPanel } from './components/DescriberPanel';
 import { ModelTasksProvider } from './components/ModelTasksProvider';
 import { CanvasHistoryContext, useCanvasHistory } from './components/useCanvasHistory';
 import { initialNodes, nodeTypes } from './nodes';
-import { isCanvasGroup, isCanvasRouter, isNodeLocked, type AppNode } from './nodes/types';
+import { isCanvasGroup, isCanvasImageNode, isCanvasRouter, isNodeLocked, type AppNode } from './nodes/types';
 import { initialEdges, edgeTypes } from './edges';
 import { ConnectionLine } from './edges/ConnectionLine';
 import { useConnectionGesture } from './edges/useConnectionGesture';
@@ -140,7 +140,6 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const workflow = useMemo(() => ({ nodes, edges, viewport, colorMode }), [nodes, edges, viewport, colorMode]);
   const onSaveResult = useCallback((result: WorkflowSaveResult) => {
     if (result.state === 'failed') showNotice({ kind: 'save-failed', description: result.message, retry: result.retry });
-    else if (result.state === 'saved') showNotice({ kind: 'saved' });
     else dismissNotice('save-failed');
   }, [showNotice, dismissNotice]);
   const persistence = useWorkflowPersistence(storage, workflow, onSaveResult);
@@ -727,6 +726,9 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         location={actionMenu?.id === actionNode.id ? actionMenu : null} onClose={() => setActionMenu(null)}
         onError={(message, action) => {
           if (action === 'paste') showNotice({ kind: 'node-paste', description: message });
+          else if (action === 'copy') showNotice({ kind: 'node-copy', description: message });
+          else if (action === 'png') showNotice({ kind: 'node-copy-png', description: message });
+          else if (action === 'download') showNotice({ kind: 'node-download', description: message, isImage: isCanvasImageNode(actionNode) });
           else setNodeActionError(message);
         }} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
       <input ref={importPicker} type="file" accept="image/*,video/mp4,.mp4" multiple hidden aria-label="导入图片或 MP4 视频"
