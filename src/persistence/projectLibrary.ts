@@ -313,6 +313,29 @@ export class ProjectLibrary {
     };
   }
 
+  async createFolderAndMove(projectId: string, name: string) {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error('请输入文件夹名称。');
+    const db = await this.open();
+    // Read the latest folder list and commit both changes together, even across tabs.
+    const transaction = db.transaction(['projects', 'preferences'], 'readwrite');
+    const done = completed(transaction);
+    const projects = transaction.objectStore('projects');
+    const preferences = transaction.objectStore('preferences');
+    const projectRequest = projects.get(projectId);
+    const foldersRequest = preferences.get('folders');
+    foldersRequest.onsuccess = () => {
+      const project = projectRequest.result as CanvasProject | undefined;
+      if (!project || project.deletedAt) return;
+      const folders = (foldersRequest.result ?? []) as ProjectFolder[];
+      const folder = { id: crypto.randomUUID(), name: trimmed, createdAt: Date.now() };
+      preferences.put([...folders, folder], 'folders');
+      projects.put({ ...project, folderId: folder.id });
+    };
+    await done;
+    if (!projectRequest.result || projectRequest.result.deletedAt) throw new Error('项目已不存在。');
+  }
+
   async saveFolders(folders: ProjectFolder[]) {
     const db = await this.open();
     const transaction = db.transaction('preferences', 'readwrite');

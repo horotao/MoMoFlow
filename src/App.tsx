@@ -84,7 +84,8 @@ import { useWorkflowPersistence } from './persistence/useWorkflowPersistence';
 import { ProjectLibrary, type CanvasProject } from './persistence/projectLibrary';
 import { ProjectNameContext } from './components/ProjectNameContext';
 import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
-import { CanvasProjectHeader } from './components/CanvasProjectHeader';
+import { FolderDialog } from './components/projects/FolderDialog';
+import { CanvasProjectHeader, type CanvasProjectActions } from './components/CanvasProjectHeader';
 import { ProjectsPage } from './components/projects/ProjectsPage';
 
 const defaultEdgeOptions = { type: 'default' };
@@ -92,16 +93,11 @@ const canvasDeleteKeys = ['Backspace', 'Delete'];
 const panButtons = { select: [1, 2], hand: [0, 1, 2] };
 type PendingNodeMenu = PendingConnection | SelectionConnectionMenu | (Pick<PendingConnection, 'screen' | 'position'> & { origin: 'pane' | 'dock'; keyboard?: boolean });
 
-type ProjectSession = {
-  project: CanvasProject;
-  projects: CanvasProject[];
-  refresh: (workflow: Workflow) => Promise<void>;
-  open: (project: CanvasProject, workflow: Workflow) => Promise<void>;
+type ProjectSession = Omit<CanvasProjectActions, 'create' | 'duplicate' | 'goHome'> & {
   create: (workflow: Workflow) => Promise<void>;
-  rename: (name: string) => Promise<void>;
+  duplicate: (workflow: Workflow) => Promise<void>;
+  goHome: (workflow: Workflow) => Promise<void>;
   autoName: (prompt: string) => Promise<void>;
-  remove: (project: CanvasProject, workflow: Workflow) => Promise<void>;
-  goHome?: (workflow: Workflow) => Promise<void>;
 };
 
 export function Flow({ storage, saved, projectSession }: { storage: WorkflowStorage; saved: Workflow | null; projectSession?: ProjectSession }) {
@@ -701,13 +697,11 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         onToggleLock={() => setNodes(toggleSelectionLock)}
         onRun={() => requestCanvasRun()} />
       <CanvasColorTags nodes={nodes} active={activeColorTags} onActiveChange={changeActiveColorTags} setNodes={setNodes} onRestoreCanvasFocus={() => canvasRef.current?.focus({ preventScroll: true })} />
-      {projectSession && <CanvasProjectHeader project={projectSession.project} projects={projectSession.projects}
-        nodeCount={nodes.length} status={persistence.status}
-        refresh={() => projectSession.refresh(workflow)}
-        open={project => withSavedWorkflow(snapshot => projectSession.open(project, snapshot))}
-        create={() => withSavedWorkflow(projectSession.create)} rename={projectSession.rename}
-        remove={project => withSavedWorkflow(snapshot => projectSession.remove(project, snapshot))}
-        goHome={projectSession.goHome ? () => withSavedWorkflow(projectSession.goHome!) : undefined} />}
+      {projectSession && <CanvasProjectHeader project={projectSession.project} nodeCount={nodes.length} status={persistence.status}
+        newFolder={projectSession.newFolder} loadFolders={projectSession.loadFolders} moveToFolder={projectSession.moveToFolder} rename={projectSession.rename}
+        create={() => withSavedWorkflow(projectSession.create)}
+        duplicate={() => withSavedWorkflow(projectSession.duplicate)}
+        goHome={() => withSavedWorkflow(projectSession.goHome)} />}
       {actionNode && <CanvasNodeActions key={actionNode.id} node={actionNode} nodes={nodes} edges={edges} canvas={canvasRef}
         location={actionMenu?.id === actionNode.id ? actionMenu : null} onClose={() => setActionMenu(null)}
         onError={setMediaImportError} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
@@ -774,6 +768,13 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
   const [library] = useState(() => projectLibrary ?? new ProjectLibrary());
   const [projects, setProjects] = useState<CanvasProject[]>([]);
   const [loaded, setLoaded] = useState<{ project: CanvasProject; storage: WorkflowStorage; saved: Workflow | null }>();
+  const [folderDraft, setFolderDraft] = useState<{ name: string; restoreFocus: () => void } | null>(null);
+  const closeFolderDialog = () => {
+    setFolderDraft(null);
+    folderDraft?.restoreFocus();
+  };
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [folderError, setFolderError] = useState('');
   const [view, setView] = useState<'canvas' | 'projects'>('canvas');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -851,36 +852,42 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
     <ReactFlowProvider key={loaded.project.id}>
       <ModelTasksProvider><Flow storage={loaded.storage} saved={loaded.saved} projectSession={{
         project: projects.find(project => project.id === loaded.project.id) ?? loaded.project,
-        projects, refresh, autoName,
+        autoName,
+        newFolder: (name, restoreFocus) => { setFolderError(''); setFolderDraft({ name, restoreFocus }); },
+        loadFolders: async () => (await library.listWorkspace()).folders,
+        moveToFolder: async folderId => {
+          await library.updateMeta(loaded.project.id, { folderId });
+          await refreshProjects();
+        },
         goHome: async workflow => {
           await refresh(workflow);
           setView('projects');
         },
-        open: async (project, workflow) => { await refresh(workflow); await open(project); },
+        duplicate: async workflow => {
+          await refresh(workflow);
+          const copy = await library.duplicate(loaded.project.id);
+          if (!copy) throw new Error('无法复制此项目。');
+          await open(copy);
+        },
         create: async workflow => { await refresh(workflow); await open(await library.create()); },
         rename: async name => {
           await library.rename(loaded.project.id, name);
           await refreshProjects();
         },
-        remove: async (project, workflow) => {
-          await refresh(workflow);
-          if (project.id !== loaded.project.id) {
-            await library.remove(project.id);
-            setProjects((await library.restore()).projects);
-            return;
-          }
-          const remaining = (await library.restore()).projects.filter(item => item.id !== project.id);
-          const fallback = remaining[0] ?? await library.create();
-          const storage = library.storage(fallback);
-          try {
-            const saved = await storage.load();
-            if (!saved && fallback.id !== 'current') throw new Error('无法读取下一个项目，当前项目已保留。');
-            await library.remove(project.id, fallback.id);
-            setProjects((await library.restore()).projects);
-            setLoaded({ project: fallback, storage, saved });
-          } catch (cause) { storage.dispose(); throw cause; }
-        },
       }} /></ModelTasksProvider>
+      <FolderDialog open={folderDraft !== null} mode="create" initialName={folderDraft?.name ?? ''}
+        submitLabel="创建并移入" busy={creatingFolder} error={folderError}
+        onClose={() => { if (!creatingFolder) closeFolderDialog(); }}
+        onSubmit={async name => {
+          setCreatingFolder(true); setFolderError('');
+          try {
+            await library.createFolderAndMove(loaded.project.id, name);
+            closeFolderDialog();
+            await refreshProjects();
+          } catch (cause) {
+            setFolderError(cause instanceof Error ? cause.message : '无法创建文件夹。');
+          } finally { setCreatingFolder(false); }
+        }} />
     </ReactFlowProvider>
   );
 }

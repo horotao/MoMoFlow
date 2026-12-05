@@ -180,71 +180,124 @@ async function run() {
   assert(name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis', '长项目名在左上角截断');
   await until(() => document.querySelector('.canvas-project-status')?.textContent === '已保存');
   assert(document.querySelector('.canvas-project-status')?.textContent === '已保存', '已保存状态与节点数量显示');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelector('[role="menu"] [aria-checked="true"]'));
-  assert(document.activeElement?.getAttribute('aria-checked') === 'true', '菜单打开后焦点落在当前项目');
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-  assert(document.activeElement?.textContent === '新建画布项目', 'End 到达固定的新建入口');
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  await until(() => !document.querySelector('.canvas-project-menu'));
-  assert(document.activeElement?.classList.contains('canvas-project-trigger'), 'Esc 关闭并恢复触发按钮焦点');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelector('.canvas-project-row[aria-checked="false"]'));
-  const switchingMenu = document.querySelector('.canvas-project-menu')!;
-  const idleDeleteOpacities: string[] = [];
-  const observeSwitchIcons = new MutationObserver(() => {
-    if (switchingMenu.getAttribute('aria-busy') !== 'true') return;
-    switchingMenu.querySelectorAll('.canvas-project-item:not(:hover) .canvas-project-delete:not(:focus-visible)')
-      .forEach(item => idleDeleteOpacities.push(getComputedStyle(item).opacity));
-  });
-  observeSwitchIcons.observe(switchingMenu, { attributes: true, attributeFilter: ['aria-busy'] });
-  button('.canvas-project-row[aria-checked="false"]').click();
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 0');
-  observeSwitchIcons.disconnect();
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    assert(idleDeleteOpacities.length > 0 && idleDeleteOpacities.every(opacity => opacity === '0'),
-      '切换项目时，未悬停且未聚焦的删除按钮保持隐藏');
+  const key = (target: Element, value: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+  const items = () => Array.from(document.querySelectorAll<HTMLElement>('.canvas-project-menu [role="menuitem"]'));
+  const item = (label: string) => items().find(row => row.textContent === label)!;
+  function assertMenuStyle(row: HTMLElement) {
+    const menu = row.closest('.canvas-project-menu')!;
+    const icon = row.querySelector('.canvas-project-icon')!;
+    assert(getComputedStyle(menu).borderRadius === '16px'
+      && getComputedStyle(row).borderRadius === '12px'
+      && getComputedStyle(icon).borderRadius === '6px', '菜单、选项和图标使用 FLORA 的分层圆角');
   }
-  assert(document.querySelector('.canvas-project-name')?.textContent === second.name, '项目切换同时替换名称与画布');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelector('.canvas-project-create'));
-  button('.canvas-project-create').click();
+  async function showMenu() {
+    key(button('.canvas-project-trigger'), 'ArrowDown');
+    await until(() => item('移动到文件夹')?.matches(':not([data-disabled])'));
+  }
+  async function openFromHome(projectName: string) {
+    await showMenu();
+    item('返回首页').click();
+    const card = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.projects-card-title, .projects-list-row-main'))
+      .find(row => row.textContent === projectName);
+    await until(card);
+    card()!.click();
+    await until(() => document.querySelector('.canvas-project-name'));
+  }
+  await showMenu();
+  assertMenuStyle(item('返回首页'));
+  assert(items().map(row => row.firstChild?.nextSibling?.textContent).join('|') ===
+    '返回首页|新建项目|复制项目|重命名项目|移动到文件夹|撤销|重做', '菜单只展示分组操作，不列出其他项目');
+  await until(() => document.activeElement === item('返回首页'));
+  const highlighted = item('返回首页');
+  assert(getComputedStyle(highlighted).backgroundColor === 'rgba(250, 250, 242, 0.137)'
+    && getComputedStyle(highlighted.querySelector('.canvas-project-icon')!).backgroundColor === getComputedStyle(highlighted).backgroundColor,
+  '高亮行与图标使用相同的半透明暖白底色');
+  key(document.activeElement!, 'End');
+  await until(() => document.activeElement === item('移动到文件夹'));
+  key(document.activeElement!, 'Escape');
+  await until(() => document.activeElement?.classList.contains('canvas-project-trigger'));
+  assert(!document.querySelector('.canvas-project-menu'), 'Esc 关闭并恢复触发按钮焦点');
+  await library.saveFolders([{ id: 'design', name: '设计', createdAt: Date.now() }]);
+  await showMenu();
+  key(item('移动到文件夹'), 'ArrowRight');
+  await until(() => item('设计'));
+  assertMenuStyle(item('未归类'));
+  const search = () => document.querySelector<HTMLInputElement>('[aria-label="搜索文件夹"]')!;
+  const filter = (value: string) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search(), value);
+    search().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  await until(() => document.activeElement === search());
+  filter('  设计 ');
+  await until(() => !item('未归类'));
+  assert(item('设计') && item('新建文件夹'), '搜索过滤文件夹并保留新建入口');
+  filter('');
+  await until(() => item('未归类'));
+  item('设计').click();
+  await until(() => !document.querySelector('.canvas-project-menu') && !button('.canvas-project-trigger').disabled);
+  assert((await library.restore()).active.folderId === 'design', '移动到文件夹后持久化');
+  await showMenu();
+  key(item('移动到文件夹'), 'ArrowRight');
+  await until(() => item('未归类'));
+  await until(() => document.activeElement === search());
+  filter('品牌 Studio');
+  await until(() => document.querySelector('.canvas-folder-list [role="status"]'));
+  item('新建文件夹').click();
+  const draft = () => document.querySelector<HTMLInputElement>('.projects-modal input')!;
+  await until(() => draft() && document.activeElement === draft());
+  assert(draft().value === '品牌 Studio', '无匹配时新建自动带入搜索词并聚焦名称');
+  key(draft(), 'Escape');
+  await until(() => !draft() && document.activeElement === button('.canvas-project-trigger'));
+  assert((await library.listWorkspace()).folders.length === 1, '取消创建不写入文件夹');
+  await showMenu();
+  key(item('移动到文件夹'), 'ArrowRight');
+  await until(() => search() && document.activeElement === search());
+  filter('品牌 Studio');
+  await until(() => !item('设计'));
+  key(search(), 'Enter');
+  await until(() => draft() && document.activeElement === draft());
+  button('.projects-modal button[type="submit"]').click();
+  await until(() => !draft() && document.activeElement === button('.canvas-project-trigger'));
+  const workspace = await library.listWorkspace();
+  const created = workspace.folders.find(folder => folder.name === '品牌 Studio');
+  assert(created && workspace.active.folderId === created.id && workspace.folders.length === 2, '创建并移入保留原文件夹，管理页可读到新位置');
+  await showMenu();
+  key(item('移动到文件夹'), 'ArrowRight');
+  await until(() => search() && document.activeElement === search());
+  filter('STU');
+  await until(() => !item('设计'));
+  assert(item('品牌 Studio').querySelector('[aria-label="当前位置"]'), '忽略英文大小写并标记新位置');
+  filter('');
+  await until(() => item('未归类'));
+  assert(item('品牌 Studio').querySelector('[aria-label="当前位置"]'), '子菜单标记当前文件夹');
+  item('未归类').click();
+  await until(() => !document.querySelector('.canvas-project-menu') && !button('.canvas-project-trigger').disabled);
+  assert(!(await library.restore()).active.folderId, '可移回未归类');
+  await showMenu();
+  item('复制项目').click();
+  await until(() => document.querySelector('.canvas-project-name')?.textContent?.endsWith(' 副本'));
+  assert(document.querySelector('.canvas-project-count')?.textContent === '节点 3', '副本保留画布节点');
+  const copy = (await library.restore()).active;
+  await openFromHome(second.name);
+  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 0');
+  assert(document.querySelector('.canvas-project-name')?.textContent === second.name, '首页切换项目同时替换名称与画布');
+  await showMenu();
+  item('新建项目').click();
   await until(() => document.querySelector('.canvas-project-name')?.textContent === '未命名项目');
   assert(document.querySelector('.canvas-project-count')?.textContent === '节点 0', '新建入口打开空画布');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelectorAll('.canvas-project-row').length === 3);
-  const legacyButton = Array.from(document.querySelectorAll<HTMLButtonElement>('.canvas-project-row'))
-    .find(item => item.title.startsWith('无乳糖'))!;
-  legacyButton.click();
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 3');
-  assert(document.querySelectorAll('.react-flow__node').length === 3, '切回旧项目还原全部节点');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelectorAll('.canvas-project-row').length === 3);
-  const inactive = button('.canvas-project-row[aria-checked="false"]').closest('.canvas-project-item')!;
-  inactive.querySelector<HTMLButtonElement>('.canvas-project-delete')!.click();
-  await until(() => document.querySelectorAll('.canvas-project-row').length === 2);
-  assert(document.querySelector('.canvas-project-count')?.textContent === '节点 3', '删除其他项目不会切换或改动当前画布');
-  await until(() => document.activeElement?.getAttribute('aria-checked') === 'true');
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  await until(() => document.activeElement?.classList.contains('canvas-project-delete'));
-  assert(document.activeElement?.getAttribute('aria-label')?.startsWith('删除项目：'), '右方向键可进入独立删除按钮');
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-  assert(document.activeElement?.classList.contains('canvas-project-row'), '左方向键返回项目选择');
-  button('.canvas-project-row[aria-checked="true"]').closest('.canvas-project-item')!
-    .querySelector<HTMLButtonElement>('.canvas-project-delete')!.click();
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 0');
-  const remaining = await library.restore();
-  assert(remaining.projects.length === 1 && remaining.active.id !== 'current', '删除当前项目后切换到剩余项目');
-  const retained = library.storage(restored.active);
-  assert((await retained.load())?.nodes.length === 3, '删除仅移出项目列表，原画布快照保留');
-  retained.dispose();
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelectorAll('.canvas-project-row').length === 1);
-  button('.canvas-project-delete').click();
-  await until(() => !document.querySelector('.canvas-project-menu'));
+  const blank = (await library.restore()).active;
+  await openFromHome(list[0].name);
+  await until(() => document.querySelectorAll('.react-flow__node').length === 3);
+  assert((await library.restore()).active.id === 'current', '切回旧项目还原全部节点');
+  await library.remove(copy.id);
+  await library.remove(second.id);
+  await library.remove('current', blank.id);
   const replacement = await library.restore();
-  assert(replacement.projects.length === 1 && replacement.active.id !== remaining.active.id
-    && document.querySelector('.canvas-project-count')?.textContent === '节点 0', '删除最后一个项目后保留一个新的空白画布');
+  assert(replacement.projects.length === 1 && replacement.active.id === blank.id, '移除项目后保留指定画布');
+  const retained = library.storage(restored.active);
+  assert((await retained.load())?.nodes.length === 3, '移入回收站后原画布快照保留');
+  retained.dispose();
+  assert(await library.remove(blank.id).then(() => false, () => true), '不能直接移除最后一个项目');
 
   const otherSession = new ProjectLibrary(prefix, `${prefix}-legacy`);
   const unnamedId = replacement.active.id;
@@ -293,19 +346,15 @@ async function run() {
   reopened.render(<StrictMode><App projectLibrary={archive} /></StrictMode>);
   await until(() => document.querySelector('.canvas-project-name')?.textContent === `${prefixText}…`);
   assert((await archive.restore()).active.name === `${prefixText}…`, '启动时恢复 Image 节点中的最早生图提示词并截断保存');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelector('.canvas-project-row[aria-checked="false"]'));
-  button('.canvas-project-row[aria-checked="false"]').click();
+  await openFromHome(secondArchive.name);
   await until(() => document.querySelector('.canvas-project-name')?.textContent === '项目切换补名');
-  assert((await archive.restore()).active.name === '项目切换补名', '从菜单打开只保留 Image 生图的旧项目也能补名');
+  assert((await archive.restore()).active.name === '项目切换补名', '从首页打开只保留 Image 生图的旧项目也能补名');
   await archivePeer.rename(secondArchive.id, '另一个标签页手动改名');
   await until(() => document.querySelector('.canvas-project-name')?.textContent === '另一个标签页手动改名');
   assert((await archive.restore()).active.name === '另一个标签页手动改名', '其他会话保存手动标题后同步更新当前项目');
 
   await archive.rename(firstArchive.id, '未命名项目');
-  button('.canvas-project-trigger').click();
-  await until(() => document.querySelector('.canvas-project-row[aria-checked="false"][title="未命名项目"]'));
-  button('.canvas-project-row[aria-checked="false"][title="未命名项目"]').click();
+  await openFromHome('未命名项目');
   await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 2');
   assert((await archive.restore()).active.name === '未命名项目' && document.querySelector('.canvas-project-name')?.textContent === '未命名项目', '重新打开旧项目时保留手动设定的默认名称');
   output.textContent += `\n${checks} checks passed`;

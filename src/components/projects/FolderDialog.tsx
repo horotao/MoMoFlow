@@ -8,6 +8,9 @@ interface FolderDialogProps {
   open: boolean;
   mode: 'create' | 'rename';
   initialName?: string;
+  submitLabel?: string;
+  busy?: boolean;
+  error?: string;
   onClose: () => void;
   onSubmit: (name: string) => void;
 }
@@ -16,6 +19,9 @@ export function FolderDialog({
   open,
   mode,
   initialName = '',
+  submitLabel,
+  busy = false,
+  error,
   onClose,
   onSubmit,
 }: FolderDialogProps) {
@@ -42,7 +48,7 @@ export function FolderDialog({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || busy) return;
     onSubmit(trimmed);
   };
 
@@ -101,16 +107,18 @@ export function FolderDialog({
                   placeholder="例如：品牌视觉、Q4 海报方案"
                   value={name}
                   onChange={event => setName(event.target.value)}
+                  disabled={busy}
                   maxLength={36}
                 />
               </label>
 
+              {error && <div role="alert">{error}</div>}
               <div className="projects-modal-footer">
                 <Button type="button" variant="ghost" size="sm" onClick={onClose}>
                   取消
                 </Button>
-                <Button type="submit" size="sm" disabled={!name.trim()}>
-                  {mode === 'create' ? '创建文件夹' : '保存更改'}
+                <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                  {submitLabel ?? (mode === 'create' ? '创建文件夹' : '保存更改')}
                 </Button>
               </div>
             </form>

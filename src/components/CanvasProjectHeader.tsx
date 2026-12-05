@@ -1,191 +1,199 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Panel } from '@xyflow/react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
-import { Home } from 'lucide-react';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, ArrowDown01Icon, Delete02Icon, Tick02Icon, WorkflowSquare10Icon } from '@hugeicons/core-free-icons';
-import type { CanvasProject } from '../persistence/projectLibrary';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { Check, ChevronRight, CopyPlus, Folder, FolderInput, FolderPlus, Home, MoreHorizontal, Pencil, Plus, Redo2, Search, Undo2, type LucideIcon } from 'lucide-react';
+import type { CanvasProject, ProjectFolder } from '../persistence/projectLibrary';
 import { spring } from '../lib/springs';
-import { ScrollArea } from './ui/scroll-area';
+import { CanvasHistoryContext } from './useCanvasHistory';
 import './CanvasProjectHeader.css';
 
 const menuMotionStyle = { '--node-menu-duration': `${spring.moderate.duration}s` } as CSSProperties;
-// BeUI Select: a clamped half-turn follows the reveal spring, then eases back.
-// https://beui.dev/components/motion/select
-const chevronOpen = { type: 'spring', visualDuration: 0.2, bounce: 0.12 } as const;
-const chevronClose = { duration: 0.2, ease: [0.16, 1, 0.3, 1] } as const;
+
+// Radix measures from the row, inset by 4px of padding and a 1px menu border.
+const folderMenuGap = 4;
+const folderMenuOffset = 4 + 1 + folderMenuGap;
 
 export type CanvasProjectActions = {
   project: CanvasProject;
-  projects: CanvasProject[];
-  refresh: () => Promise<void>;
-  open: (project: CanvasProject) => Promise<void>;
+  loadFolders: () => Promise<ProjectFolder[]>;
+  newFolder: (initialName: string, restoreFocus: () => void) => void;
+  moveToFolder: (folderId: string | null) => Promise<void>;
   create: () => Promise<void>;
+  duplicate: () => Promise<void>;
   rename: (name: string) => Promise<void>;
-  remove: (project: CanvasProject) => Promise<void>;
-  goHome?: () => Promise<void>;
+  goHome: () => Promise<void>;
 };
 
-export function CanvasProjectHeader({ project, projects, refresh, open: openProject, create, rename, remove, goHome, nodeCount, status }: CanvasProjectActions & {
+function Icon({ icon: Glyph }: { icon: LucideIcon }) {
+  return <span className="canvas-project-icon" aria-hidden="true"><Glyph size={14} /></span>;
+}
+
+function FolderChoices({ folders, current, move, create }: {
+  folders: ProjectFolder[];
+  current?: string | null;
+  move: (id: string | null) => void;
+  create: (name: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const add = useRef<HTMLDivElement>(null);
+  const term = query.trim().toLowerCase();
+  const matches = [...folders, { id: '', name: '未归类' }]
+    .filter(folder => folder.name.toLowerCase().includes(term));
+
+  useEffect(() => {
+    // Let Radix finish positioning and focusing the submenu before accepting text.
+    const frame = requestAnimationFrame(() => search.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return <>
+    <label className="canvas-folder-search">
+      <Search size={16} aria-hidden="true" />
+      <input ref={search} aria-label="搜索文件夹" placeholder="搜索文件夹" value={query} autoComplete="off"
+        onChange={event => { setQuery(event.target.value); list.current?.scrollTo(0, 0); }}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (event.nativeEvent.isComposing) return;
+          const first = list.current?.querySelector<HTMLElement>('[role="menuitem"]');
+          if (event.key === 'ArrowDown' || event.key === 'Tab' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            (event.key === 'ArrowUp' || event.shiftKey ? add.current : first ?? add.current)?.focus();
+          } else if (event.key === 'Enter' && term) {
+            event.preventDefault();
+            (first ?? add.current)?.click();
+          }
+        }} />
+    </label>
+    <Menu.Separator />
+    <div ref={list} className="canvas-folder-list" onKeyDown={event => {
+      if (event.key === 'ArrowUp' && event.target === list.current?.querySelector('[role="menuitem"]')) {
+        event.preventDefault(); event.stopPropagation(); search.current?.focus();
+      }
+    }}>
+      <Menu.Label>工作区</Menu.Label>
+      {matches.map(folder => <Menu.Item key={folder.id} title={folder.name} onSelect={() => move(folder.id || null)}>
+        <Icon icon={Folder} /><span className="canvas-project-folder-name">{folder.name}</span>
+        {folder.id === (current ?? '') && <Check size={14} aria-label="当前位置" />}
+      </Menu.Item>)}
+      {!matches.length && <div role="status">未找到文件夹</div>}
+    </div>
+    <Menu.Separator />
+    <Menu.Item ref={add} onSelect={() => create(query.trim().slice(0, 36))}>
+      <Icon icon={FolderPlus} />新建文件夹
+    </Menu.Item>
+  </>;
+}
+
+export function CanvasProjectHeader({ project, loadFolders, moveToFolder, newFolder, create, duplicate, rename, goHome, nodeCount, status }: CanvasProjectActions & {
   nodeCount: number;
   status: string;
 }) {
+  const history = useContext(CanvasHistoryContext);
   const [open, setOpen] = useState(false);
-  const [pointerMotion, setPointerMotion] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const chevronProgress = useMotionValue(0);
-  const chevronTransform = useTransform(chevronProgress, progress =>
-    `rotate(${Math.min(1, Math.max(0, progress)) * 180}deg)`);
-  useEffect(() => {
-    if (reduceMotion || !pointerMotion) {
-      chevronProgress.set(open ? 1 : 0);
-      return;
-    }
-    const animation = animate(chevronProgress, open ? 1 : 0, open ? chevronOpen : chevronClose);
-    return () => animation.stop();
-  }, [open, pointerMotion, reduceMotion, chevronProgress]);
-  const [menuOrigin, setMenuOrigin] = useState(0);
+  const [folders, setFolders] = useState<ProjectFolder[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const working = useRef(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(project.name);
-  const nameAtEdit = useRef(project.name);
-  const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const dismiss = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const blur = () => setOpen(false);
-    document.addEventListener('pointerdown', outside);
-    window.addEventListener('blur', blur);
-    menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
-    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('blur', blur); };
-  }, [open]);
-
-  const run = async (action: () => Promise<void>, close = true) => {
-    if (working.current) return;
-    working.current = true;
+  const title = useRef<HTMLButtonElement>(null);
+  const openingDialog = useRef(false);
+  const request = useRef(0);
+  const run = async (action: () => Promise<void>) => {
     setBusy(true); setError('');
-    try { await action(); if (close) dismiss(); }
-    catch (cause) {
-      setError(cause instanceof Error ? cause.message : '无法操作项目，请重试。');
-      requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true }));
-    }
-    finally { working.current = false; setBusy(false); }
+    try { await action(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : '无法操作项目，请重试。'); }
+    finally { setBusy(false); }
   };
-  const showMenu = (animate = false) => {
-    setPointerMotion(animate);
-    setMenuOrigin((trigger.current?.offsetWidth ?? 32) - 15);
-    setOpen(true); setError('');
-    void refresh().catch(cause => setError(cause instanceof Error ? cause.message : '无法读取项目列表。'));
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    const id = ++request.current;
+    if (!next) return;
+    setError('');
+    setFolders(null);
+    void loadFolders().then(items => {
+      if (request.current === id) setFolders(items);
+    }).catch(() => {
+      if (request.current === id) setError('无法读取文件夹，请重新打开菜单。');
+    });
   };
-  const navigate = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
-    const item = (event.target as Element).closest('.canvas-project-item');
-    if (item && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
-      event.preventDefault();
-      item.querySelector<HTMLButtonElement>(event.key === 'ArrowRight' ? '.canvas-project-delete' : '.canvas-project-row')?.focus();
-      return;
-    }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('.canvas-project-home, .canvas-project-row, .canvas-project-create') ?? []);
-    const index = items.indexOf(item?.querySelector('.canvas-project-row') ?? document.activeElement as HTMLButtonElement);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : (index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
-    items[next]?.focus();
-  };
-  const saveName = () => {
-    setEditing(false);
-    const next = name.trim();
-    if (next && next !== nameAtEdit.current) void run(() => rename(next), false);
-  };
+  const edit = () => { changeOpen(false); setName(project.name); setEditing(true); };
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? ['⌘ Z', '⇧ ⌘ Z'] : ['Ctrl Z', 'Ctrl ⇧ Z'];
 
   return <Panel position="top-left" className="canvas-project-panel">
-    <div ref={root} className="canvas-project-header nodrag nopan nowheel" style={menuMotionStyle}
-      data-pointer-motion={pointerMotion ? '' : undefined}
+    <div className="canvas-project-header nodrag nopan nowheel"
       onPointerDown={event => event.stopPropagation()}
-      onContextMenu={event => {
-        event.preventDefault(); event.stopPropagation();
-        showMenu(event.nativeEvent instanceof PointerEvent && Boolean(event.nativeEvent.pointerType));
-      }}
-      onBlur={event => { if (!working.current && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
       onKeyDown={event => {
         event.stopPropagation();
-        setPointerMotion(false);
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); dismiss(); }
+        if (editing || event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+        event.preventDefault();
+        changeOpen(false);
+        if (event.shiftKey) history.redo(); else history.undo();
+      }}
+      onContextMenu={event => {
+        if (editing || busy) return;
+        event.preventDefault(); event.stopPropagation(); changeOpen(true);
       }}>
       <div className="canvas-project-info">
         {editing ? <input className="canvas-project-name-input" aria-label="项目名称" value={name} autoFocus maxLength={200}
-          onFocus={event => event.currentTarget.select()} onChange={event => setName(event.target.value)} onBlur={saveName}
+          onFocus={event => event.currentTarget.select()} onChange={event => setName(event.target.value)}
+          onBlur={() => {
+            setEditing(false);
+            if (name.trim() && name.trim() !== project.name) void run(() => rename(name.trim()));
+          }}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return;
-            if (event.key === 'Enter') { event.preventDefault(); saveName(); }
-            if (event.key === 'Escape') { event.stopPropagation(); setEditing(false); trigger.current?.focus(); }
-          }} /> : <button ref={trigger} type="button" className="canvas-project-trigger" aria-haspopup="menu"
-          aria-expanded={open} aria-controls={open ? menuId : undefined} title={`${project.name}（双击重命名）`}
-          onClick={event => open ? setOpen(false) : showMenu(event.detail > 0)}
-          onDoubleClick={() => { setOpen(false); nameAtEdit.current = project.name; setName(project.name); setEditing(true); }}
-          onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); showMenu(); } }}>
-          <span className="canvas-project-name">{project.name}</span>
-          <motion.span className="canvas-project-chevron" style={{ transform: chevronTransform }} aria-hidden="true">
-            <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} absoluteStrokeWidth />
-          </motion.span>
-        </button>}
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape') { event.preventDefault(); setEditing(false); requestAnimationFrame(() => trigger.current?.focus()); }
+          }} /> : <>
+          <button ref={title} type="button" className="canvas-project-name" title={`${project.name}（双击重命名）`}
+            disabled={busy} aria-haspopup="menu" aria-expanded={open} onClick={() => changeOpen(!open)} onDoubleClick={edit}
+            onKeyDown={event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); changeOpen(true); } }}>
+            {project.name}
+          </button>
+          <Menu.Root modal={false} open={open} onOpenChange={changeOpen}>
+            <Menu.Trigger ref={trigger} className="canvas-project-trigger" aria-label="更多项目操作" disabled={busy}>
+              <MoreHorizontal size={16} strokeWidth={2.5} aria-hidden="true" />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content className="canvas-project-menu nodrag nopan nowheel" aria-label="项目操作" align="start" sideOffset={4}
+                collisionPadding={8} style={menuMotionStyle}
+                onInteractOutside={event => { if (title.current?.contains(event.target as Node)) event.preventDefault(); }}
+                onCloseAutoFocus={event => {
+                  if (openingDialog.current || !trigger.current) event.preventDefault();
+                  openingDialog.current = false;
+                }}>
+                <Menu.Item onSelect={() => void run(goHome)}><Icon icon={Home} />返回首页</Menu.Item>
+                <Menu.Separator />
+                <Menu.Item onSelect={() => void run(create)}><Icon icon={Plus} />新建项目</Menu.Item>
+                <Menu.Item onSelect={() => void run(duplicate)}><Icon icon={CopyPlus} />复制项目</Menu.Item>
+                <Menu.Item onSelect={edit}><Icon icon={Pencil} />重命名项目</Menu.Item>
+                <Menu.Sub>
+                  <Menu.SubTrigger disabled={!folders}><Icon icon={FolderInput} />移动到文件夹<ChevronRight size={14} /></Menu.SubTrigger>
+                  <Menu.Portal>
+                    <Menu.SubContent className="canvas-project-menu canvas-project-folders nodrag nopan nowheel" sideOffset={folderMenuOffset} collisionPadding={8}>
+                      <FolderChoices folders={folders ?? []} current={project.folderId}
+                        create={initialName => {
+                          openingDialog.current = true;
+                          newFolder(initialName, () => trigger.current?.focus({ preventScroll: true }));
+                        }}
+                        move={id => void run(() => moveToFolder(id))} />
+                    </Menu.SubContent>
+                  </Menu.Portal>
+                </Menu.Sub>
+                <Menu.Item disabled={!history.canUndo} onSelect={history.undo}><Icon icon={Undo2} />撤销<kbd>{shortcut[0]}</kbd></Menu.Item>
+                <Menu.Item disabled={!history.canRedo} onSelect={history.redo}><Icon icon={Redo2} />重做<kbd>{shortcut[1]}</kbd></Menu.Item>
+                {error && <div className="canvas-project-error" role="alert">{error}</div>}
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
+        </>}
         <span className="canvas-project-count">节点 {nodeCount}</span>
         <span className="canvas-project-divider" aria-hidden="true" />
         <span className="canvas-project-status" role="status" title={status}>{status === '已保存到此浏览器' ? '已保存' : status}</span>
       </div>
-      {open && <div ref={menu} id={menuId} role="menu" aria-label="项目" aria-busy={busy}
-        className="canvas-project-menu" style={{ transformOrigin: `${menuOrigin}px -6px` }} onKeyDown={navigate}>
-        {goHome && <>
-          <button type="button" role="menuitem" tabIndex={-1} className="canvas-project-home" aria-disabled={busy}
-            onClick={() => { if (!busy) void run(goHome); }}>
-            <Home size={15} aria-hidden="true" />
-            <span>返回首页</span>
-          </button>
-          <div className="canvas-project-menu-divider" role="separator" />
-        </>}
-        <div className="canvas-project-heading">项目</div>
-        <ScrollArea className="canvas-project-list-area" viewportClassName="canvas-project-list fluid-scroll-fade" viewportProps={{ role: 'group', 'aria-label': '项目列表' }}>
-          {projects.map(item => <div key={item.id} className="canvas-project-item" role="none">
-            <button type="button" role="menuitemradio" tabIndex={-1}
-              aria-checked={item.id === project.id} aria-disabled={busy} className="canvas-project-row" title={item.name}
-              onClick={() => { if (!busy) void run(() => item.id === project.id ? Promise.resolve() : openProject(item)); }}>
-              <span className="canvas-project-thumbnail" aria-hidden="true">
-                {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <HugeiconsIcon icon={WorkflowSquare10Icon} size={18} />}
-              </span>
-              <span className="canvas-project-row-name">{item.name}</span>
-              <span className="canvas-project-row-state" aria-hidden="true">
-                {item.id === project.id && <HugeiconsIcon className="canvas-project-check" icon={Tick02Icon} size={18} />}
-              </span>
-            </button>
-            <button type="button" role="menuitem" tabIndex={-1} className="canvas-project-delete"
-              aria-label={`删除项目：${item.name}`} title="删除项目" aria-disabled={busy}
-              onClick={event => {
-                event.stopPropagation();
-                if (!busy) void run(async () => {
-                  await remove(item);
-                  if (item.id !== project.id) requestAnimationFrame(() => {
-                    menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
-                  });
-                }, item.id === project.id);
-              }}>
-              <HugeiconsIcon icon={Delete02Icon} size={18} aria-hidden="true" />
-            </button>
-          </div>)}
-        </ScrollArea>
-        <div className="canvas-project-menu-divider" role="separator" />
-        <button type="button" role="menuitem" tabIndex={-1} className="canvas-project-create" aria-disabled={busy}
-          onClick={() => { if (!busy) void run(create); }}>
-          <span>新建画布项目</span><HugeiconsIcon icon={Add01Icon} size={18} aria-hidden="true" />
-        </button>
-        {error && <div className="canvas-project-error" role="alert">{error}</div>}
-      </div>}
       {error && !open && <div className="canvas-project-error" role="alert">{error}</div>}
     </div>
   </Panel>;
