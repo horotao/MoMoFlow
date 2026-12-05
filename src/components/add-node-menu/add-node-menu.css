@@ -7,7 +7,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-overlay);
+  --menu-inner-blur: blur(40px);
   backdrop-filter: blur(var(--blur-md));
   -webkit-backdrop-filter: blur(var(--blur-md));
   box-shadow: var(--shadow-overlay);
@@ -19,6 +19,16 @@
   font-weight: var(--font-weight-regular);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+}
+.flora-add-node-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgb(0 0 0 / 30%);
+  -webkit-backdrop-filter: var(--menu-inner-blur);
+  backdrop-filter: var(--menu-inner-blur);
 }
 .flora-add-node-menu :is(button, input, kbd) { font: inherit; color: inherit; }
 .flora-add-node-menu button { border: 0; padding: 0; background: transparent; cursor: pointer; }
@@ -47,7 +57,7 @@
 .flora-add-node-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding-right: 8px; border-radius: var(--radius-md); }
 .flora-add-node-row:hover, .flora-add-node-row:focus-within { background: var(--accent); }
 .flora-add-node-row .flora-add-node-item { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 48px; padding: 6px 0 6px 12px; border-radius: var(--radius-md); text-align: left; }
-.flora-add-node-badge { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); background: var(--accent); backdrop-filter: blur(var(--blur-sm)); }
+.flora-add-node-badge { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); background: var(--accent); backdrop-filter: var(--menu-inner-blur); }
 .flora-add-node-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .flora-add-node-title { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .flora-add-node-new { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--success); }

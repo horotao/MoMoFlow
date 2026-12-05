@@ -1,4 +1,4 @@
-import { ClipboardPaste, Download, Merge } from 'lucide-react';
+import { ClipboardPaste, Download, Merge, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { BatchCollectionIcon } from '../BatchIcon';
@@ -28,17 +28,17 @@ const icons = {
   image: new URL('./assets/image.svg', import.meta.url).href,
   video: new URL('./assets/video.svg', import.meta.url).href,
   audio: new URL('./assets/audio.svg', import.meta.url).href,
-  import: new URL('./assets/import.svg', import.meta.url).href,
   search: new URL('./assets/search.svg', import.meta.url).href,
   close: new URL('./assets/close.svg', import.meta.url).href,
   minus: new URL('./assets/minus.svg', import.meta.url).href,
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'export' | 'router' | 'batch' }) {
+function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' }) {
   if (name === 'batch') return <BatchCollectionIcon size={14} />;
-  if (name === 'export') return <Download size={14} aria-hidden="true" />;
-  if (name === 'router') return <Merge size={14} style={{ rotate: '90deg' }} aria-hidden="true" />;
+  if (name === 'import') return <Download size={14} aria-hidden="true" />;
+  if (name === 'export') return <Upload size={14} aria-hidden="true" />;
+  if (name === 'router') return <Merge size={14} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;
 }
 
