@@ -1,3 +1,5 @@
+import { FailedTaskRow } from './FailedTaskRow';
+import type { GenerationFailure } from '../nodes/generationFailure';
 import { forwardRef, useContext, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { AnimatePresence, MotionConfigContext, motion, useComposedRefs, useIsPresent } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -16,6 +18,7 @@ export type QueueTask = {
   notice?: string;
   detail?: string;
   error?: string;
+  failure?: GenerationFailure;
 };
 
 const stateLabels: Record<QueueState, string> = {
@@ -30,7 +33,7 @@ const stateLabels: Record<QueueState, string> = {
 const outcomeIcons = { done: Tick02Icon, failed: ExclamationMarkIcon, timeout: ClockAlertIcon };
 const rowExit = { ...spring.moderate.exit, ease: [0.23, 1, 0.32, 1] as const };
 const surfaceTransition = { duration: 0.2, layout: taskQueueLayoutSpring };
-const visibleTaskLimit = 3;
+const isFailure = (task: QueueTask) => task.state === 'failed' || task.state === 'timeout';
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 const getReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
 const getServerReducedMotion = () => false;
@@ -104,29 +107,35 @@ const QueueRow = forwardRef<HTMLLIElement, {
     animate={{ opacity: 1, transform: 'none' }}
     exit={{ opacity: 0, transform: reducedMotion ? 'none' : 'translateY(12px)', transition: rowExit }}
     transition={{ ...spring.moderate, layout: spring.moderate }}>
-    <div className="model-queue-row" data-state={state}>
-      <QueueProgress progress={task.progress} label={`${task.label}预估进度`} hidden={!running}
-        className={running ? 'is-running' : state === 'done' ? 'is-done' : 'is-inactive'} />
-      <span className="model-queue-preview" aria-hidden="true">
-        <motion.span key={standalone ? state : 'progress'} className="model-queue-status-icon"
-          initial={reducedMotion ? false : { opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }} transition={spring.moderate}>
-          {standalone ? <HugeiconsIcon icon={state === 'queued' ? Clock01Icon : Cancel01Icon} size={18} />
-            : <QueueRunIcon progress={task.progress} state={state} />}
-        </motion.span>
-      </span>
-      {onFocus ? <button type="button" className="model-queue-copy" title={task.detail ?? task.label}
-        onClick={() => onFocus(task.id)}>{copy}</button> : <div className="model-queue-copy" title={task.detail ?? task.label}>{copy}</div>}
-      {action && <button type="button" className="model-queue-row-action"
-        title={active ? '取消等待，已提交的请求仍可能计费' : '重新调用，可能再次计费'} aria-label={`${actionLabel} ${task.label}`} onClick={() => action(task.id)}>
-        <HugeiconsIcon icon={active ? Cancel01Icon : RefreshIcon} size={14} aria-hidden="true" />
-      </button>}
-      {!active && onRemove && <button type="button" className="model-queue-row-action"
-        title="清除此任务" aria-label={`清除 ${task.label}`} onClick={() => onRemove(task.id)}>
-        <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
-      </button>}
-    </div>
-    {task.error && <p className="task-error" role="alert">{task.error}</p>}
+    {isFailure(task) ? <FailedTaskRow label={task.label}
+      failure={task.failure ?? { title: status, reason: task.error || task.detail || task.label }}
+      focus={onFocus && (() => onFocus(task.id))}
+      retry={onRetry && (() => onRetry(task.id))}
+      remove={onRemove && (() => onRemove(task.id))} /> : <>
+      <div className="model-queue-row" data-state={state}>
+        <QueueProgress progress={task.progress} label={`${task.label}预估进度`} hidden={!running}
+          className={running ? 'is-running' : state === 'done' ? 'is-done' : 'is-inactive'} />
+        <span className="model-queue-preview" aria-hidden="true">
+          <motion.span key={standalone ? state : 'progress'} className="model-queue-status-icon"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }} transition={spring.moderate}>
+            {standalone ? <HugeiconsIcon icon={state === 'queued' ? Clock01Icon : Cancel01Icon} size={18} />
+              : <QueueRunIcon progress={task.progress} state={state} />}
+          </motion.span>
+        </span>
+        {onFocus ? <button type="button" className="model-queue-copy" title={task.detail ?? task.label}
+          onClick={() => onFocus(task.id)}>{copy}</button> : <div className="model-queue-copy" title={task.detail ?? task.label}>{copy}</div>}
+        {action && <button type="button" className="model-queue-row-action"
+          title={active ? '取消等待，已提交的请求仍可能计费' : '重新调用，可能再次计费'} aria-label={`${actionLabel} ${task.label}`} onClick={() => action(task.id)}>
+          <HugeiconsIcon icon={active ? Cancel01Icon : RefreshIcon} size={14} aria-hidden="true" />
+        </button>}
+        {!active && onRemove && <button type="button" className="model-queue-row-action"
+          title="清除此任务" aria-label={`清除 ${task.label}`} onClick={() => onRemove(task.id)}>
+          <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
+        </button>}
+      </div>
+      {task.error && <p className="task-error" role="alert">{task.error}</p>}
+    </>}
   </motion.li>;
 });
 
@@ -136,14 +145,14 @@ function QueueBody({ id, tasks, ...actions }: Pick<Props, 'tasks' | 'onCancel' |
     layout={reducedMotion ? false : 'position'} initial={false} transition={surfaceTransition}>
     {tasks.length ? <ul className="model-queue-list" aria-label="任务">
       <AnimatePresence initial={false} mode="popLayout">
-        {tasks.slice(0, visibleTaskLimit).map(task => <QueueRow key={task.id} task={task} {...actions} />)}
+        {tasks.filter((task, index) => index < 3 || isActive(task) || isFailure(task)).map(task => <QueueRow key={task.id} task={task} {...actions} />)}
       </AnimatePresence>
     </ul> : <p className="model-queue-empty">无活动任务</p>}
   </motion.div>;
 }
 
 type Props = {
-  /** All tasks, newest first. Only the first three are displayed. */
+  /** All tasks, newest first. Keep active tasks and failures accessible alongside the three most recent tasks. */
   tasks: QueueTask[];
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
@@ -159,6 +168,7 @@ export function TaskQueue({ tasks, expanded, onExpandedChange, canClear, onClear
   const bodyId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const reducedMotion = useQueueReducedMotion();
+  const failed = tasks.filter(isFailure).length;
   const active = tasks.filter(isActive);
   const progress = active.length ? active.reduce((total, task) => total + task.progress, 0) / active.length : 0;
 
@@ -173,7 +183,10 @@ export function TaskQueue({ tasks, expanded, onExpandedChange, canClear, onClear
       {!expanded && !!active.length && <QueueProgress progress={progress} label="活动任务平均预估进度" className="model-queue-summary-progress" />}
       <button ref={toggle} className="model-queue-toggle" type="button" aria-expanded={expanded}
         aria-controls={expanded ? bodyId : undefined} onClick={() => onExpandedChange(!expanded)}>
-        <span className="model-queue-title">队列 <span>{active.length} 活动</span></span>
+        <span className="model-queue-title">队列
+          {(active.length > 0 || !failed) && <span>{active.length} 活动</span>}
+          {failed > 0 && <span className="model-queue-failed" aria-live="polite">{failed} 条失败</span>}
+        </span>
         <img className="model-queue-chevron" src={asset('chevron-right')} alt="" />
       </button>
       {expanded && tasks.length > 0 && <button className="model-queue-clear" type="button"

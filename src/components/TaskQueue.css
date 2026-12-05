@@ -247,3 +247,10 @@
   .model-queue-ring, .model-queue-ring[data-outcome] :is(.model-queue-arc, .model-queue-spinner, .model-queue-symbol) { transition: none; }
   .model-queue-spinner { animation: none; }
 }
+
+.model-queue-title > .model-queue-failed { color: #ff8582; }
+.model-queue-header:has(.model-queue-clear) .model-queue-title:has(.model-queue-failed) {
+  max-width: calc(100% - 64px);
+  flex-wrap: wrap;
+  row-gap: 0;
+}

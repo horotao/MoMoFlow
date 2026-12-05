@@ -1,3 +1,4 @@
+import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
 import { batchBindings, batchGraph } from './batch';
 import type { CanvasBatch } from './types';
@@ -77,6 +78,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const job = useRef<AbortController>();
   const [generation, setGeneration] = useState<{ id: number; startedAt: number; estimatedSeconds: number; ratio: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { feedback } = useModelTaskStore();
   const [error, setError] = useState('');
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null);
   const { asset, label, locked } = data;
@@ -168,6 +170,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     const controller = new AbortController();
     job.current = controller;
     submittedTask.current = undefined;
+    const finishTask = feedback.begin(id, 'video', model.label, controller.signal, cancel);
     setError('');
     const startedAt = Date.now();
     setGeneration({ id: startedAt, startedAt, estimatedSeconds: 120, ratio: nextRatio });
@@ -199,11 +202,13 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
           });
         }
       } finally { release(); }
+      finishTask('done');
       return true;
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : '视频生成失败。');
+      if (!controller.signal.aborted) finishTask('failed', cause instanceof Error ? cause.message : '视频生成失败。');
       return false;
     } finally {
+      finishTask('cancelled');
       if (job.current === controller) { job.current = undefined; submittedTask.current = undefined; setGeneration(null); }
     }
   }

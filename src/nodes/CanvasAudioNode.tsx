@@ -1,3 +1,4 @@
+import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
 import { batchBindings, batchGraph } from './batch';
 import type { CanvasBatch } from './types';
@@ -30,6 +31,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState<number>();
+  const { feedback } = useModelTaskStore();
   const [error, setError] = useState('');
   const pending = useRef<AbortController>();
   const task = useRef<string>();
@@ -70,14 +72,15 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
         if (!prompt.trim()) throw new Error('请先填写音乐描述。');
         return prompt;
       });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : '请检查输入。'); return false; }
+    } catch (cause) { feedback.fail(id, 'audio', audioModel.name, cause instanceof Error ? cause.message : '请检查输入。'); return false; }
     if (!Number.isInteger(config.quantity) || config.quantity < 1 || config.quantity > 20) {
-      setError('生成数量须为 1–20 之间的整数。');
+      feedback.fail(id, 'audio', audioModel.name, '生成数量须为 1–20 之间的整数。');
       return false;
     }
     const controller = new AbortController();
     pending.current = controller;
     task.current = undefined;
+    const finishTask = feedback.begin(id, 'audio', audioModel.name, controller.signal, stop);
     setError('');
     setProgress(undefined);
     setStartedAt(Date.now());
@@ -110,14 +113,16 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
           });
         setProgress((i + 1) / total);
       }
+      finishTask('done');
       return true;
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : '音乐生成失败。');
+      if (!controller.signal.aborted) finishTask('failed', cause instanceof Error ? cause.message : '音乐生成失败。');
       return false;
     } finally {
+      finishTask('cancelled');
       if (pending.current === controller) { pending.current = undefined; setStartedAt(null); }
     }
-  }, [id, getNode, getNodes, getEdges, updateNodeData]);
+  }, [id, getNode, getNodes, getEdges, updateNodeData, feedback, stop]);
   useEffect(() => {
     function start(event: Event) {
       const detail = (event as CustomEvent<ComposerRunRequest>).detail;

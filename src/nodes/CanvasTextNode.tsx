@@ -1,3 +1,4 @@
+import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
 import { assetResources } from './assetResources';
 import { batchBindings, batchGraph } from './batch';
@@ -60,6 +61,7 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
   const [revealingResult, setRevealingResult] = useState<string>();
   const revealTimer = useRef<ReturnType<typeof setTimeout>>();
   const request = useRef<AbortController>();
+  const { feedback } = useModelTaskStore();
   const [error, setError] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -110,6 +112,8 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
       textComposer: { ...composer, ...change },
     });
   }
+  const cancelCurrent = useRef(cancel);
+  useLayoutEffect(() => { cancelCurrent.current = cancel; });
   const currentGenerate = useRef(generate);
   useLayoutEffect(() => { currentGenerate.current = generate; });
   useEffect(() => {
@@ -130,9 +134,10 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
         return textGenerationInput(id, item.nodes, item.edges);
       });
     }
-    catch (error) { setError(error instanceof Error ? error.message : '请检查输入。'); return; }
+    catch (error) { feedback.fail(id, 'text', model.label, error instanceof Error ? error.message : '请检查输入。'); return; }
     const controller = new AbortController();
     request.current = controller;
+    const finishTask = feedback.begin(id, 'text', model.label, controller.signal, () => cancelCurrent.current());
     const previousHistory = history;
     const prompt = composer.prompt;
     const { quantity, ...input } = plans[0];
@@ -201,11 +206,14 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
       else finish();
       setBatch({ ...initial, items, finished: true, finalResultId });
       const failures = items.flatMap((item, index) => item.error ? [`第 ${index + 1} 份：${item.error}`] : []);
-      if (failures.length) setError(`${completed.length} 份成功，${failures.length} 份失败。不会自动重试。\n${failures.join('\n')}`);
+      if (!failures.length) finishTask('done');
+      else if (items.length === 1) finishTask('failed', items[0].error);
+      else finishTask('failed', `${completed.length} 份成功，${failures.length} 份失败。不会自动重试。\n${failures.join('\n')}`);
       return completed.length > 0;
     } catch (error) {
-      if (!controller.signal.aborted) { setBatch(null); setError(error instanceof Error ? error.message : '文本生成失败，请检查网络后手动重试。'); }
+      if (!controller.signal.aborted) { setBatch(null); finishTask('failed', error instanceof Error ? error.message : '文本生成失败，请检查网络后手动重试。'); }
     } finally {
+      finishTask('cancelled');
       release();
       if (request.current === controller) request.current = undefined;
     }

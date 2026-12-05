@@ -1,0 +1,84 @@
+.image-node-model .generation-warning {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font: inherit;
+  color: #ff8682;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.image-node:has(> .generation-notice) {
+  --notice-slide: 350ms cubic-bezier(0, 0, .2, 1);
+}
+
+.generation-notice {
+  position: absolute;
+  z-index: 6;
+  inset: auto 16px 20px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 48px;
+  gap: 11px;
+  max-height: max(68px, calc(100% - var(--notice-lift, 44px) - 40px));
+  min-height: 0;
+  padding: 10px 0 10px 16px;
+  border: 1px solid #bf494e;
+  border-radius: 16px;
+  background: rgb(34 25 29 / 97%);
+  backdrop-filter: blur(10px);
+  color: #c6c0c2;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 400;
+  text-align: left;
+  letter-spacing: normal;
+  pointer-events: auto;
+  translate: 0 0;
+  transition: translate var(--notice-slide);
+}
+.generation-notice > svg { margin-top: 2px; color: #ff8985; }
+.generation-notice-copy {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.generation-notice-copy strong { font-weight: 500; color: #f7f5f6; }
+.generation-notice-copy > div { margin-top: 4px; }
+.generation-notice-copy .generation-notice-advice { margin-top: 3px; color: #999296; }
+.generation-notice-dismiss { border-left: 1px solid #463b40; display: flex; justify-content: center; }
+.generation-notice-dismiss button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -4px;
+  color: #c4bfc1;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.generation-notice-dismiss button:hover { background: #ffffff12; color: white; }
+
+.image-node:is(:hover, :focus-within, .is-selected, .is-enhancing) > .generation-notice {
+  translate: 0 calc(-1 * var(--notice-lift, 44px));
+}
+.image-node:not(.has-compact-composer):has(> .generation-notice) .image-node-footer,
+.image-node.has-compact-composer:has(> .generation-notice) .image-node-surface {
+  transform: none;
+  translate: 0 var(--notice-lift, 44px);
+  transition: translate var(--notice-slide), opacity 150ms ease-in-out, visibility 150ms;
+}
+.image-node:not(.has-compact-composer):has(> .generation-notice):is(:hover, :focus-within, .is-selected, .is-enhancing) .image-node-footer,
+.image-node.has-compact-composer:has(> .generation-notice):is(:hover, :focus-within, .is-selected, .is-enhancing) .image-node-surface {
+  translate: 0 0;
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .image-node:has(> .generation-notice) :is(.generation-notice, .image-node-footer, .image-node-surface) {
+    transition: none !important;
+  }
+}

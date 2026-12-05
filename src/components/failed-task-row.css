@@ -1,0 +1,71 @@
+.failed-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #c4c3c2;
+}
+.failed-task:hover { background: rgb(255 255 255 / 10%); }
+.failed-task-icon, .failed-task-actions {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.failed-task-icon { color: #ff8582; border: 1px solid #ffffff20; background: #ffffff0e; }
+.failed-task-actions:hover { background: #ffffff12; color: white; }
+.failed-task-copy { position: relative; flex: 1; min-width: 0; }
+.failed-task-copy strong { display: block; font-size: 13px; font-weight: 600; color: #f4f3f1; margin-bottom: 4px; }
+.failed-task-probe { position: absolute; inset: 0; visibility: hidden; white-space: nowrap; overflow: hidden; }
+.failed-task-detail {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 18px;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  transition: height 180ms cubic-bezier(.22, .8, .25, 1);
+}
+.failed-task-message {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: queue-detail-in 160ms ease-out;
+}
+.failed-task-toggle { font: inherit; vertical-align: baseline; white-space: nowrap; text-decoration: none; }
+.failed-task-toggle:hover { color: white; }
+.failed-task-detail[data-expanded=true] { display: block; height: auto; }
+.failed-task-detail[data-expanded=true] .failed-task-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  color: #d2d1ce;
+}
+.failed-task-message:has(.failed-task-advice) > :first-child { display: block; margin-bottom: 4px; }
+.failed-task-advice { color: #a09f9b; }
+.failed-task-detail[data-expanded=true] .failed-task-toggle { margin-left: 6px; font-weight: 500; }
+.failed-task-menu {
+  z-index: 1100;
+  width: 112px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-overlay);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.failed-task-menu [role=menuitem] { padding: 7px 10px; border-radius: 7px; cursor: pointer; outline: none; }
+.failed-task-menu [data-highlighted] { background: #ffffff12; color: white; }
+@keyframes queue-detail-in { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .failed-task-detail { transition: none; }
+  .failed-task-message { animation: none; }
+}

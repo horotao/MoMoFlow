@@ -44,6 +44,14 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     void setCenter(x + width / 2, y + height / 2, { zoom: .8, duration: 300 });
   }, [getNodes, getNodesBounds, setNodes, setCenter]);
+  const reportError = useCallback((id: string, error: unknown, title: string) => {
+    const node = getNode(id);
+    const toast = executionErrorToast(error, title);
+    if (node && isCanvasImageNode(node) && !taskStore.getSnapshot().some(task =>
+      task.nodeId === id && (task.state === 'Running' || task.state === 'Queued'))) {
+      taskStore.feedback.fail(id, 'image', node.data.label || 'Image', String(toast.description || title));
+    } else showToast(toast);
+  }, [getNode, taskStore, showToast]);
   const runImage = useCallback((ids: string[], existingImagesOnly = false) => {
     const node = ids.length === 1 ? getNode(ids[0]) : undefined;
     const quantity = (node && isSunburstNode(node) ? node.data.composer?.quantity : undefined) ?? taskStore.getRuns();
@@ -69,14 +77,14 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
         void runImage(ids);
         clearToasts();
       } catch (error) {
-        showToast(executionErrorToast(error, '无法运行模型'));
+        reportError(ids[0], error, '无法运行模型');
         if (error instanceof ExecutionProblem) focusNode(getNode(error.nodeId) ? error.nodeId : ids[0]);
       }
     };
     window.addEventListener('describer-run', run);
     window.addEventListener('sunburst-run', run);
     return () => { window.removeEventListener('describer-run', run); window.removeEventListener('sunburst-run', run); };
-  }, [getNode, runImage, focusNode, showToast, clearToasts]);
+  }, [getNode, runImage, focusNode, reportError, clearToasts]);
   useEffect(() => {
     const selectedRuns = new Map<string, Promise<boolean>>();
     let disposed = false;
@@ -96,7 +104,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
           if (!isModelNode(node)) return false;
           return Boolean(await runImage([id], true));
         } catch (error) {
-          showToast(executionErrorToast(error, '无法运行所选节点'));
+          reportError(id, error, '无法运行所选节点');
           return false;
         }
       }, selectedRuns);
@@ -106,17 +114,21 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       disposed = true;
       window.removeEventListener(canvasRunSelectionEvent, runSelection);
     };
-  }, [getNodes, getEdges, getNode, runImage, clearToasts, showToast]);
+  }, [getNodes, getEdges, getNode, runImage, clearToasts, reportError]);
   const retryTask = useCallback((task: PreviewTask) => {
     const node = getNodes().find((item) => item.id === task.nodeId);
     if (!node || !isModelNode(node) || node.data.locked) return;
     try {
       const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
         ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
-      void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { batchBinding: task.batchBinding } });
+      void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { taskId: task.id, batchBinding: task.batchBinding } });
       clearToasts();
-    } catch (error) { showToast(executionErrorToast(error, '无法重试任务')); }
-  }, [getNodes, execution, clearToasts, showToast]);
+    } catch (error) {
+      const toast = executionErrorToast(error, '无法重试任务');
+      if (isCanvasImageNode(node)) taskStore.feedback.rejectRetry(task, String(toast.description));
+      else showToast(toast);
+    }
+  }, [getNodes, execution, clearToasts, taskStore, showToast]);
   return <>
     <TaskManager onRetry={retryTask} onFocus={focusNode} />
     <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="top-center" placement="fixed"

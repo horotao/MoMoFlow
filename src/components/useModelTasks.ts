@@ -1,12 +1,15 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createGenerationFeedback } from '../nodes/generationFeedback';
 import type { PreviewTask } from '../nodes/taskQueue';
 
 // Runtime-only state: progress must not enter canvas history or persistence.
 export function createModelTaskStore() {
   let tasks: PreviewTask[] = [];
+  const feedback = createGenerationFeedback();
   let runs = 1;
   const listeners = new Set<() => void>();
   return {
+    feedback,
     getSnapshot: () => tasks,
     getRuns: () => runs,
     setRuns: (next: number) => {
@@ -21,7 +24,9 @@ export function createModelTaskStore() {
     update: (change: (current: PreviewTask[]) => PreviewTask[]) => {
       const next = change(tasks);
       if (next === tasks) return;
+      const previous = tasks;
       tasks = next;
+      feedback.syncImages(previous, next);
       listeners.forEach(listener => listener());
     },
   };

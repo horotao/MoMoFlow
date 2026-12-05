@@ -1,3 +1,5 @@
+import { useModelTaskStore } from '../useModelTasks';
+import { GenerationNotice, GenerationWarning } from './GenerationNotice';
 import { useNodeId } from '@xyflow/react';
 import { CanvasNodeToolbarBridge } from './CanvasNodeToolbarBridge';
 import { useNodeColorTags } from '../CanvasColorTagContext';
@@ -7,7 +9,7 @@ import { PromptMentionEditor, type PromptMentionEditorHandle } from './PromptMen
 import type { PromptMention } from '../../nodes/types';
 import type { MentionCandidate, MentionEdit, MentionSources } from '../../nodes/promptMentions';
 import { ImagePromptModelBrand } from './ImagePromptModelMenu';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptHistory, type ImagePromptVariant } from './ImagePromptHistory';
@@ -139,6 +141,11 @@ export function ImagePromptNode({
   const tooltipWarmUntil = useRef(0);
   const hasPrompt = Boolean(prompt.trim());
   const busy = generation !== null;
+  const { feedback } = useModelTaskStore();
+  const notice = useSyncExternalStore(feedback.subscribe, () => canvasNodeId ? feedback.notice(canvasNodeId) : undefined);
+  const [dismissed, setDismissed] = useState<string>();
+  const warning = !assetKind && !busy ? notice : undefined;
+  const expanded = warning && dismissed !== warning.id;
   const canGenerate = hasPrompt || canGenerateWithoutPrompt;
   const audioRunning = kind === 'audio' && busy;
   const cancelGeneration = busy ? onCancelGeneration : undefined;
@@ -293,7 +300,9 @@ export function ImagePromptNode({
         {highlight && <NodeColorGlow color={highlight} selected={selected} />}
         <header className="image-node-heading">
           <h1><ImagePromptIcon name={assetKind ?? kind} /><ImageNodeTitle title={title} editable={selected} locked={locked} onChange={onTitleChange} /></h1>
-          {editModeLabel ? <span className="image-node-model"><span title={editModeLabel}>{editModeLabel}</span></span> : !assetKind && <span className="image-node-model">{busy && Number.isFinite(generation.estimatedSeconds) && (generation.estimatedSeconds ?? 0) > 0
+          {(editModeLabel || !assetKind) && <span className="image-node-model">
+            {warning && <GenerationWarning title={warning.failure.title} expanded={Boolean(expanded)} show={() => setDismissed(undefined)} />}
+            {editModeLabel ? <span title={editModeLabel}>{editModeLabel}</span> : busy && Number.isFinite(generation.estimatedSeconds) && (generation.estimatedSeconds ?? 0) > 0
             ? <span className="image-node-estimate">~{Math.round(generation.estimatedSeconds!)}s</span>
             : <><ImagePromptModelBrand brand={modelBrand ?? activeModel?.brand ?? 'openai'} /><span title={displayModelLabel}>{displayModelLabel}</span></>}</span>}
           {tags.length > 0 && <span className="node-heading-tags" aria-label="节点颜色标记">{tags.map(tag => <span key={tag.id} className="node-tag-dot" style={{ background: tag.color }} title={tag.label} />)}</span>}
@@ -355,6 +364,7 @@ export function ImagePromptNode({
           <ImagePromptGeneration state={generation} label={kind === 'audio' ? 'Generating audio' : kind === 'video' ? 'Generating video' : undefined} borderOnly={isText} />
         </div>
 
+        {warning && expanded && <GenerationNotice failure={warning.failure} compact={compactComposer} close={() => setDismissed(warning.id)} />}
         <ImagePromptHistory variants={variants} activeVariant={activeVariant} onVariantChange={onVariantChange} onVariantDragOut={onVariantDragOut} />
 
         {(assetKind !== 'video' || handles?.output) && <div className="image-node-ports">

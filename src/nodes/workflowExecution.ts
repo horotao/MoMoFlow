@@ -30,7 +30,7 @@ type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existi
 type Flight = { nodeId: string; tasks: string[]; controller: AbortController; consumers: Set<AbortSignal>; promise: Promise<Record<string, unknown>> };
 type ModelAttempt = { prepared: PreviewTask; signature: string };
 type RunOptions = {
-  retry?: { batchBinding?: BatchBinding };
+  retry?: { taskId?: string; batchBinding?: BatchBinding };
   existingImagesOnly?: boolean;
   additions?: { sourceId: string; graph: ExecutionGraph; publish: () => void };
 };
@@ -148,7 +148,7 @@ export class WorkflowExecution {
     const batchId = crypto.randomUUID();
     const planned = bindings.map(({ id, binding }) => {
       const node = graph.nodes.find(item => item.id === id)!;
-      const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions)), batchBinding: binding });
+      const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions)), retryOf: retry?.taskId, batchBinding: binding });
       const firstTask = placeholder();
       const tasks = firstTask.model === klingImageModel ? [firstTask]
         : [firstTask, ...Array.from({ length: runs - 1 }, placeholder)];
