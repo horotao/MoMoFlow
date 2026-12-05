@@ -20,15 +20,21 @@
 .canvas-project-trigger { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 12px; }
 .canvas-project-trigger:hover { background: var(--muted); }
 .canvas-project-trigger[aria-expanded='true'] { background: var(--accent); }
-.canvas-project-count, .canvas-project-status {
+.canvas-project-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: min(208px, 100%);
+  margin-left: 2px;
+  padding: 4px 6px;
   color: var(--muted-foreground);
-  font-size: var(--type-micro-size);
-  line-height: var(--type-micro-line);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: 400;
 }
-.canvas-project-count { font-variant-numeric: tabular-nums; }
-.canvas-project-divider { width: 1px; height: 12px; background: var(--border); }
+.canvas-project-location > svg { flex-shrink: 0; }
+.canvas-project-location > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .canvas-project-name-input {
   width: 124px;
   min-width: 0;

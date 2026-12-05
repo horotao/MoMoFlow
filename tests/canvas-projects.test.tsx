@@ -175,11 +175,12 @@ async function run() {
 
   const root = createRoot(document.getElementById('root')!);
   root.render(<StrictMode><App projectLibrary={library} /></StrictMode>);
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 3');
+  const nodeCount = () => document.querySelectorAll('.react-flow__node').length;
+  await until(() => nodeCount() === 3);
   const name = document.querySelector<HTMLElement>('.canvas-project-name')!;
   assert(name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis', '长项目名在左上角截断');
-  await until(() => document.querySelector('.canvas-project-status')?.textContent === '已保存');
-  assert(document.querySelector('.canvas-project-status')?.textContent === '已保存', '已保存状态与节点数量显示');
+  assert(!document.querySelector('.canvas-project-count, .canvas-project-divider, .canvas-project-status'),
+    '项目标题旁不显示节点数、分隔线和保存状态');
   const key = (target: Element, value: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
   const items = () => Array.from(document.querySelectorAll<HTMLElement>('.canvas-project-menu [role="menuitem"]'));
   const item = (label: string) => items().find(row => row.textContent === label)!;
@@ -235,6 +236,8 @@ async function run() {
   await until(() => item('未归类'));
   item('设计').click();
   await until(() => !document.querySelector('.canvas-project-menu') && !button('.canvas-project-trigger').disabled);
+  const locationLabel = () => document.querySelector<HTMLElement>('.canvas-project-location');
+  assert(locationLabel()?.textContent === '设计' && locationLabel()?.querySelector('svg'), '移动后项目名下显示文件夹图标和名称');
   assert((await library.restore()).active.folderId === 'design', '移动到文件夹后持久化');
   await showMenu();
   key(item('移动到文件夹'), 'ArrowRight');
@@ -259,6 +262,8 @@ async function run() {
   button('.projects-modal button[type="submit"]').click();
   await until(() => !draft() && document.activeElement === button('.canvas-project-trigger'));
   const workspace = await library.listWorkspace();
+  await until(() => locationLabel()?.textContent === '品牌 Studio');
+  assert(locationLabel()?.title === '品牌 Studio', '新建并移入后同步显示完整文件夹名');
   const created = workspace.folders.find(folder => folder.name === '品牌 Studio');
   assert(created && workspace.active.folderId === created.id && workspace.folders.length === 2, '创建并移入保留原文件夹，管理页可读到新位置');
   await showMenu();
@@ -272,19 +277,21 @@ async function run() {
   assert(item('品牌 Studio').querySelector('[aria-label="当前位置"]'), '子菜单标记当前文件夹');
   item('未归类').click();
   await until(() => !document.querySelector('.canvas-project-menu') && !button('.canvas-project-trigger').disabled);
+  assert(!locationLabel(), '未归类时隐藏文件夹行');
   assert(!(await library.restore()).active.folderId, '可移回未归类');
   await showMenu();
   item('复制项目').click();
   await until(() => document.querySelector('.canvas-project-name')?.textContent?.endsWith(' 副本'));
-  assert(document.querySelector('.canvas-project-count')?.textContent === '节点 3', '副本保留画布节点');
+  await until(() => nodeCount() === 3);
+  assert(nodeCount() === 3, '副本保留画布节点');
   const copy = (await library.restore()).active;
   await openFromHome(second.name);
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 0');
+  await until(() => nodeCount() === 0);
   assert(document.querySelector('.canvas-project-name')?.textContent === second.name, '首页切换项目同时替换名称与画布');
   await showMenu();
   item('新建项目').click();
   await until(() => document.querySelector('.canvas-project-name')?.textContent === '未命名项目');
-  assert(document.querySelector('.canvas-project-count')?.textContent === '节点 0', '新建入口打开空画布');
+  assert(nodeCount() === 0, '新建入口打开空画布');
   const blank = (await library.restore()).active;
   await openFromHome(list[0].name);
   await until(() => document.querySelectorAll('.react-flow__node').length === 3);
@@ -355,7 +362,7 @@ async function run() {
 
   await archive.rename(firstArchive.id, '未命名项目');
   await openFromHome('未命名项目');
-  await until(() => document.querySelector('.canvas-project-count')?.textContent === '节点 2');
+  await until(() => nodeCount() === 2);
   assert((await archive.restore()).active.name === '未命名项目' && document.querySelector('.canvas-project-name')?.textContent === '未命名项目', '重新打开旧项目时保留手动设定的默认名称');
   output.textContent += `\n${checks} checks passed`;
   output.dataset.result = 'passed';

@@ -128,13 +128,14 @@ export class ProjectLibrary {
     return this.database;
   }
 
-  async restore(): Promise<{ projects: CanvasProject[]; active: CanvasProject }> {
+  async restore(): Promise<{ projects: CanvasProject[]; active: CanvasProject; folders: ProjectFolder[] }> {
     const db = await this.open();
     const transaction = db.transaction(['projects', 'preferences'], 'readwrite');
     const done = completed(transaction);
     const projects = transaction.objectStore('projects');
     const all = projects.getAll();
     const active = transaction.objectStore('preferences').get('active');
+    const folders = transaction.objectStore('preferences').get('folders');
     all.onsuccess = () => {
       if (!all.result.length) {
         projects.put(legacyProject);
@@ -145,7 +146,11 @@ export class ProjectLibrary {
     const list = ((all.result.length ? all.result : [legacyProject]) as CanvasProject[]).filter(project => !project.deletedAt);
     if (!list.length) throw new Error('没有可用的画布项目，原有数据已保留。');
     list.sort((a, b) => b.updatedAt - a.updatedAt);
-    return { projects: list, active: list.find(project => project.id === active.result) ?? list[0] };
+    return {
+      projects: list,
+      active: list.find(project => project.id === active.result) ?? list[0],
+      folders: Array.isArray(folders.result) ? folders.result : [],
+    };
   }
 
   async select(id: string) {
@@ -293,24 +298,15 @@ export class ProjectLibrary {
   }> {
     const restored = await this.restore();
     const db = await this.open();
-    const transaction = db.transaction(['projects', 'preferences'], 'readonly');
+    const transaction = db.transaction('projects', 'readonly');
     const done = completed(transaction);
     const allReq = transaction.objectStore('projects').getAll();
-    const foldersReq = transaction.objectStore('preferences').get('folders');
     await done;
     const all = (allReq.result as CanvasProject[]) ?? [];
     const trashed = all
       .filter(project => Boolean(project.deletedAt))
       .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
-    const folders = Array.isArray(foldersReq.result)
-      ? (foldersReq.result as ProjectFolder[])
-      : [];
-    return {
-      projects: restored.projects,
-      trashed,
-      folders,
-      active: restored.active,
-    };
+    return { ...restored, trashed };
   }
 
   async createFolderAndMove(projectId: string, name: string) {

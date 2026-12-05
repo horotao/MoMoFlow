@@ -15,6 +15,7 @@ const folderMenuOffset = 4 + 1 + folderMenuGap;
 
 export type CanvasProjectActions = {
   project: CanvasProject;
+  folderName?: string;
   loadFolders: () => Promise<ProjectFolder[]>;
   newFolder: (initialName: string, restoreFocus: () => void) => void;
   moveToFolder: (folderId: string | null) => Promise<void>;
@@ -86,10 +87,7 @@ function FolderChoices({ folders, current, move, create }: {
   </>;
 }
 
-export function CanvasProjectHeader({ project, loadFolders, moveToFolder, newFolder, create, duplicate, rename, goHome, nodeCount, status }: CanvasProjectActions & {
-  nodeCount: number;
-  status: string;
-}) {
+export function CanvasProjectHeader({ project, folderName, loadFolders, moveToFolder, newFolder, create, duplicate, rename, goHome }: CanvasProjectActions) {
   const history = useContext(CanvasHistoryContext);
   const [open, setOpen] = useState(false);
   const [folders, setFolders] = useState<ProjectFolder[] | null>(null);
@@ -190,10 +188,11 @@ export function CanvasProjectHeader({ project, loadFolders, moveToFolder, newFol
             </Menu.Portal>
           </Menu.Root>
         </>}
-        <span className="canvas-project-count">节点 {nodeCount}</span>
-        <span className="canvas-project-divider" aria-hidden="true" />
-        <span className="canvas-project-status" role="status" title={status}>{status === '已保存到此浏览器' ? '已保存' : status}</span>
       </div>
+      {folderName && <div className="canvas-project-location" title={folderName}>
+        <Folder size={12} aria-hidden="true" />
+        <span>{folderName}</span>
+      </div>}
       {error && !open && <div className="canvas-project-error" role="alert">{error}</div>}
     </div>
   </Panel>;

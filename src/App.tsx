@@ -81,7 +81,7 @@ import { useConnectionGesture } from './edges/useConnectionGesture';
 import { WorkflowStorage, type Workflow } from './persistence/workflowStorage';
 import { migrateLegacyImageGraph } from './persistence/legacyImageMigration';
 import { useWorkflowPersistence } from './persistence/useWorkflowPersistence';
-import { ProjectLibrary, type CanvasProject } from './persistence/projectLibrary';
+import { ProjectLibrary, type CanvasProject, type ProjectFolder } from './persistence/projectLibrary';
 import { ProjectNameContext } from './components/ProjectNameContext';
 import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
 import { FolderDialog } from './components/projects/FolderDialog';
@@ -697,7 +697,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
         onToggleLock={() => setNodes(toggleSelectionLock)}
         onRun={() => requestCanvasRun()} />
       <CanvasColorTags nodes={nodes} active={activeColorTags} onActiveChange={changeActiveColorTags} setNodes={setNodes} onRestoreCanvasFocus={() => canvasRef.current?.focus({ preventScroll: true })} />
-      {projectSession && <CanvasProjectHeader project={projectSession.project} nodeCount={nodes.length} status={persistence.status}
+      {projectSession && <CanvasProjectHeader project={projectSession.project} folderName={projectSession.folderName}
         newFolder={projectSession.newFolder} loadFolders={projectSession.loadFolders} moveToFolder={projectSession.moveToFolder} rename={projectSession.rename}
         create={() => withSavedWorkflow(projectSession.create)}
         duplicate={() => withSavedWorkflow(projectSession.duplicate)}
@@ -767,6 +767,7 @@ export function Flow({ storage, saved, projectSession }: { storage: WorkflowStor
 export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrary } = {}) {
   const [library] = useState(() => projectLibrary ?? new ProjectLibrary());
   const [projects, setProjects] = useState<CanvasProject[]>([]);
+  const [folders, setFolders] = useState<ProjectFolder[]>([]);
   const [loaded, setLoaded] = useState<{ project: CanvasProject; storage: WorkflowStorage; saved: Workflow | null }>();
   const [folderDraft, setFolderDraft] = useState<{ name: string; restoreFocus: () => void } | null>(null);
   const closeFolderDialog = () => {
@@ -779,7 +780,10 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const refreshProjects = useCallback(async () => {
-    setProjects((await library.restore()).projects);
+    const restored = await library.restore();
+    setProjects(restored.projects);
+    setFolders(restored.folders);
+    return restored.folders;
   }, [library]);
   useEffect(() => library.watchNames(() => { void refreshProjects().catch(() => {}); }), [library, refreshProjects]);
   useEffect(() => {
@@ -789,6 +793,7 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
     void library.restore().then(async restored => {
       if (cancelled) return;
       setProjects(restored.projects);
+      setFolders(restored.folders);
       const next = library.storage(restored.active);
       storage = next;
       const saved = await next.load();
@@ -824,8 +829,7 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
       const saved = await storage.load();
       if (!saved && project.id !== 'current') throw new Error('无法读取此项目的画布，原有数据已保留。');
       await library.select(project.id);
-      const restored = await library.restore();
-      setProjects(restored.projects);
+      await refreshProjects();
       setLoaded({ project, storage, saved });
     } catch (cause) { storage.dispose(); throw cause; }
   };
@@ -848,13 +852,15 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
     {error && <><p>原有数据不会被覆盖。请检查浏览器存储权限后重试。</p>
       <button type="button" onClick={() => setAttempt(value => value + 1)}>重试恢复</button></>}
   </div>;
+  const currentProject = projects.find(project => project.id === loaded.project.id) ?? loaded.project;
   return (
     <ReactFlowProvider key={loaded.project.id}>
       <ModelTasksProvider><Flow storage={loaded.storage} saved={loaded.saved} projectSession={{
-        project: projects.find(project => project.id === loaded.project.id) ?? loaded.project,
+        project: currentProject,
+        folderName: folders.find(folder => folder.id === currentProject.folderId)?.name,
         autoName,
         newFolder: (name, restoreFocus) => { setFolderError(''); setFolderDraft({ name, restoreFocus }); },
-        loadFolders: async () => (await library.listWorkspace()).folders,
+        loadFolders: refreshProjects,
         moveToFolder: async folderId => {
           await library.updateMeta(loaded.project.id, { folderId });
           await refreshProjects();
