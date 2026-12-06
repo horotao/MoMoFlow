@@ -115,5 +115,6 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
     { id: 'color-grade:image-0', itemId: 'color-grade', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'color-tint:image-0', itemId: 'color-tint', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'shader-effect:image-0', itemId: 'shader-effect', handleId: 'image-0', portX: -24, portY: actionPortY },
+    { id: 'image-filter:image-0', itemId: 'image-filter', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'export:image-0', itemId: 'export', handleId: 'image-0', portX: -24, portY: 192 }];
 }

@@ -7,6 +7,7 @@ export const addNodeEntries = [
   { type: 'color-grade', label: '色彩校正', description: '调整色温、明暗、饱和度和色相，实时查看色彩示波器', key: '' },
   { type: 'color-tint', label: '颜色着色', description: '选择颜色、强度和混合模式，为图片着色', key: '' },
   { type: 'shader-effect', label: '着色器效果', description: '为图片添加色差、故障、边缘检测、老式电视、水波纹、万花筒、辉光或像素化效果', key: '' },
+  { type: 'image-filter', label: '图像滤镜', description: '为图片应用灰度、双色调、局部留色、半调网点等 16 种滤镜', key: '' },
   { type: 'batch', label: '批量', description: '批量处理图片、文本、视频或音频', key: '' },
   { type: 'router', label: '路由', description: '向下游转接输入', key: '' },
   { type: 'export', label: '导出', description: '批量重命名并下载图片', key: '' },

@@ -6,6 +6,7 @@ import { useContext, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings';
+import { filterControls, filterKeys, filterSettings, visibleFilterKeys } from '../imageFilter/settings';
 import { shaderControls, shaderKeys, shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
 import { isCanvasImageAction, isImageActionType, type AppNode, type CanvasImageAction } from '../../types';
@@ -85,11 +86,13 @@ function Control({
   field,
   value,
   set,
+  onColorOpen,
   locked,
 }: {
   field: Field;
   value: Value;
   set: (next: Value) => void;
+  onColorOpen?: () => void;
   locked: boolean;
 }) {
   if (field.kind === 'range') return <NumberControl field={field} value={Number(value)} change={set} />;
@@ -132,7 +135,7 @@ function Control({
     return (
       <label className="action-color">
         {field.label}
-        <input type="color" value={String(value)} onChange={(e) => set(e.target.value)} />
+        <input type="color" value={String(value)} onClick={onColorOpen} onChange={(e) => set(e.target.value)} />
         <code>{value}</code>
       </label>
     );
@@ -146,6 +149,18 @@ function Control({
 
 function inspectorData(node: CanvasImageAction) {
   switch (node.type) {
+    case 'image-filter': {
+      const values = filterSettings(node.data.settings);
+      return {
+        label: '图像滤镜',
+        title: 'Image Filter',
+        description: '选择一种图像滤镜，调整强度和对应参数，实时预览处理结果。',
+        resettable: filterKeys.some((k) => values[k] !== filterControls[k].initial),
+        fields: visibleFilterKeys(values.filter).map((name) => ({
+          name, field: filterControls[name], value: values[name],
+        })),
+      };
+    }
     case 'shader-effect': {
       const values = shaderSettings(node.data.settings);
       return {
@@ -198,8 +213,17 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
   const { updateNodeData } = useReactFlow<AppNode>();
   const { label, title, description, resettable, fields } = inspectorData(node);
   const history = useContext(CanvasHistoryContext);
+  const editingColor = useRef<string>();
+  function startColorEdit() {
+    editingColor.current = undefined;
+  }
   function change(name: string, kind: Field['kind'], value: Value) {
     if (locked) return;
+    if (node.type === 'image-filter') {
+      // Split distinct picker sessions, but keep live changes within one picker together.
+      if (kind === 'color' && editingColor.current !== name) history.endEditGroup();
+      editingColor.current = kind === 'color' ? name : undefined;
+    }
     if (kind === 'select' || kind === 'switch') history.endEditGroup();
     const patch = <T extends object>(settings: T) => ({ settings: { ...settings, [name]: value } });
     updateNodeData(node.id, (current) => {
@@ -267,7 +291,10 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
                   field={field}
                   value={value}
                   locked={locked}
-                  set={(next) => change(name, field.kind, next)}
+                  onColorOpen={node.type === 'image-filter' ? startColorEdit : undefined}
+                  set={(next) => {
+                    if (node.type !== 'image-filter' || next !== value) change(name, field.kind, next);
+                  }}
                 />
               ))}
             </fieldset>

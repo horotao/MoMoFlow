@@ -25,7 +25,7 @@ async function run() {
     pane.dispatchEvent(new MouseEvent('mousedown', { ...options, buttons: 2 }));
     pane.dispatchEvent(new MouseEvent('mouseup', options));
   };
-  for (const [type, open] of [['image', () => dock.click()], ['text', openContextMenu], ['video', () => dock.click()], ['audio', openContextMenu], ['batch', openContextMenu], ['export', openContextMenu], ['router', () => dock.click()], ['blur', openContextMenu], ['color-grade', () => dock.click()], ['color-tint', openContextMenu], ['shader-effect', () => dock.click()]] as const) {
+  for (const [type, open] of [['image', () => dock.click()], ['text', openContextMenu], ['video', () => dock.click()], ['audio', openContextMenu], ['batch', openContextMenu], ['export', openContextMenu], ['router', () => dock.click()], ['blur', openContextMenu], ['color-grade', () => dock.click()], ['color-tint', openContextMenu], ['shader-effect', () => dock.click()], ['image-filter', openContextMenu]] as const) {
     open();
     const menu = await element('#canvas-node-menu');
     const rows = menu.querySelectorAll<HTMLElement>('[data-type]');
@@ -40,18 +40,18 @@ async function run() {
     }
     const tiles = [...menu.querySelectorAll<HTMLElement>('[data-tool]')];
     if (tiles.map(item => item.dataset.tool).join(',') !== 'actions,batch,router') throw new Error('Incorrect tool order');
-    if (['blur', 'color-grade', 'color-tint', 'shader-effect'].includes(type)) {
+    if (['blur', 'color-grade', 'color-tint', 'shader-effect', 'image-filter'].includes(type)) {
       tiles[0].click();
       await element('[aria-label="搜索动作"]');
       if (document.activeElement !== menu.querySelector('[aria-label="搜索动作"]')) throw new Error('Action search did not receive focus');
-      if ([...menu.querySelectorAll<HTMLElement>('[data-type]')].map(row => row.dataset.type).join(',') !== 'blur,color-grade,color-tint,shader-effect'
-        || menu.querySelectorAll('.flora-action-route').length !== 4) throw new Error('Incorrect action list');
+      if ([...menu.querySelectorAll<HTMLElement>('[data-type]')].map(row => row.dataset.type).join(',') !== 'blur,color-grade,color-tint,shader-effect,image-filter'
+        || menu.querySelectorAll('.flora-action-route').length !== 5) throw new Error('Incorrect action list');
     }
     menu.querySelector<HTMLButtonElement>(`button[data-type="${type}"], [data-type="${type}"] [role=menuitem]`)!.click();
     await element(`.react-flow__node-${type === 'image' ? 'sunburst' : type}`);
     await new Promise(requestAnimationFrame);
   }
-  if (document.querySelectorAll('.react-flow__node').length !== 11) throw new Error('Node creation failed');
+  if (document.querySelectorAll('.react-flow__node').length !== 12) throw new Error('Node creation failed');
   dock.click();
   (await element('[data-tool=actions]')).click();
   (await element('[aria-label="返回节点菜单"]')).click();
@@ -88,9 +88,9 @@ async function run() {
   const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
   search.dispatchEvent(paste);
   if (!paste.defaultPrevented) throw new Error('Menu did not handle image paste');
-  await element('.react-flow__node:nth-child(14)');
+  await element('.react-flow__node:nth-child(15)');
   if (document.querySelector('#canvas-node-menu')) throw new Error('Paste did not close the menu');
   result.dataset.result = 'passed';
-  result.textContent = 'PASS · 十一种节点可创建，动作分组、返回、搜索、退出、数量和图片粘贴正常，侧栏和右键均有导入与导出，右键另有粘贴';
+  result.textContent = 'PASS · 十二种节点可创建，动作分组、返回、搜索、退出、数量和图片粘贴正常，侧栏和右键均有导入与导出，右键另有粘贴';
 }
 void run().catch(error => { result.dataset.result = 'failed'; result.textContent = String(error); });

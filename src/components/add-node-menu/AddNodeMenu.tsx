@@ -38,7 +38,7 @@ const icons = {
 };
 
 function Icon({ name }: { name: keyof typeof icons | 'import' | AddNodeType }) {
-  if (name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
+  if (name === 'image-filter' || name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
   if (name === 'color-tint' || name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
   if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
   if (name === 'batch' || name === 'router') return <ToolIcon tool={name} size={14} />;

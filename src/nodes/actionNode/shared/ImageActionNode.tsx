@@ -43,6 +43,7 @@ import type {
   CanvasGrade,
   CanvasTint,
   CanvasShader,
+  CanvasFilter,
   CanvasImage,
   FileAsset,
 } from '../../types';
@@ -50,6 +51,8 @@ import { GradePreview } from '../colorGrade/GradePreview';
 import { gradeDefaults, gradeKeys } from '../colorGrade/settings';
 import { drawGrade } from '../colorGrade/render';
 import { ImagePreview } from './ImagePreview';
+import { filterRenderKey, filterSettings, visibleFilterKeys } from '../imageFilter/settings';
+import { drawFilter, filterSizeError } from '../imageFilter/render';
 import { shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { drawShader } from '../shaderEffect/render';
 import { tintDefaults, tintKeys } from '../colorTint/settings';
@@ -67,11 +70,13 @@ type ActionProps =
   | NodeProps<CanvasBlur>
   | NodeProps<CanvasGrade>
   | NodeProps<CanvasTint>
+  | NodeProps<CanvasFilter>
   | NodeProps<CanvasShader>;
 const actions = {
   blur: { name: '模糊', icon: Droplet, suffix: '-blur.png' },
   'color-grade': { name: '色彩校正', icon: Palette, suffix: '-graded.png' },
   'color-tint': { name: '颜色着色', icon: PaintBucket, suffix: '-tinted.png' },
+  'image-filter': { name: '图像滤镜', icon: Blend, suffix: '-filtered.png' },
   'shader-effect': { name: '着色器效果', icon: Blend, suffix: '-shaded.png' },
 };
 const empty: Stroke[] = [];
@@ -88,6 +93,8 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
   const blur = type === 'blur' ? data : undefined;
   const grade = type === 'color-grade' ? data : undefined;
   const tint = type === 'color-tint' ? data : undefined;
+  const filter = type === 'image-filter' ? data.settings : undefined;
+  const filterValues = useMemo(() => filter && filterSettings(filter), [filter]);
   const shader = type === 'shader-effect' ? data : undefined;
   const shaderValues = useMemo(() => shaderSettings(shader?.settings), [shader?.settings]);
   const { name: action, icon: Icon, suffix } = actions[type];
@@ -95,16 +102,22 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
   const settings = { ...defaults, ...blur?.settings };
   const strokes = blur && blur.paintedAsset === asset?.id ? blur.strokes : empty;
   const gradeSettings = useMemo(() => ({ ...gradeDefaults, ...grade?.settings }), [grade?.settings]);
-  // Changing an analytical overlay must not cancel a pending PNG.
+  // Only changes to the rendered pixels should invalidate a pending PNG.
   const renderKey = grade
     ? gradeKeys
         .filter((k) => k !== 'showScope')
         .map((k) => gradeSettings[k])
         .join(',')
-    : data.settings;
+    : filterValues ? filterRenderKey(filterValues) : data.settings;
   const preview = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
-  const [error, report] = useState('');
+  const [renderError, report] = useState('');
+  // Older assets can lack dimensions. Prefer the decoded input when available.
+  const [decoded, setDecoded] = useState<{ url: string; width: number; height: number }>();
+  const sizeError = filterValues && asset
+    ? filterSizeError(filterValues, decoded?.url === asset.url ? decoded : asset)
+    : '';
+  const error = sizeError || renderError;
   const root = useStore((state) => state.domNode);
   const tasks = useModelTaskStore();
   const { feedback } = tasks;
@@ -160,7 +173,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
     setEditing(true);
   }
   async function run() {
-    if (!asset || locked || operation.current) return;
+    if (!asset || locked || sizeError || operation.current) return;
     if (outputLocked) return;
     setRefresh(undefined);
     preview.current?.focus({ preventScroll: true });
@@ -197,6 +210,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         await waitForStage(motion.showImage, abort.signal);
       };
       const render = () => {
+        if (filterValues) return renderPng(asset, filterValues, drawFilter, abort.signal);
         if (shader) return renderPng(asset, shaderValues, drawShader, abort.signal);
         if (tint) return renderPng(asset, tintSettings, drawTint, abort.signal);
         if (grade) return renderPng(asset, gradeSettings, drawGrade, abort.signal);
@@ -297,7 +311,9 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         </h1>
         <span className="image-node-model">
           <span>
-            {shader
+            {filterValues
+              ? visibleFilterKeys(filterValues.filter).length
+              : shader
               ? visibleShaderKeys(shaderValues.effect).length
               : tint
               ? tintKeys.length
@@ -331,7 +347,16 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             }
           }}
         >
-          {asset && shader ? (
+          {sizeError ? null : asset && filterValues ? (
+            <ImagePreview
+              key={asset.id + asset.url}
+              label={action}
+              asset={asset}
+              settings={filterValues}
+              draw={drawFilter}
+              report={report}
+            />
+          ) : asset && shader ? (
             <ImagePreview
               key={asset.id + asset.url}
               label={action}
@@ -390,7 +415,14 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
           <div className="action-file">
             {asset ? (
               <>
-                <img src={asset.url} alt="" draggable={false} />
+                <img
+                  src={asset.url}
+                  alt=""
+                  draggable={false}
+                  onLoad={filterValues ? ({ currentTarget: image }) => {
+                    setDecoded({ url: asset.url, width: image.naturalWidth, height: image.naturalHeight });
+                  } : undefined}
+                />
                 <span title={asset.name}>{asset.name}</span>
                 <Check size={14} />
               </>
@@ -405,9 +437,9 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             ref={runButton}
             className="action-run nodrag nopan"
             aria-label={'运行' + action}
-            title={outputLocked ? '请先解锁已连接的结果图片' : '运行' + action}
+            title={outputLocked ? '请先解锁已连接的结果图片' : sizeError || '运行' + action}
             aria-busy={busy}
-            disabled={locked || outputLocked || !asset || busy}
+            disabled={locked || outputLocked || !asset || !!sizeError || busy}
             onClick={run}
           >
             {busy ? (
