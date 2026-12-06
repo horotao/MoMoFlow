@@ -3,6 +3,7 @@
 :where(.blur-node, .blur-refresh, .blur-close, .blur-inspector, .blur-menu, [data-wire-family=blur]) {
   --blur-fill: #9569fd30;
   --blur-selected: #895eff4a;
+  --blur-row-highlight: #fafaf223;
   --blur-outline: #fafaf223;
   --blur-selection: #9981ffa5;
   --blur-title: #baa7ff;
@@ -65,7 +66,6 @@
   --blur-ring-edge: 0.5px;
   --blur-ring-color: #fafaf2;
   --blur-ring-shadow: rgb(0 0 0 / 65%);
-  --blur-row-glass: 40px;
   --blur-hint-glass: 12px;
   --blur-choice-height: 52px;
   --blur-range-height: 45px;

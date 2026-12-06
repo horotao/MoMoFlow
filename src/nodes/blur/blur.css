@@ -8,16 +8,23 @@
 .blur-node .image-node-model { color: var(--blur-title); opacity: .5; }
 .blur-node .image-node-inputs { top: calc(50% - 16px); }
 .blur-card {
+  --blur-tint: var(--blur-fill);
   position: relative; display: grid; gap: var(--blur-inset); padding: var(--blur-inset);
-  padding-bottom: var(--blur-footer-inset); background: var(--blur-fill); backdrop-filter: blur(var(--blur-card-glass));
-  border: var(--blur-border) solid var(--blur-outline); border-radius: var(--blur-card-radius);
+  padding-bottom: var(--blur-footer-inset); isolation: isolate; backdrop-filter: blur(var(--blur-card-glass));
+  border: var(--blur-border) solid transparent; border-radius: var(--blur-card-radius);
+}
+/* Sample the canvas once. Paint both tints above the glass so zoom never
+   requires a second backdrop pass over the already tinted card. */
+.blur-card::before {
+  content: ''; position: absolute; inset: calc(-1 * var(--blur-border)); z-index: -1; pointer-events: none;
+  border: var(--blur-border) solid var(--blur-outline); border-radius: inherit; background: var(--blur-tint);
   transition: background-color var(--blur-quick);
 }
 .blur-card::after {
   content: ''; position: absolute; inset: calc(-1 * var(--blur-border)); border: calc(2 * var(--blur-border)) solid transparent; border-radius: inherit;
   pointer-events: none; transition: border-color var(--blur-quick);
 }
-.blur-node.is-selected .blur-card { background: var(--blur-selected); }
+.blur-node.is-selected .blur-card { --blur-tint: var(--blur-selected); }
 .blur-node.is-selected .blur-card::after { border-color: var(--blur-selection); }
 .blur-preview {
   position: relative; display: grid; place-items: center; container-type: size; width: 100%; aspect-ratio: var(--blur-preview-ratio);
@@ -51,7 +58,8 @@
 .blur-file {
   display: flex; align-items: center; gap: 4px; margin-top: var(--blur-row-gap); height: var(--blur-row-height);
   padding: 4px 8px 4px 4px; border: 1px solid transparent; border-radius: var(--blur-inner-radius);
-  background: var(--blur-outline); backdrop-filter: blur(var(--blur-row-glass)); color: var(--blur-text);
+  background: linear-gradient(var(--blur-row-highlight), var(--blur-row-highlight)) var(--blur-tint);
+  transition: background-color var(--blur-quick); color: var(--blur-text);
 }
 .blur-file img { width: var(--blur-thumb); height: var(--blur-thumb); border-radius: 8px; object-fit: cover; }
 .blur-file span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
