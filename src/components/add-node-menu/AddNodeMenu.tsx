@@ -1,8 +1,8 @@
 import { isImageActionType } from '../../nodes/types';
-import { ClipboardPaste, PaintBucket, Palette, Droplet, Download, Merge, Upload } from 'lucide-react';
+import { ChevronLeft, Image, Search, ClipboardPaste, Palette, Droplet, Download, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { BatchCollectionIcon } from '../BatchIcon';
+import { ToolIcon, ToolTile, type Tool } from './ToolTile';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
 import { ScrollArea } from '../ui/scroll-area';
 import './add-node-menu.css';
@@ -20,9 +20,9 @@ export interface AddNodeMenuProps {
     };
   };
   onClose: (restoreFocus: boolean) => void;
-  /** Excludes the opener from outside-click dismissal. The host restores its focus. */
   allowQuantity?: boolean;
   allowedTypes?: readonly AddNodeType[];
+  /** Excludes the opener from outside-click dismissal. The host restores its focus. */
   triggerRef?: RefObject<HTMLElement>;
 }
 
@@ -38,13 +38,11 @@ const icons = {
 };
 
 function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' | 'blur' | 'color-grade' | 'color-tint' }) {
-  if (name === 'color-tint') return <PaintBucket size={14} aria-hidden="true" />;
-  if (name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
+  if (name === 'color-tint' || name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
   if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
-  if (name === 'batch') return <BatchCollectionIcon size={14} />;
+  if (name === 'batch' || name === 'router') return <ToolIcon tool={name} size={14} />;
   if (name === 'import') return <Download size={14} aria-hidden="true" />;
   if (name === 'export') return <Upload size={14} aria-hidden="true" />;
-  if (name === 'router') return <Merge size={14} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;
 }
 
@@ -55,18 +53,45 @@ const canvasEntries = [
 
 function normalizeQuantity(value: string) { return Math.max(1, Math.min(20, Math.trunc(Number(value)) || 1)); }
 
+function ImageRoute() {
+  return <span className="flora-action-route" role="img" aria-label="图片转图片">
+    <Image size={10} aria-hidden="true" />→<Image size={10} aria-hidden="true" />
+  </span>;
+}
+
+function scrollDescription(row: HTMLElement) {
+  const line = row.querySelector<HTMLElement>('.flora-action-description');
+  if (!line || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const distance = line.scrollWidth - line.clientWidth;
+  if (distance <= 0) return;
+  const travel = distance / 42 * 1000;
+  const duration = 500 + travel + 5000;
+  line.animate([
+    { transform: 'translateX(0)', offset: 500 / duration },
+    { transform: `translateX(-${distance}px)`, offset: (500 + travel) / duration },
+    { transform: `translateX(-${distance}px)` },
+  ], { duration, iterations: Infinity });
+}
+
 export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuantity = true, allowedTypes, canvasActions }: AddNodeMenuProps) {
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [counts, setCounts] = useState<Partial<Record<AddNodeType, string>>>({});
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const rows = addNodeEntries
-    .filter(entry => !allowedTypes || allowedTypes.includes(entry.type)).map(entry => ({ ...entry, quantity: allowQuantity }));
+  const [inActions, setInActions] = useState(false);
+  const [height, setHeight] = useState(0);
+  const quantityTarget = useRef<AddNodeType | null>(null);
   const term = query.trim().toLowerCase();
-  const actions = canvasEntries.filter(entry => canvasActions?.[entry.type]
+  const actions = canvasEntries.filter(entry => !inActions && canvasActions?.[entry.type]
     && (entry.type + entry.label + entry.description).toLowerCase().includes(term));
-  const filtered = rows.filter(entry => `${entry.type} ${entry.label} ${entry.description}`.toLowerCase().includes(term));
+  const filtered = addNodeEntries.filter(entry => {
+    if (allowedTypes && !allowedTypes.includes(entry.type)) return false;
+    const effect = isImageActionType(entry.type);
+    if (inActions && !effect) return false;
+    const aliases = effect ? `动作 action ${entry.type.replace('-', ' ')} image` : '';
+    return `${entry.type} ${entry.label} ${entry.description} ${aliases}`.toLowerCase().includes(term);
+  });
   const exportInActions = Boolean(canvasActions);
   const isUtilityNode = (type: AddNodeType) => isImageActionType(type) || type === 'batch' || type === 'router';
   const topNodes = filtered.filter(entry => !isUtilityNode(entry.type) && (!exportInActions || entry.type !== 'export'));
@@ -75,23 +100,38 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   const importAction = actions.find(entry => entry.type === 'import');
   const pasteAction = actions.find(entry => entry.type === 'paste');
   const hasActionGroup = Boolean(importAction || exportEntry || pasteAction);
-  const hasUtilityGroup = utilityNodes.length > 0;
+  const showTiles = !inActions && !term;
+  const tiles: Tool[] = [];
+  if (utilityNodes.some(entry => isImageActionType(entry.type))) tiles.push('actions');
+  if (utilityNodes.some(entry => entry.type === 'batch')) tiles.push('batch');
+  if (utilityNodes.some(entry => entry.type === 'router')) tiles.push('router');
+  const hasUtilityGroup = tiles.length > 0;
   const width = Math.min(352, Math.max(0, viewport.width - 16));
-  const nodeHeight = topNodes.length ? 8 + topNodes.length * 48 : 0;
-  const actionHeight = hasActionGroup
-    ? 8 + (importAction ? 48 : 0) + (exportEntry ? 48 : 0) + (pasteAction ? 48 : 0)
-    : 0;
-  const utilityHeight = hasUtilityGroup ? 8 + utilityNodes.length * 48 : 0;
   const actionDivider = topNodes.length > 0 && hasActionGroup;
   const utilityDivider = (topNodes.length > 0 || hasActionGroup) && hasUtilityGroup;
-  const height = nodeHeight || actionHeight || utilityHeight
-    ? 46 + nodeHeight + actionHeight + utilityHeight + Number(actionDivider) + Number(utilityDivider)
-    : 110;
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const left = Math.max(8, Math.min(position.x, viewport.width - width - 8));
-  const top = Math.max(8, Math.min(position.y, viewport.height - Math.min(height, viewport.height - 16) - 8));
+  const top = Math.max(8, Math.min(position.y, viewport.height - height - 8));
 
-  useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    const menu = panel.current!;
+    const measure = () => setHeight(menu.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, [inActions]);
+  useLayoutEffect(() => {
+    const type = quantityTarget.current;
+    if (!type) return;
+    quantityTarget.current = null;
+    const row = panel.current?.querySelector<HTMLElement>(`[data-type="${type}"]`);
+    row?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus();
+    const input = row?.querySelector<HTMLInputElement>('[role=spinbutton]');
+    input?.focus();
+    input?.select();
+  }, [query, inActions]);
   useEffect(() => {
     function resize() {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -110,8 +150,8 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     };
   }, [onClose, triggerRef]);
 
-  function select(entry: typeof rows[number]) {
-    onSelect({ type: entry.type, quantity: normalizeQuantity(counts[entry.type] ?? '1') });
+  function select(type: AddNodeType) {
+    onSelect({ type, quantity: normalizeQuantity(counts[type] ?? '1') });
     onClose(true);
   }
   function selectAction(action: typeof canvasEntries[number]['type']) {
@@ -125,24 +165,45 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   }
   function changeQuery(value: string) {
     setQuery(value);
+    panel.current?.querySelector('.flora-add-node-list')?.scrollTo(0, 0);
   }
-  function renderNodeRow(entry: typeof rows[number]) {
+  function switchPage(next: boolean) {
+    changeQuery('');
+    setInActions(next);
+  }
+  // Reuse the full search row for quantity editing without crowding the compact tools.
+  function editQuantity(type: AddNodeType) {
+    quantityTarget.current = type;
+    changeQuery(type);
+  }
+  function renderNodeRow(entry: typeof addNodeEntries[number]) {
     const quantity = normalizeQuantity(counts[entry.type] ?? '1');
-    return <div className="flora-add-node-row" data-type={entry.type} key={entry.type}
+    const effect = isImageActionType(entry.type);
+    const compact = effect && inActions && !term;
+    return <div data-type={entry.type} key={entry.type} className={`flora-add-node-row${effect ? ' flora-effect-row' : ''}${compact ? ' flora-effect-compact' : ''}`}
+      onContextMenu={() => { if (compact && allowQuantity) editQuantity(entry.type); }}
+      onMouseLeave={event => event.currentTarget.querySelector('.flora-action-description')?.getAnimations().forEach(animation => animation.cancel())}
       onMouseEnter={event => {
+        if (effect) scrollDescription(event.currentTarget);
         const focusedRow = document.activeElement?.closest('.flora-add-node-row');
         if (focusedRow && focusedRow !== event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus({ preventScroll: true });
       }}
       onClick={event => {
-        if (event.target instanceof Element && !event.target.closest('button, .flora-add-node-quantity')) select(entry);
+        if (event.target instanceof Element && !event.target.closest('button, .flora-add-node-quantity')) select(entry.type);
       }}>
       <button type="button" role="menuitem" className="flora-add-node-item" aria-label={`${entry.label} ${entry.description}`}
-        aria-keyshortcuts={entry.key} onClick={() => select(entry)}>
+        aria-description={compact && allowQuantity ? '右键或按方向右键设置创建数量' : undefined}
+        aria-keyshortcuts={entry.key || undefined} onClick={() => select(entry.type)}>
         <span className="flora-add-node-badge"><Icon name={entry.type} /></span>
-        <span className="flora-add-node-copy"><span className="flora-add-node-title">{entry.label}</span><span className="flora-add-node-description" title={entry.description}>{entry.description}</span></span>
+        <span className="flora-add-node-copy">
+          <span className="flora-add-node-title">{entry.label}{effect && <ImageRoute />}{compact && quantity > 1 && ` ×${quantity}`}</span>
+          <span className="flora-add-node-description" title={effect ? undefined : entry.description}>
+            {effect ? <span className="flora-action-description">{entry.description}</span> : entry.description}
+          </span>
+        </span>
       </button>
-      {entry.key && <kbd className={`flora-add-node-shortcut${entry.quantity ? ' flora-add-node-replaceable' : ''}`}>{entry.key}</kbd>}
-      {entry.quantity && <div className="flora-add-node-quantity" role="group" aria-label={`${entry.label}节点数量`}>
+      {entry.key && <kbd className={`flora-add-node-shortcut${allowQuantity ? ' flora-add-node-replaceable' : ''}`}>{entry.key}</kbd>}
+      {allowQuantity && !compact && <div className="flora-add-node-quantity" role="group" aria-label={`${entry.label}节点数量`}>
         <button type="button" aria-label={`减少${entry.label}节点数量`} disabled={quantity === 1} onClick={() => changeQuantity(entry.type, quantity - 1)}><Icon name="minus" /></button>
         <input role="spinbutton" inputMode="numeric" aria-label={`${entry.label}节点数量`} aria-valuemin={1} aria-valuemax={20} aria-valuenow={quantity} value={counts[entry.type] ?? '1'}
           onChange={event => { if (/^\d{0,3}$/.test(event.target.value)) setCounts(current => ({ ...current, [entry.type]: event.target.value })); }}
@@ -150,7 +211,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
           onKeyDown={event => {
             if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); changeQuantity(entry.type, event.key === 'Home' ? 1 : event.key === 'End' ? 20 : quantity + (event.key === 'ArrowUp' ? 1 : -1)); }
             if (event.key === 'ArrowLeft') { event.preventDefault(); event.currentTarget.closest('.flora-add-node-row')?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.focus(); }
-            if (event.key === 'Enter') { event.preventDefault(); select(entry); }
+            if (event.key === 'Enter') { event.preventDefault(); select(entry.type); }
           }} />
         <button type="button" aria-label={`增加${entry.label}节点数量`} disabled={quantity === 20} onClick={() => changeQuantity(entry.type, quantity + 1)}><Icon name="plus" /></button>
       </div>}
@@ -169,7 +230,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   }
 
   return createPortal(<div ref={panel} id="canvas-node-menu" role="dialog" aria-label="添加节点" lang="zh-CN" className="flora-add-node-menu nodrag nopan nowheel"
-    style={{ left, top, width, maxHeight: Math.max(0, viewport.height - top - 8) }}
+    style={{ left, top, width, maxHeight: Math.max(0, viewport.height - 16) }}
     onPointerDown={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} onWheel={event => event.stopPropagation()}
     onPaste={event => {
       if (event.target instanceof HTMLInputElement && event.target !== search.current) return;
@@ -193,9 +254,16 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
           event.preventDefault(); selectAction('import'); return;
         }
         const shortcut = !input && filtered.find(entry => entry.key.toLowerCase() === event.key.toLowerCase());
-        if (shortcut) { event.preventDefault(); select(shortcut); return; }
+        if (shortcut) { event.preventDefault(); select(shortcut.type); return; }
       }
       if (event.key === 'ArrowRight' && event.target instanceof HTMLElement && event.target.matches('.flora-add-node-item')) {
+        if (event.target.dataset.tool === 'actions') { event.preventDefault(); switchPage(true); return; }
+        const compact = event.target.closest<HTMLElement>('.flora-tool-tile, .flora-effect-compact');
+        if (allowQuantity && compact?.dataset.type) {
+          event.preventDefault();
+          editQuantity(compact.dataset.type as AddNodeType);
+          return;
+        }
         const quantity = event.target.closest('.flora-add-node-row')?.querySelector<HTMLInputElement>('[role=spinbutton]');
         if (quantity) { event.preventDefault(); quantity.focus(); quantity.select(); }
         return;
@@ -209,21 +277,20 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
       items[next].focus({ preventScroll: true });
       items[next].scrollIntoView({ block: 'nearest' });
     }}>
-    <div className="flora-add-node-search">
-      <Icon name="search" />
-      <input ref={search} aria-label="搜索节点、操作和工具" placeholder="添加节点、操作和工具" value={query} onChange={event => changeQuery(event.target.value)}
+    <div className={`flora-add-node-search${inActions ? ' flora-action-search' : ''}`}>
+      {inActions ? <>
+        <button type="button" className="flora-action-back" aria-label="返回节点菜单" onClick={() => switchPage(false)}><ChevronLeft size={16} /></button>
+        <span className="flora-action-separator" /><Search size={14} aria-hidden="true" />
+      </> : <Icon name="search" />}
+      <input ref={search} aria-label={inActions ? '搜索动作' : '搜索节点、操作和工具'} placeholder={inActions ? '搜索动作' : '添加节点、操作和工具'} value={query} onChange={event => changeQuery(event.target.value)}
         onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (topNodes[0]) select(topNodes[0]);
-          else if (importAction) selectAction(importAction.type);
-          else if (exportEntry) select(exportEntry);
-          else if (pasteAction) selectAction(pasteAction.type);
-          else if (utilityNodes[0]) select(utilityNodes[0]);
+          panel.current?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.click();
         }} />
       <button type="button" aria-label="清空搜索" className="flora-add-node-clear" style={{ visibility: query ? 'visible' : 'hidden' }} onClick={() => { changeQuery(''); search.current?.focus(); }}><Icon name="close" /></button>
     </div>
-    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': '节点和操作' }}>
+    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': inActions ? '动作' : '节点和操作' }}>
       {topNodes.length > 0 && <div role="group" className="flora-add-node-group">
         {topNodes.map(renderNodeRow)}
       </div>}
@@ -234,10 +301,13 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         {pasteAction && renderActionRow(pasteAction)}
       </div>}
       {utilityDivider && <div role="separator" className="flora-add-node-divider" />}
-      {hasUtilityGroup && <div role="group" aria-label="流程工具" className="flora-add-node-group">
-        {utilityNodes.map(renderNodeRow)}
+      {hasUtilityGroup && <div role="group" aria-label={inActions ? '图片动作' : '流程工具'} className={showTiles ? 'flora-tool-grid' : 'flora-add-node-group'}>
+        {showTiles ? tiles.map(tool => <ToolTile key={tool} tool={tool}
+          count={tool === 'actions' ? 1 : normalizeQuantity(counts[tool] ?? '1')}
+          onEditQuantity={allowQuantity && tool !== 'actions' ? () => editQuantity(tool) : undefined}
+          onSelect={() => tool === 'actions' ? switchPage(true) : select(tool)} />) : utilityNodes.map(renderNodeRow)}
       </div>}
-      {!topNodes.length && !hasActionGroup && !hasUtilityGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
+      {!topNodes.length && !hasActionGroup && !hasUtilityGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : inActions ? '未找到匹配的动作' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
     </ScrollArea>
   </div>, document.body);
 }

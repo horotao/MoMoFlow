@@ -25,6 +25,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   z-index: -1;
   pointer-events: none;
   background: rgb(0 0 0 / 30%);
@@ -44,7 +45,7 @@
 .flora-add-node-search input::placeholder { color: var(--foreground-subtle); opacity: 1; }
 .flora-add-node-search .flora-add-node-clear { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); }
 .flora-add-node-clear:hover { background: var(--accent); }
-.flora-add-node-list-area { flex: 1; min-height: 0; }
+.flora-add-node-list-area { flex: 1; min-height: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .flora-add-node-list { --scroll-fade-size: 24px; min-height: 0; }
 .flora-add-node-list:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 12px; }
 .flora-add-node-group { padding: 4px; }
@@ -82,3 +83,54 @@
 @media (prefers-reduced-motion: reduce) {
   .flora-add-node-quantity button { transition: none; }
 }
+
+.flora-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px 4px 6px;
+}
+.flora-tool-grid .flora-tool-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+}
+.flora-tool-tile .flora-add-node-badge { color: var(--foreground); }
+.flora-tool-tile:is(:hover, :focus-visible), .flora-action-back:is(:hover, :focus-visible) {
+  background: var(--menu-option-fill);
+}
+.flora-add-node-search.flora-action-search { height: 45px; padding-left: 4px; gap: 4px; }
+.flora-action-search .flora-action-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+.flora-action-separator { width: 1px; height: 20px; background: var(--border); }
+.flora-action-search > svg { flex: none; margin: 0 8px; color: var(--muted-foreground); }
+.flora-effect-row .flora-add-node-item { min-height: 53px; padding-block: 8px; align-items: flex-start; }
+.flora-effect-row .flora-add-node-badge { background: rgb(25 25 24 / 90%); }
+.flora-effect-row .flora-add-node-copy { gap: 4px; }
+.flora-effect-row .flora-add-node-title { line-height: 1.25; }
+.flora-action-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--muted-foreground);
+  font-size: 8px;
+}
+.flora-effect-row .flora-add-node-description { line-height: 1.125; }
+.flora-action-description { display: block; overflow: hidden; text-overflow: ellipsis; }
+.flora-effect-row:hover .flora-action-description { overflow: visible; }
