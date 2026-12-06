@@ -5,6 +5,7 @@ import { hasLegacyImageGraph, migrateLegacyImageGraph } from '../../../persisten
 import { connectedResult, resultHandles } from '../shared/result.ts';
 import { canConnect, isImageWire } from '../../connectionRules.ts';
 import { routedEdges } from '../../router.ts';
+import { scopeDimensions } from './scopes.ts';
 import { gradePixels } from './grade.ts';
 import { defaultScope, gradeControls, gradeDefaults, gradeKeys, type Grade } from './settings.ts';
 
@@ -109,4 +110,25 @@ test('grade takes one selected image directly or via router and retains scope, s
   }
   grade.data.locked = true;
   assert.ok(!canConnect(input, nodes, []));
+});
+
+test('scope layout uses the same band sizes and gaps for single and stacked plots', () => {
+  const layout = {
+    sizes: { histogram: [76, 42], waveform: [76, 48], vectorscope: [56, 56] },
+    gap: 2,
+  } as const;
+  assert.deepEqual(scopeDimensions('vectorscope', layout), {
+    visible: ['vectorscope'],
+    width: 56,
+    height: 56,
+  });
+  assert.deepEqual(scopeDimensions('all', layout), {
+    visible: ['histogram', 'waveform', 'vectorscope'],
+    width: 76,
+    height: 150,
+  });
+  const custom = { ...layout, gap: 5, sizes: { ...layout.sizes, vectorscope: [88, 88] as const } };
+  assert.equal(scopeDimensions('all', custom).width, 88);
+  assert.equal(scopeDimensions('all', custom).height, 188);
+  assert.equal(scopeDimensions('histogram', custom).height, 42);
 });

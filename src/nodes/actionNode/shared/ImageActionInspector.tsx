@@ -2,7 +2,7 @@ import { snap, type ActionRange } from './range';
 import * as Select from '@radix-ui/react-select';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { ArrowRight, Check, ChevronDown, Image, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings';
@@ -82,6 +82,68 @@ type Field =
   | { kind: 'color' | 'switch'; label: string };
 type Value = number | string | boolean;
 
+function SelectControl({
+  field,
+  value,
+  change,
+  locked,
+}: {
+  field: Extract<Field, { kind: 'select' }>;
+  value: string;
+  change: (value: string) => void;
+  locked: boolean;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState({ open: false, sideOffset: 0, collisionPadding: 0 });
+
+  function toggle(open: boolean) {
+    // Radix needs numeric offsets. Keep the same position throughout the exit animation.
+    if (!open || !trigger.current) {
+      setMenu((current) => ({ ...current, open: false }));
+      return;
+    }
+    const style = getComputedStyle(trigger.current);
+    setMenu({
+      open: true,
+      sideOffset: parseFloat(style.getPropertyValue('--action-menu-offset')),
+      collisionPadding: parseFloat(style.getPropertyValue('--action-menu-edge-gap')),
+    });
+  }
+
+  return (
+    <div className="action-choice">
+      <span>{field.label}</span>
+      <Select.Root disabled={locked} value={value} onValueChange={change} open={menu.open} onOpenChange={toggle}>
+        <Select.Trigger ref={trigger} aria-label={field.label} title={field.options[value]}>
+          <Select.Value />
+          <ChevronDown />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content
+            position="popper"
+            align="start"
+            sideOffset={menu.sideOffset}
+            collisionPadding={menu.collisionPadding}
+            className="action-menu nodrag nopan nowheel"
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Select.Viewport>
+              {Object.entries(field.options).map(([key, label]) => (
+                <Select.Item key={key} value={key}>
+                  <Select.ItemText>{label}</Select.ItemText>
+                  <Select.ItemIndicator>
+                    <Check />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
+    </div>
+  );
+}
+
 function Control({
   field,
   value,
@@ -96,41 +158,8 @@ function Control({
   locked: boolean;
 }) {
   if (field.kind === 'range') return <NumberControl field={field} value={Number(value)} change={set} />;
-  if (field.kind === 'select') {
-    const options: Record<string, string> = field.options;
-    return (
-      <div className="action-choice">
-        <span>{field.label}</span>
-        <Select.Root disabled={locked} value={String(value)} onValueChange={set}>
-          <Select.Trigger aria-label={field.label} title={options[String(value)]}>
-            <Select.Value />
-            <ChevronDown size={12} />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Content
-              position="popper"
-              align="end"
-              sideOffset={4}
-              collisionPadding={8}
-              className="action-menu nodrag nopan nowheel"
-              onKeyDown={(e) => e.stopPropagation()}
-            >
-              <Select.Viewport>
-                {Object.entries(options).map(([key, label]) => (
-                  <Select.Item key={key} value={key}>
-                    <Select.ItemText>{label}</Select.ItemText>
-                    <Select.ItemIndicator>
-                      <Check size={14} />
-                    </Select.ItemIndicator>
-                  </Select.Item>
-                ))}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Portal>
-        </Select.Root>
-      </div>
-    );
-  }
+  if (field.kind === 'select')
+    return <SelectControl field={field} value={String(value)} change={set} locked={locked} />;
   if (field.kind === 'color')
     return (
       <label className="action-color">
@@ -210,6 +239,7 @@ function inspectorData(node: CanvasImageAction) {
 
 function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean }) {
   const [open, setOpen] = useState(true);
+  const controlsId = useId();
   const { updateNodeData } = useReactFlow<AppNode>();
   const { label, title, description, resettable, fields } = inspectorData(node);
   const history = useContext(CanvasHistoryContext);
@@ -261,14 +291,14 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
                   updateNodeData(node.id, node.type !== 'blur' ? { settings: {} } : resetAction());
                 }}
               >
-                <RotateCcw size={12} />
+                <RotateCcw />
                 重置动作
               </button>
             )}
-            <Image size={12} />
+            <Image />
             图片
-            <ArrowRight size={12} />
-            <Image size={12} />
+            <ArrowRight />
+            <Image />
             图片
           </footer>
         </section>
@@ -277,28 +307,31 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
             type="button"
             className="action-disclosure"
             aria-expanded={open}
+            aria-controls={controlsId}
             onClick={() => setOpen(!open)}
           >
-            <SlidersHorizontal size={12} />
+            <SlidersHorizontal />
             参数
-            <ChevronDown size={14} />
+            <ChevronDown />
           </button>
-          {open && (
-            <fieldset disabled={locked}>
-              {fields.map(({ name, field, value }) => (
-                <Control
-                  key={name}
-                  field={field}
-                  value={value}
-                  locked={locked}
-                  onColorOpen={node.type === 'image-filter' ? startColorEdit : undefined}
-                  set={(next) => {
-                    if (node.type !== 'image-filter' || next !== value) change(name, field.kind, next);
-                  }}
-                />
-              ))}
-            </fieldset>
-          )}
+          <div id={controlsId} className="action-fields" aria-hidden={!open} {...(open ? {} : { inert: '' })}>
+            <div>
+              <fieldset disabled={locked}>
+                {fields.map(({ name, field, value }) => (
+                  <Control
+                    key={name}
+                    field={field}
+                    value={value}
+                    locked={locked}
+                    onColorOpen={node.type === 'image-filter' ? startColorEdit : undefined}
+                    set={(next) => {
+                      if (node.type !== 'image-filter' || next !== value) change(name, field.kind, next);
+                    }}
+                  />
+                ))}
+              </fieldset>
+            </div>
+          </div>
         </section>
       </ScrollArea>
     </aside>

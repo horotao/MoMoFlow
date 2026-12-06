@@ -31,7 +31,7 @@ export function startSendMotion(fill: HTMLElement, signal: AbortSignal) {
       if (!duration) return;
       fill.animate(
         [
-          { transform, easing: 'ease-out' },
+          { transform, easing: token('progress-finish-ease') },
           { transform: 'scaleX(1)', offset: finish / duration },
           { transform: 'scaleX(1)' },
         ],

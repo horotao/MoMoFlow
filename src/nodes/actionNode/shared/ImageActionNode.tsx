@@ -330,12 +330,12 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
           关闭<kbd>esc</kbd>
         </button>
       )}
-      <div className="action-card">
+      <div className="action-card" data-unconnected={!incoming || undefined}>
         <div
           className={'action-preview' + (active ? ' nodrag nopan nowheel' : '')}
           ref={preview}
           tabIndex={asset && !locked ? 0 : -1}
-          aria-label={action + '图片，双击或按 Enter 交互'}
+          aria-label={incoming ? action + '图片，双击或按 Enter 交互' : undefined}
           onDoubleClick={(e) => {
             e.stopPropagation();
             open();
@@ -398,13 +398,15 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
                 updateNodeData(id, { paintedAsset: asset.id, strokes: [...strokes, stroke] })
               }
             />
+          ) : incoming ? (
+            <Image />
           ) : (
-            <Image size={28} />
+            <p className="action-preview-empty">连接图片后即可预览</p>
           )}
           {asset && !active && !locked && (
             <div className="action-hint">
               <span>
-                <MousePointerClick size={14} />
+                <MousePointerClick />
               </span>
               <span>双击进行交互</span>
             </div>
@@ -424,10 +426,17 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
                   } : undefined}
                 />
                 <span title={asset.name}>{asset.name}</span>
-                <Check size={14} />
+                <Check />
               </>
+            ) : incoming ? (
+              <span>等待上游图片</span>
             ) : (
-              <span>{incoming ? '等待上游图片' : '连接图片'}</span>
+              <>
+                <div className="action-source-icon" aria-hidden="true">
+                  <Image />
+                </div>
+                <span>源图片</span>
+              </>
             )}
           </div>
         </div>
@@ -443,9 +452,9 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             onClick={run}
           >
             {busy ? (
-              <LoaderCircle className="action-spinner" size={32} />
+              <LoaderCircle className="action-spinner" />
             ) : (
-              <ArrowRight size={18} strokeWidth={3.5} />
+              <ArrowRight />
             )}
           </button>
         </footer>
@@ -469,7 +478,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             disabled={!isConnectable || locked}
           >
             <span className="image-node-port-label">
-              <Image size={12} />
+              <Image />
               源图片
             </span>
             <InputPortRing />

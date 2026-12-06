@@ -23,6 +23,8 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
       ? 0
       : parseFloat(style.getPropertyValue('--action-focus-ms'));
     const metric = (key: string) => parseFloat(style.getPropertyValue('--action-focus-' + key));
+    const interpolate =
+      style.getPropertyValue('--action-focus-interpolate').trim() === 'smooth' ? 'smooth' : 'linear';
     const gap = metric('gap');
     const session = crypto.randomUUID();
     root.dataset.actionFocus = session;
@@ -35,8 +37,8 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
         current = getViewport();
       const left = metric('left'),
         right = inspector.getBoundingClientRect().left - area.left - gap;
-      const width = Math.max(80, right - left),
-        height = Math.max(60, area.height - 2 * gap - metric('reserve'));
+      const width = Math.max(metric('min-width'), right - left),
+        height = Math.max(metric('min-height'), area.height - 2 * gap - metric('reserve'));
       const zoom = Math.min(
         focusMaxZoom,
         (current.zoom * width) / rect.width,
@@ -46,7 +48,7 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
       const y = (rect.top + rect.height / 2 - area.top - current.y) / current.zoom;
       void setViewport(
         { x: left + width / 2 - x * zoom, y: area.height / 2 + metric('offset') - y * zoom, zoom },
-        { duration, interpolate: 'linear' }
+        { duration, interpolate }
       );
     }
     fit();
@@ -88,7 +90,7 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
         setMaxZoom(maxZoom);
       };
       const fallback = window.setTimeout(release, duration + 150);
-      void setViewport(saved, { duration, interpolate: 'linear' }).finally(() => {
+      void setViewport(saved, { duration, interpolate }).finally(() => {
         clearTimeout(fallback);
         release();
       });

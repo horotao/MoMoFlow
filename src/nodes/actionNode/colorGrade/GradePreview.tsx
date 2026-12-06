@@ -1,12 +1,12 @@
 import { Activity, ChartNoAxesColumn, Crosshair, Layers, X } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import type { FileAsset } from '../../types';
 import { previewHeight, previewWidth } from '../shared/geometry';
 import { useActionImage } from '../shared/image';
 import { drawGrade } from './render';
 import { defaultScope, type Grade, type Scope } from './settings';
-import { paintScope } from './scopes';
+import { paintScope, readScopeTokens, scopeDimensions } from './scopes';
 import './scope.css';
 
 const modes = [
@@ -60,22 +60,46 @@ export function GradePreview({
       report('无法生成色彩校正预览');
     }
   }, [image, settings, report]);
+  const [theme, setTheme] = useState<ReturnType<typeof readScopeTokens>>();
   useLayoutEffect(() => {
-    if (image && frame.current && graph.current) paintScope(graph.current, frame.current, mode);
-  }, [image, settings, mode]);
+    setTheme(graph.current ? readScopeTokens(graph.current) : undefined);
+  }, [image, settings.showScope]);
+  useLayoutEffect(() => {
+    if (theme && image && frame.current && graph.current)
+      paintScope(graph.current, frame.current, mode, theme);
+  }, [image, settings, mode, theme]);
   if (!image) return null;
   const ratio = image.naturalWidth / image.naturalHeight;
-  const aspect =
-    mode === 'all' ? 152 / 300 : mode === 'vectorscope' ? 1 : 152 / (mode === 'histogram' ? 84 : 96);
-  const width = Math.min(
-    ((mode === 'vectorscope' ? 56 : 76) * scope.size) / 100,
-    (previewHeight - 34) * aspect
+  const art = (
+    <div className="action-art" style={{ aspectRatio: ratio, width: 'min(100%, ' + ratio * 100 + 'cqh)' }}>
+      <canvas ref={frame} aria-label="色彩校正预览" />
+    </div>
   );
+  if (!settings.showScope) return art;
+  const plot = <canvas ref={graph} aria-label="色彩示波器" style={{ opacity: scope.opacity / 100 }} />;
+  if (!theme)
+    return (
+      <>
+        {art}
+        <div className="grade-scope">{plot}</div>
+      </>
+    );
+
+  const { inset, toolbarHeight, toolbarWidth, toolbarClearance } = theme;
+  const dimensions = scopeDimensions(mode, theme);
+  const base = dimensions.width,
+    aspect = base / dimensions.height;
+  const availableWidth = previewWidth - 2 * inset,
+    availableHeight = previewHeight - 2 * inset;
+  const maxWidth = (availableHeight - toolbarHeight) * aspect;
+  const width = Math.min((base * scope.size) / 100, maxWidth);
   const height = width / aspect,
-    dx = previewWidth - width - 8,
-    dy = previewHeight - height - 8;
-  const left = 4 + scope.x * dx,
-    top = 4 + scope.y * dy;
+    dx = availableWidth - width,
+    dy = availableHeight - height;
+  const left = inset + scope.x * dx,
+    top = inset + scope.y * dy;
+  const alignRight = left + width >= toolbarWidth + toolbarClearance;
+  const below = top < toolbarHeight + inset;
   function start(e: PointerEvent<HTMLDivElement>) {
     if (locked || e.button !== 0 || (e.target as Element).closest('.grade-toolbar')) return;
     e.preventDefault();
@@ -98,95 +122,90 @@ export function GradePreview({
     const x = (e.clientX - g.x) / g.scale,
       y = (e.clientY - g.y) / g.scale;
     if (g.resize) {
-      const base = mode === 'vectorscope' ? 56 : 76;
       const size = Math.max(
         50,
         Math.min(250, Math.round(g.start.size - (100 * (x + y / aspect)) / (base * (1 + 1 / aspect ** 2))))
       );
       // Keep the opposite corner fixed until the graph meets a frame edge.
-      const w = Math.min((base * size) / 100, (previewHeight - 34) * aspect),
+      const w = Math.min((base * size) / 100, maxWidth),
         h = w / aspect;
       onScope({
         ...g.start,
         size,
-        x: unit((g.right - w - 4) / (previewWidth - w - 8)),
-        y: unit((g.bottom - h - 4) / (previewHeight - h - 8)),
+        x: unit((g.right - w - inset) / (availableWidth - w)),
+        y: unit((g.bottom - h - inset) / (availableHeight - h)),
       });
     } else onScope({ ...g.start, x: unit(g.start.x + x / dx), y: unit(g.start.y + y / dy) });
   }
   return (
     <>
-      <div className="action-art" style={{ aspectRatio: ratio, width: 'min(100%, ' + ratio * 100 + 'cqh)' }}>
-        <canvas ref={frame} aria-label="色彩校正预览" />
-      </div>
-      {settings.showScope && (
-        <div
-          className="grade-scope nodrag nopan nowheel"
-          data-action-interactive=""
-          style={{ width, height, left, top }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={start}
-          onPointerMove={move}
-          onLostPointerCapture={() => {
-            gesture.current = undefined;
-          }}
-        >
-          <canvas ref={graph} aria-label="色彩示波器" style={{ opacity: scope.opacity / 100 }} />
-          {!locked && (
-            <>
-              <div
-                className="grade-toolbar"
-                role="group"
-                aria-label="示波器设置"
-                style={{
-                  ...(left + width >= 176 ? { right: 0 } : { left: 0 }),
-                  transformOrigin: (left + width >= 176 ? 'right ' : 'left ') + (top < 30 ? 'top' : 'bottom'),
-                  ...(top < 30 ? { top: '100%' } : { bottom: '100%' }),
-                }}
-              >
-                {modes.map(([key, label, Icon]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={mode === key}
-                    onClick={() => {
-                      history.endEditGroup();
-                      onScope({ ...scope, mode: key });
-                    }}
-                  >
-                    <Icon size={13} />
-                  </button>
-                ))}
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={scope.opacity}
-                  aria-label="示波器不透明度"
-                  title={scope.opacity + '%'}
-                  onPointerDown={history.endEditGroup}
-                  onChange={(e) => onScope({ ...scope, opacity: e.target.valueAsNumber })}
-                />
+      {art}
+      <div
+        className="grade-scope nodrag nopan nowheel"
+        data-action-interactive=""
+        style={{ width, height, left, top }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        onPointerDown={start}
+        onPointerMove={move}
+        onLostPointerCapture={() => {
+          gesture.current = undefined;
+        }}
+      >
+        {plot}
+        {!locked && (
+          <>
+            <div
+              className="grade-toolbar"
+              role="group"
+              aria-label="示波器设置"
+              style={{
+                ...(alignRight ? { right: 0 } : { left: 0 }),
+                transformOrigin: (alignRight ? 'right ' : 'left ') + (below ? 'top' : 'bottom'),
+                ...(below ? { top: '100%' } : { bottom: '100%' }),
+              }}
+            >
+              {modes.map(([key, label, Icon]) => (
                 <button
                   type="button"
-                  title="隐藏示波器"
-                  aria-label="隐藏示波器"
+                  key={key}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={mode === key}
                   onClick={() => {
                     history.endEditGroup();
-                    hide();
+                    onScope({ ...scope, mode: key });
                   }}
                 >
-                  <X size={14} />
+                  <Icon />
                 </button>
-              </div>
-              <span className="grade-grip" title="拖动调整示波器大小" />
-            </>
-          )}
-        </div>
-      )}
+              ))}
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={scope.opacity}
+                aria-label="示波器不透明度"
+                title={scope.opacity + '%'}
+                onPointerDown={history.endEditGroup}
+                onChange={(e) => onScope({ ...scope, opacity: e.target.valueAsNumber })}
+              />
+              <button
+                type="button"
+                title="隐藏示波器"
+                aria-label="隐藏示波器"
+                onClick={() => {
+                  history.endEditGroup();
+                  hide();
+                }}
+              >
+                <X />
+              </button>
+            </div>
+            <span className="grade-grip" title="拖动调整示波器大小" />
+          </>
+        )}
+      </div>
     </>
   );
 }

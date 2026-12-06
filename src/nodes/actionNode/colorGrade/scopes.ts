@@ -1,15 +1,48 @@
-import { surface } from '../shared/surface';
+import { surface } from '../shared/surface.ts';
 import type { ScopeMode } from './settings';
 
-const sizes = { histogram: [152, 84], waveform: [152, 96], vectorscope: [112, 112] } as const;
-type Band = keyof typeof sizes;
-const background = 12;
+const bands = ['histogram', 'waveform', 'vectorscope'] as const;
+
+// Read when the scope mounts. The drawing, drag limits and toolbar placement
+// share canvas units, independent of the current viewport zoom.
+export function readScopeTokens(canvas: HTMLCanvasElement) {
+  const style = getComputedStyle(canvas);
+  const token = (key: string) => style.getPropertyValue('--action-scope-' + key).trim();
+  const number = (key: string) => parseFloat(token(key));
+  const width = number('width'),
+    vector = number('vector-size');
+  return {
+    sizes: {
+      histogram: [width, number('histogram-height')],
+      waveform: [width, number('waveform-height')],
+      vectorscope: [vector, vector],
+    } as const,
+    gap: number('band-gap'),
+    inset: number('inset'),
+    toolbarWidth: number('toolbar-width'),
+    toolbarHeight: number('toolbar-height'),
+    toolbarClearance: number('toolbar-clearance'),
+    gray: number('gray'),
+    channels: ['red', 'green', 'blue'].map(token),
+    guide: token('guide'),
+    lineWidth: number('line-width'),
+  };
+}
+type ScopeTokens = ReturnType<typeof readScopeTokens>;
+
+export function scopeDimensions(mode: ScopeMode, { sizes, gap }: Pick<ScopeTokens, 'sizes' | 'gap'>) {
+  const visible: readonly (keyof typeof sizes)[] = mode === 'all' ? bands : [mode];
+  const width = Math.max(...visible.map((k) => sizes[k][0]));
+  const height = visible.reduce((h, k) => h + sizes[k][1] + gap, -gap);
+  return { visible, width, height };
+}
+
 function sample(src: HTMLCanvasElement, w: number, h: number) {
   const ctx = surface(w, h);
   ctx.drawImage(src, 0, 0, w, h);
   return ctx.getImageData(0, 0, w, h).data;
 }
-function histogram(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement) {
+function histogram(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, theme: ScopeTokens) {
   const data = sample(src, 200, 200),
     bins = new Uint32Array(768);
   for (let i = 0; i < data.length; i += 4)
@@ -18,19 +51,19 @@ function histogram(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement) {
     }
   const peak = Math.max(1, ...bins),
     { width, height } = ctx.canvas;
-  ctx.fillStyle = 'rgb(12 12 12)';
+  ctx.fillStyle = `rgb(${theme.gray} ${theme.gray} ${theme.gray})`;
   ctx.fillRect(0, 0, width, height);
   ctx.globalCompositeOperation = 'lighter';
-  ['#ff5050', '#49eb89', '#548eff'].forEach((color, j) => {
+  theme.channels.forEach((color, j) => {
     ctx.beginPath();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = theme.lineWidth;
     for (let x = 0; x < 256; x++)
       ctx.lineTo((x * (width - 1)) / 255, height - 1 - (bins[j * 256 + x] * (height - 2)) / peak);
     ctx.stroke();
   });
 }
-function density(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, vector: boolean) {
+function density(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, vector: boolean, theme: ScopeTokens) {
   const { width: w, height: h } = ctx.canvas;
   const pixels = vector ? sample(src, 140, 140) : sample(src, w, 96);
   const counts = new Uint32Array(w * h * 4),
@@ -58,13 +91,13 @@ function density(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, vector: 
       gain = n ? (1 - Math.exp(-0.6 * n)) / n : 0;
     for (let c = 0; c < 3; c++)
       frame.data[i + c] =
-        background + (vector ? counts[i + c] * gain : 235 * (1 - Math.exp(-0.55 * counts[i + c])));
+        theme.gray + (vector ? counts[i + c] * gain : 235 * (1 - Math.exp(-0.55 * counts[i + c])));
     frame.data[i + 3] = 255;
   }
   ctx.putImageData(frame, 0, 0);
   if (vector) {
-    ctx.strokeStyle = 'rgba(255,255,255,.35)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.guide;
+    ctx.lineWidth = theme.lineWidth;
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
     ctx.moveTo(2, h / 2);
@@ -74,17 +107,25 @@ function density(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, vector: 
     ctx.stroke();
   }
 }
-export function paintScope(canvas: HTMLCanvasElement, src: HTMLCanvasElement, mode: ScopeMode) {
-  const bands: Band[] = mode === 'all' ? ['histogram', 'waveform', 'vectorscope'] : [mode];
-  canvas.width = 2 * Math.max(...bands.map((k) => sizes[k][0]));
-  canvas.height = 2 * bands.reduce((h, k) => h + sizes[k][1] + 4, -4);
+export function paintScope(
+  canvas: HTMLCanvasElement,
+  src: HTMLCanvasElement,
+  mode: ScopeMode,
+  theme: ScopeTokens
+) {
+  const { visible, width, height } = scopeDimensions(mode, theme);
+  // Preserve the original four drawing pixels per canvas unit.
+  const resolution = 4;
+  canvas.width = resolution * width;
+  canvas.height = resolution * height;
   const ctx = canvas.getContext('2d')!;
   let y = 0;
-  for (const k of bands) {
-    const band = surface(sizes[k][0] * 2, sizes[k][1] * 2);
-    if (k === 'histogram') histogram(band, src);
-    else density(band, src, k === 'vectorscope');
+  for (const k of visible) {
+    const [w, h] = theme.sizes[k];
+    const band = surface(w * resolution, h * resolution);
+    if (k === 'histogram') histogram(band, src, theme);
+    else density(band, src, k === 'vectorscope', theme);
     ctx.drawImage(band.canvas, (canvas.width - band.canvas.width) / 2, y);
-    y += band.canvas.height + 8;
+    y += band.canvas.height + theme.gap * resolution;
   }
 }

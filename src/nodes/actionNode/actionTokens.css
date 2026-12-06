@@ -1,79 +1,170 @@
-/* Action Tokens
-   Shared by the canvas card, fixed inspector and portalled select menu.
-   Dimensions are canvas units except the inspector, title and close control. */
-:where(.action-node, .action-refresh, .action-close, .action-inspector, .action-menu, [data-wire-family=action]) {
-  /* 卡片、连线和预览颜色 */
-  --action-fill: #9569fd30;
-  --action-selected: #895eff4a;
+/* 动作节点视觉与交互。卡片几何由 shared/geometry.ts 同步给画布和 CSS。
+   默认长度为画布像素。标题、检查器、关闭按钮使用屏幕像素。
+   各模块可独立覆盖时长和曲线，quick 是短过渡的共同默认值。 */
+:where(.action-node, .action-refresh, .action-inspector, .action-menu, [data-wire-family=action]) {
+  /* 共享颜色与短过渡 */
+  --action-selection: #9981ffa5;
   --action-row-highlight: #fafaf223;
   --action-outline: #fafaf223;
-  --action-selection: #9981ffa5;
-  --action-title: #baa7ff;
-  --action-wire-active: #eeeeec;
-  --action-success: #71d083;
-  --action-preview-bg: #000;
-  --action-grid-dark: #222221;
-  --action-grid-light: #464643;
-  --action-grid-tile: 8px;
-  --action-hint-bg: rgb(0 0 0 / 30%);
   --action-text: var(--foreground);
   --action-muted: var(--muted-foreground);
   --action-subtle: var(--foreground-subtle);
   --action-panel: var(--surface-overlay);
   --action-hover: var(--accent);
+  --action-wire-active: #eeeeec;
+  --action-quick: 150ms;
+}
 
-  /* 卡片与交互提示 */
-  --action-card-radius: 24px;
-  --action-card-glass: 24px;
-  --action-inner-radius: 12px;
-  --action-thumb: 32px;
-  --action-hint-size: 28px;
-  --action-hint-glass: 12px;
-  --action-hint-offset: 8px;
-
-  /* 检查器和参数控件 */
-  --action-info-height: 125px;
-  --action-panel-width: 320px;
-  --action-panel-radius: 16px;
-  --action-panel-glass: 24px;
-  --action-panel-padding: 12px;
-  --action-panel-gap: 4px;
-  --action-controls-header-height: 40px;
-  --action-choice-height: 52px;
-  --action-range-height: 45px;
-  --action-controls-top: 4px;
+:where(.action-node, .action-inspector) {
+  /* 参数面板和色彩示波器共用滑块 */
   --action-track: 2px;
   --action-knob: 14px;
   --action-knob-fill: var(--action-subtle);
   --action-knob-highlight: var(--action-text);
   --action-knob-border: var(--border);
+  --action-knob-border-width: 1px;
+}
 
-  /* 悬停过渡 */
-  --action-quick: 150ms;
+:where(.action-node) {
+  /* 标题。无单位数值随画布缩放换算为屏幕像素 */
+  --action-title: #baa7ff;
+  --action-title-gap: 8;
+  --action-title-size: 14;
+  --action-title-icon: 12;
+  --action-title-count-opacity: .5;
+
+  /* 卡片与选择 */
+  --action-fill: #9569fd30;
+  --action-selected: #895eff4a;
+  --action-card-radius: 24px;
+  --action-card-glass: 24px;
+  --action-inner-radius: 12px;
+  --action-card-font-size: 12px;
+  --action-selection-width: calc(2 * var(--action-border));
+  --action-card-duration: var(--action-quick);
+  --action-card-ease: ease;
+
+  /* 输入端口与连线拖拽 */
+  --action-port-offset: 16px;
+  --action-port-icon: 12px;
+  --action-port-retract: 28px;
+  --action-port-duration: 150ms;
+  --action-port-ease: cubic-bezier(.42, 0, .58, 1);
+  --action-unavailable-blur: 3px;
+
+  /* 预览、透明棋盘和未连接提示 */
+  --action-preview-bg: #000;
+  --action-grid-dark: #222221;
+  --action-grid-light: #464643;
+  --action-grid-tile: 8px;
+  --action-preview-focus-outline: 1px solid var(--action-title);
+  --action-empty-bg: var(--canvas-background);
+  --action-empty-padding: 16px;
+  --action-empty-size: 20px;
+  --action-empty-line-height: 1.375;
+  --action-empty-weight: 400;
+  --action-waiting-icon: 28px;
+
+  /* 双击交互提示 */
+  --action-hint-bg: rgb(0 0 0 / 30%);
+  --action-hint-size: 28px;
+  --action-hint-glass: 12px;
+  --action-hint-offset: 8px;
   --action-expand: 350ms;
   --action-text-in: 250ms;
   --action-text-delay: 100ms;
   --action-text-out: 80ms;
   --action-ease: cubic-bezier(0, 0, .2, 1);
+  --action-hint-border-width: 1px;
+  --action-hint-radius: 999px;
+  --action-hint-icon: 14px;
+  --action-hint-icon-opacity: .55;
+  --action-hint-icon-duration: var(--action-quick);
+  --action-hint-icon-ease: ease;
+  --action-hint-padding-right: 10px;
 
-  /* 放大预览 */
+  /* 输入行、缩略图与连接状态 */
+  --action-thumb: 32px;
+  --action-success: #71d083;
+  --action-input-weight: 500;
+  --action-input-gap: 4px;
+  --action-input-padding: 4px 8px 4px 4px;
+  --action-input-border-width: 1px;
+  --action-input-empty-border-style: dashed;
+  --action-input-empty-line-height: 13.5px;
+  --action-thumb-radius: 8px;
+  --action-input-wait-padding: 8px;
+  --action-input-check-margin: 4px;
+  --action-input-check-size: 14px;
+  --action-input-source-size: 16px;
+  --action-input-duration: var(--action-quick);
+  --action-input-ease: ease;
+
+  /* 运行按钮与加载图标 */
+  --action-button-duration: 350ms;
+  --action-spin-duration: 1s;
+  --action-run-bg: var(--primary);
+  --action-run-text: var(--primary-foreground);
+  --action-run-ring: 2px;
+  --action-run-hover-ring: 4px;
+  --action-run-busy-ring: 1px;
+  --action-run-disabled-opacity: .4;
+  --action-run-busy-opacity: .3;
+  --action-run-arrow-size: 18px;
+  --action-run-arrow-stroke: 3.5;
+  --action-run-ring-duration: var(--action-quick);
+  --action-run-ring-ease: ease;
+  --action-button-ease: cubic-bezier(.4, 0, .2, 1);
+  --action-spin-ease: linear;
+
+  /* 放大与返回。时间用毫秒，位置用无单位像素，插值可选 linear 或 smooth */
   --action-focus-ms: 420;
   --action-focus-gap: 16;
   --action-focus-left: 74;
   --action-focus-reserve: 160;
   --action-focus-offset: 21;
-  --action-close-gap: 12px;
+  --action-focus-min-width: 80;
+  --action-focus-min-height: 60;
+  --action-focus-interpolate: linear;
 
-  /* 发送进度和结果动画 */
+  /* 关闭按钮和快捷键 */
+  --action-close-gap: 12px;
+  --action-close-z-index: 4;
+  --action-close-gap-inner: 8px;
+  --action-close-height: 32px;
+  --action-close-padding: 0 10px;
+  --action-close-radius: 999px;
+  --action-close-font-size: 12px;
+  --action-close-line-height: 16px;
+  --action-close-border: 1px solid var(--action-outline);
+  --action-close-icon: 14px;
+  --action-close-key-padding: 1px 6px;
+  --action-close-key-radius: 4px;
+  --action-close-hover: var(--card);
+}
+
+:where(.react-flow[data-action-focus]) {
+  /* 聚焦时的画布层级和背景淡化 */
+  --action-focus-z-index: 1002;
+  --action-focus-dim: .4;
+}
+
+:where(.action-node, [data-action-result]) {
+  /* 预生成和已保存结果的连线 */
+  --action-result-wire-width: 2;
+}
+
+:where(.action-node, .action-refresh) {
+  /* 发送进度。供 JS 读取的 -ms 变量为无单位毫秒 */
   --action-progress-fill: #fafaf223;
   --action-progress-limit: .95;
   --action-progress-ms: 30000;
   --action-progress-ease: cubic-bezier(.33, 1, .68, 1);
   --action-progress-finish-ms: 300;
   --action-progress-hold-ms: 100;
-  --action-spin-duration: 1s;
-  --action-button-duration: 350ms;
-  /* Approximate phase intervals measured on the reference image. */
+  --action-progress-finish-ease: ease-out;
+
+  /* 新结果与刷新。阶段时长沿用参考样本 */
   --action-result-delay-ms: 2150;
   --action-result-empty-ms: 750;
   --action-result-settle-ms: 400;
@@ -83,10 +174,181 @@
   --action-result-fade: 150ms;
   --action-result-base: #121211;
   --action-result-light: #212120;
+  --action-result-outline-width: 2px;
+  --action-result-pulse-ease: ease-in-out;
+  --action-result-fade-ease: ease-out;
+  --action-refresh-pulse-ease: var(--action-result-pulse-ease);
+  --action-refresh-reveal-ease: var(--action-result-fade-ease);
 }
 
-/* 色彩校正从滑块开始，Blur 从较高的模式选择行开始。 */
-.action-controls[data-action="color-grade"],
-.action-controls[data-action="color-tint"],
-.action-controls[data-action="image-filter"],
-.action-controls[data-action="shader-effect"] { --action-controls-top: 12px; }
+/* CSS 关键帧位置不能引用变量。刷新最暗时刻在这里调整。 */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes action-refresh-empty { 55% { background-color: var(--action-result-base); } }
+}
+
+:where(.action-inspector, .action-menu) {
+  /* 面板定位与排版 */
+  --action-panel-width: 320px;
+  --action-panel-radius: 16px;
+  --action-panel-glass: 24px;
+  --action-panel-padding: 12px;
+  --action-panel-gap: 4px;
+  --action-panel-top-gap: 16px;
+  --action-panel-z-index: 13;
+  --action-panel-right: 8px;
+  --action-panel-top-fallback: 106px;
+  --action-panel-width-reserve: 88px;
+  --action-panel-bottom-reserve: 72px;
+  --action-panel-font-size: 12px;
+  --action-panel-line-height: 14px;
+  --action-panel-border: 1px solid var(--action-outline);
+
+  /* 动作说明、输入输出和重置按钮 */
+  --action-info-height: 125px;
+  --action-info-title-size: 14px;
+  --action-info-title-weight: 500;
+  --action-info-line-height: 16px;
+  --action-info-margin: 6px 0 12px;
+  --action-info-footer-gap: 4px;
+  --action-info-divider: 1px solid var(--border);
+  --action-info-footer-padding: 12px;
+  --action-info-icon: 12px;
+  --action-reset-gap: 4px;
+  --action-reset-padding: 3px 6px;
+  --action-reset-radius: 6px;
+  --action-reset-disabled-opacity: .45;
+  --action-reset-duration: var(--action-quick);
+  --action-reset-ease: ease;
+
+  /* 参数布局。首行按标签中心对齐，滑块的标签只占上半部分 */
+  --action-controls-header-height: 40px;
+  --action-first-label-center: 30px;
+  --action-control-gap: 8px;
+  --action-single-row-height: 52px;
+  --action-disclosure-divider: 0 1px var(--border);
+  --action-disclosure-label-icon: 12px;
+  --action-label-size: 14px;
+  --action-label-weight: 500;
+  --action-controls-disabled-opacity: .6;
+
+  /* 滑块、数值和颜色 */
+  --action-range-height: 45px;
+  --action-range-label-height: 20px;
+  --action-range-input-height: 24px;
+  --action-value-size: 12px;
+  --action-value-weight: 400;
+  --action-number-width: 70px;
+  --action-color-width: 32px;
+
+  /* 开关。滑动距离随轨道和滑块尺寸计算 */
+  --action-toggle-width: 40px;
+  --action-toggle-padding: 2px;
+  --action-toggle-radius: 999px;
+  --action-toggle-thumb-width: 20px;
+  --action-toggle-thumb-height: 16px;
+  --action-toggle-off: var(--action-subtle);
+  --action-toggle-on: var(--action-selection);
+  --action-toggle-thumb: var(--action-text);
+  --action-toggle-travel: calc(var(--action-toggle-width) - 2 * var(--action-toggle-padding) - var(--action-toggle-thumb-width));
+  --action-toggle-duration: var(--action-quick);
+  --action-toggle-ease: ease;
+}
+
+/* 下拉浮层通过 Portal 渲染，和检查器分别接收同一组变量。 */
+:where(.action-inspector, .action-menu) {
+  /* 参数面板和下拉菜单共用缓动曲线。 */
+  --action-controls-ease: cubic-bezier(.22, 1, .36, 1);
+  --action-disclosure-duration: 250ms;
+  --action-disclosure-icon-size: 16px;
+  --action-disclosure-icon-opacity: .7;
+  --action-disclosure-closed-angle: -90deg;
+
+  /* 下拉触发器 */
+  --action-select-height: 40px;
+  --action-select-padding-left: 12px;
+  --action-select-gap: var(--action-control-gap);
+  --action-select-text: var(--action-subtle);
+  --action-select-font-size: 12px;
+  --action-select-line-height: 13.5px;
+  --action-select-font-weight: 400;
+  --action-select-arrow-size: 10px;
+  --action-select-arrow-color: var(--action-muted);
+
+  /* 下拉浮层。定位距离由 Radix 读取，使用 px。 */
+  --action-menu-offset: 4px;
+  --action-menu-edge-gap: 10px;
+  --action-menu-z-index: 1500;
+  --action-menu-max-height: 384px;
+  --action-menu-padding: 4px;
+  --action-menu-radius: 12px;
+  --action-menu-bg: var(--action-panel);
+  --action-menu-border: 1px solid var(--action-outline);
+  --action-menu-glass: 16px;
+  --action-menu-shadow: var(--shadow-overlay);
+
+  /* 高亮跟随鼠标或键盘焦点，选中值由对勾标记。 */
+  --action-menu-item-height: 40px;
+  --action-menu-item-padding: 8px 12px;
+  --action-menu-item-gap: 8px;
+  --action-menu-item-radius: 8px;
+  --action-menu-item-text: var(--action-text);
+  --action-menu-item-highlight: var(--action-row-highlight);
+  --action-menu-item-font-size: 14px;
+  --action-menu-item-line-height: 17.5px;
+  --action-menu-item-font-weight: 400;
+  --action-menu-check-size: 16px;
+  --action-menu-check-color: var(--action-menu-item-text);
+
+  /* 下拉菜单开合 */
+  --action-menu-enter-duration: 150ms;
+  --action-menu-exit-duration: 80ms;
+  --action-menu-ease: var(--action-controls-ease);
+  --action-menu-origin: center;
+  --action-menu-closed-scale: .97;
+  --action-menu-closed-opacity: 0;
+}
+
+/* Blur 画笔。直径仍跟随用户选择的画笔半径。 */
+:where(.blur-brush) {
+  --action-brush-ring: 0.75px;
+  --action-brush-ring-edge: 0.5px;
+  --action-brush-ring-color: #fafaf2;
+  --action-brush-ring-shadow: rgb(0 0 0 / 65%);
+}
+
+/* Color Grade 示波器。布局和绘图共用尺寸，JS 读取的长度使用 px 字面值。 */
+:where(.grade-scope) {
+  --action-scope-inset: 4px;
+  --action-scope-radius: 4px;
+  --action-scope-width: 76px;
+  --action-scope-histogram-height: 42px;
+  --action-scope-waveform-height: 48px;
+  --action-scope-vector-size: 56px;
+  --action-scope-band-gap: 2px;
+
+  /* 绘图底灰为 0 至 255 的通道值，线宽使用绘图像素。 */
+  --action-scope-gray: 12;
+  --action-scope-red: #ff5050;
+  --action-scope-green: #49eb89;
+  --action-scope-blue: #548eff;
+  --action-scope-guide: rgba(255,255,255,.35);
+  --action-scope-line-width: 2;
+
+  /* 工具栏与拖拽手柄 */
+  --action-scope-toolbar-width: 174px;
+  --action-scope-toolbar-height: 26px;
+  --action-scope-toolbar-clearance: 2px;
+  --action-scope-toolbar-gap: 2px;
+  --action-scope-toolbar-padding: 2px;
+  --action-scope-toolbar-border: 1px solid var(--action-outline);
+  --action-scope-toolbar-radius: 7px;
+  --action-scope-button-size: 20px;
+  --action-scope-button-radius: 4px;
+  --action-scope-icon: 13px;
+  --action-scope-close-icon: 14px;
+  --action-scope-slider-height: 18px;
+  --action-scope-grip-offset: -3px;
+  --action-scope-grip-size: 12px;
+  --action-scope-grip-border: 2px solid var(--action-text);
+  --action-scope-grip-radius: 4px;
+}

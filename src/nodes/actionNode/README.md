@@ -15,8 +15,53 @@
 | 图像滤镜参数、像素计算和半调网点 | [imageFilter](./imageFilter/) |
 | 着色器参数和八种效果 | [shaderEffect](./shaderEffect/README.md) |
 
+## 按模块调整外观和动效
+
+在 [actionTokens.css](./actionTokens.css) 搜索下表中的变量前缀。卡片、检查器、菜单和结果浮层分别挂载，局部覆盖时请放在对应元素上。
+
+| 模块 | 常用变量 |
+| --- | --- |
+| 标题、卡片、选中描边 | `--action-title-*`、`--action-card-*`、`--action-selection-width` |
+| 输入端口、输入行和缩略图 | `--action-port-*`、`--action-input-*`、`--action-thumb*` |
+| 预览空态和双击提示 | `--action-empty-*`、`--action-hint-*`、`--action-expand`、`--action-text-*` |
+| 放大、背景淡化和关闭按钮 | `--action-focus-*`、`--action-close-*` |
+| 运行按钮、进度和结果 | `--action-run-*`、`--action-button-*`、`--action-spin-*`、`--action-progress-*`、`--action-result-*`、`--action-refresh-*` |
+| 检查器、说明和重置按钮 | `--action-panel-*`、`--action-info-*`、`--action-reset-*` |
+| 标签、滑块、数值、颜色和开关 | `--action-label-*`、`--action-range-*`、`--action-knob*`、`--action-value-*`、`--action-color-width`、`--action-toggle-*` |
+| Blur 画笔圆环 | `--action-brush-*` |
+| Color Grade 示波器、工具栏、拖拽手柄和绘图配色 | `--action-scope-*` |
+
+- `--action-quick` 是多个短过渡的共同默认时长。只调运行按钮悬停时，改 `--action-run-ring-duration` 和 `--action-run-ring-ease`。开关位移默认随轨道宽度、滑块宽度和内边距计算。
+- CSS 时长带单位。供脚本读取的 `-ms` 变量填写毫秒数字。刷新动画最暗时刻在同文件的 `@keyframes action-refresh-empty` 中调整，默认 55%。CSS 关键帧百分比需要直接填写。
+- 示波器布局和绘图在显示时读取变量。修改后可关闭再打开示波器，或刷新页面。绘图颜色、工具栏和画笔只影响界面，图像处理参数仍由各动作管理。
+- 卡片尺寸与端口落点需要在 DOM 创建前计算，继续由 [geometry.ts](./shared/geometry.ts) 生成共用变量。
+
+## 参数布局
+
+所有动作节点共用 [actionTokens.css](./actionTokens.css) 中的布局变量。新增动作时，首行按控件类型自动对齐，无需按节点名称覆盖间距。
+
+- `--action-first-label-center` 控制从「参数」标题底部到首行标签中心的距离，默认 30 px。
+- 下拉、颜色和开关使用 `--action-single-row-height`，默认 52 px。滑块行高为 45 px，顶部标签高 20 px。
+- 首行留白等于目标中心距离减去标签所在区域高度的一半。默认单行控件留白 4 px，滑块留白 20 px。
+- 面板左右及底部留白使用 `--action-panel-padding`（12 px），行内控件间距使用 `--action-control-gap`（8 px）。
+
+## 下拉菜单与展开收起
+
+在 [actionTokens.css](./actionTokens.css) 的下拉菜单分组统一调整。下拉菜单通过 Portal 渲染，共享变量同时作用于检查器和浮层。
+
+| 调整内容 | 变量 | 默认值 |
+| --- | --- | --- |
+| 下拉入口的文字、间距和箭头 | `--action-select-*` | 高 40 px，字号 12 px，箭头 10 px |
+| 浮层底色、描边、圆角、模糊和阴影 | `--action-menu-bg`、`-border`、`-radius`、`-glass`、`-shadow` | 圆角 12 px，模糊 16 px |
+| 选项及选中对勾 | `--action-menu-item-*`、`--action-menu-check-*` | 行高至少 40 px，悬停即时高亮，对勾 16 px |
+| 菜单与入口、视口边缘的距离 | `--action-menu-offset`、`--action-menu-edge-gap` | 4 px、10 px，每次打开时读取，填写 px 值 |
+| 菜单入场和退场 | `--action-menu-enter-duration`、`--action-menu-exit-duration` | 150 ms、80 ms |
+| 菜单缩放中心、收起时的缩放和透明度 | `--action-menu-origin`、`--action-menu-closed-scale`、`--action-menu-closed-opacity` | 中心、0.97、0 |
+| 参数面板展开和收起 | `--action-disclosure-duration` | 双向 250 ms |
+
+修改 `--action-controls-ease` 可同时调整面板和菜单的缓动曲线。只调菜单时，修改 `--action-menu-ease`。系统开启减少动态效果时，两处均跳过动画。
+
 ## 保留的差异
 
-- 参数区顶部留白由 `--action-controls-top` 控制。Blur 为 4 px，色彩校正、颜色着色、着色器效果和图像滤镜为 12 px。
-- 画笔圆环在 [brush.css](./blur/brush.css) 中维护，示波器在 [scope.css](./colorGrade/scope.css) 中维护。
+- 画笔圆环由 [brush.css](./blur/brush.css) 应用样式，示波器由 [scope.css](./colorGrade/scope.css) 和 [scopes.ts](./colorGrade/scopes.ts) 使用同一份变量。
 - 画布保存的节点类型为 `blur`、`color-grade`、`color-tint`、`shader-effect` 和 `image-filter`。五者沿用 `blur-result`、`blur-origin` 端口标识，以便旧画布恢复来源连线并继续追加结果。
