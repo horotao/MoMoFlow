@@ -11,4 +11,4 @@ import { CanvasGroupNode } from './CanvasGroupNode';
 import type { AppNode } from './types';
 
 export const initialNodes: AppNode[] = [];
-export const nodeTypes = { sunburst: CanvasImageNode, text: CanvasTextNode, video: CanvasVideoNode, audio: CanvasAudioNode, batch: CanvasBatchNode, blur: ImageActionNode, 'color-grade': ImageActionNode, export: CanvasExportNode, router: CanvasRouterNode, 'canvas-group': CanvasGroupNode } satisfies NodeTypes;
+export const nodeTypes = { sunburst: CanvasImageNode, text: CanvasTextNode, video: CanvasVideoNode, audio: CanvasAudioNode, batch: CanvasBatchNode, blur: ImageActionNode, 'color-grade': ImageActionNode, 'color-tint': ImageActionNode, export: CanvasExportNode, router: CanvasRouterNode, 'canvas-group': CanvasGroupNode } satisfies NodeTypes;

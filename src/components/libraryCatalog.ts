@@ -4,9 +4,9 @@ import { defaultVideoComposer } from '../nodes/videoComposer.ts';
 import { sunburstPreset } from './imageNodePresets.ts';
 import { anchorCanvasImage, canvasImageSize } from '../nodes/canvasImageGeometry.ts';
 import type { AddNodeType } from './add-node-menu/addNodeEntries.ts';
-import type { SunburstNode, CanvasText, CanvasBatch, CanvasGrade, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
+import type { SunburstNode, CanvasText, CanvasBatch, CanvasGrade, CanvasTint, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
 
-export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasGrade | CanvasBlur | CanvasExport;
+export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasGrade | CanvasTint | CanvasBlur | CanvasExport;
 
 export const libraryNodeFactories = {
   image: (position: { x: number; y: number }): SunburstNode => {
@@ -42,6 +42,9 @@ export const libraryNodeFactories = {
   'color-grade': (position: { x: number; y: number }): CanvasGrade => anchorCanvasImage<CanvasGrade>({
     id: crypto.randomUUID(), type: 'color-grade', selected: true, position, data: { label: 'Color Grade Image', settings: {} },
   }),
+  'color-tint': (position: { x: number; y: number }): CanvasTint => anchorCanvasImage<CanvasTint>({
+    id: crypto.randomUUID(), type: 'color-tint', selected: true, position, data: { label: 'Color Tint Image', settings: {} },
+  }),
   blur: (position: { x: number; y: number }): CanvasBlur => anchorCanvasImage<CanvasBlur>({
     id: crypto.randomUUID(), type: 'blur', selected: true, position, data: { label: 'Blur', settings: {}, strokes: [] },
   }),
@@ -51,6 +54,7 @@ export const libraryNodeFactories = {
 } satisfies Record<AddNodeType, (position: { x: number; y: number }) => LibraryNode>;
 
 export function createLibraryNode(id: 'color-grade', position: { x: number; y: number }): CanvasGrade;
+export function createLibraryNode(id: 'color-tint', position: { x: number; y: number }): CanvasTint;
 export function createLibraryNode(id: 'blur', position: { x: number; y: number }): CanvasBlur;
 export function createLibraryNode(id: 'batch', position: { x: number; y: number }): CanvasBatch;
 export function createLibraryNode(id: 'export', position: { x: number; y: number }): CanvasExport;

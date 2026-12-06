@@ -1,6 +1,3 @@
-import { assetBlob } from '../../fileMedia';
-import type { FileAsset } from '../../types';
-import { surface } from '../shared/surface';
 import { coefficients, gradePixels } from './grade';
 import type { Grade } from './settings';
 
@@ -127,28 +124,4 @@ export function drawGrade(image: HTMLImageElement, p: Grade, out: CanvasRenderin
   const frame = out.getImageData(0, 0, width, height);
   gradePixels(frame.data, p);
   out.putImageData(frame, 0, 0);
-}
-export async function readImage(asset: FileAsset, signal: AbortSignal) {
-  const url = URL.createObjectURL(await assetBlob(asset, signal));
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    signal.throwIfAborted();
-    return image;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-export async function renderGrade(asset: FileAsset, p: Grade, signal: AbortSignal) {
-  const image = await readImage(asset, signal);
-  const width = image.naturalWidth,
-    height = image.naturalHeight;
-  const out = surface(width, height);
-  drawGrade(image, p, out);
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    out.canvas.toBlob((b) => (b ? resolve(b) : reject(Error('PNG 编码失败'))), 'image/png')
-  );
-  signal.throwIfAborted();
-  return { blob, width, height };
 }

@@ -1,9 +1,10 @@
 import { Activity, ChartNoAxesColumn, Crosshair, Layers, X } from 'lucide-react';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useContext, useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import type { FileAsset } from '../../types';
 import { previewHeight, previewWidth } from '../shared/geometry';
-import { readImage, drawGrade } from './render';
+import { useActionImage } from '../shared/image';
+import { drawGrade } from './render';
 import { defaultScope, type Grade, type Scope } from './settings';
 import { paintScope } from './scopes';
 import './scope.css';
@@ -33,7 +34,7 @@ export function GradePreview({
   onScope,
   hide,
 }: Props) {
-  const [image, setImage] = useState<HTMLImageElement>();
+  const image = useActionImage(asset, report);
   const frame = useRef<HTMLCanvasElement>(null),
     graph = useRef<HTMLCanvasElement>(null);
   const history = useContext(CanvasHistoryContext);
@@ -48,15 +49,6 @@ export function GradePreview({
     bottom: number;
   }>();
   const mode = scope.mode;
-  useEffect(() => {
-    const abort = new AbortController();
-    void readImage(asset, abort.signal)
-      .then(setImage)
-      .catch(() => {
-        if (!abort.signal.aborted) report('无法读取输入图片');
-      });
-    return () => abort.abort();
-  }, [asset, report]);
   useLayoutEffect(() => {
     if (!image || !frame.current) return;
     const output = frame.current.getContext('2d');

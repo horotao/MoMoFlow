@@ -1,5 +1,5 @@
 import { isImageActionType } from '../../nodes/types';
-import { ClipboardPaste, Palette, Droplet, Download, Merge, Upload } from 'lucide-react';
+import { ClipboardPaste, PaintBucket, Palette, Droplet, Download, Merge, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { BatchCollectionIcon } from '../BatchIcon';
@@ -37,7 +37,8 @@ const icons = {
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' | 'blur' | 'color-grade' }) {
+function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' | 'blur' | 'color-grade' | 'color-tint' }) {
+  if (name === 'color-tint') return <PaintBucket size={14} aria-hidden="true" />;
   if (name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
   if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
   if (name === 'batch') return <BatchCollectionIcon size={14} />;

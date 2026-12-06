@@ -5,24 +5,10 @@ import { ArrowRight, Check, ChevronDown, Image, RotateCcw, SlidersHorizontal } f
 import { useContext, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { ScrollArea } from '../../../components/ui/scroll-area';
-import { gradeControls, gradeDefaults, gradeKeys, type GradeKey } from '../colorGrade/settings';
-import {
-  isImageActionType,
-  isCanvasGrade,
-  type CanvasGrade,
-  isCanvasBlur,
-  type AppNode,
-  type CanvasBlur,
-} from '../../types';
-import {
-  canReset,
-  resetAction,
-  controls,
-  defaults,
-  visibleKeys,
-  type Key,
-  type Settings,
-} from '../blur/settings';
+import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings';
+import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
+import { isCanvasImageAction, isImageActionType, type AppNode, type CanvasImageAction } from '../../types';
+import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
 
 function NumberControl({
   field,
@@ -88,20 +74,23 @@ function NumberControl({
   );
 }
 
+type Field =
+  | (ActionRange & { kind: 'range' })
+  | { kind: 'select'; label: string; options: Record<string, string> }
+  | { kind: 'color' | 'switch'; label: string };
+type Value = number | string | boolean;
+
 function Control({
-  name,
-  settings,
-  change,
+  field,
+  value,
+  set,
   locked,
 }: {
-  name: Key;
-  settings: Settings;
-  change: (name: Key, value: Settings[Key]) => void;
+  field: Field;
+  value: Value;
+  set: (next: Value) => void;
   locked: boolean;
 }) {
-  const field = controls[name],
-    value = settings[name];
-  const set = (next: Settings[Key]) => change(name, next);
   if (field.kind === 'range') return <NumberControl field={field} value={Number(value)} change={set} />;
   if (field.kind === 'select') {
     const options: Record<string, string> = field.options;
@@ -154,33 +143,66 @@ function Control({
   );
 }
 
-function Inspector({ node, locked }: { node: CanvasBlur | CanvasGrade; locked: boolean }) {
+function inspectorData(node: CanvasImageAction) {
+  switch (node.type) {
+    case 'color-tint': {
+      const values = { ...tintDefaults, ...node.data.settings };
+      return {
+        label: '颜色着色',
+        title: 'Color Tint Image',
+        description: '选择着色颜色和混合模式，调整颜色融入原图的强度。',
+        resettable: tintKeys.some((k) => values[k] !== tintDefaults[k]),
+        fields: tintKeys.map((name) => ({ name, field: tintControls[name], value: values[name] })),
+      };
+    }
+    case 'color-grade': {
+      const values = { ...gradeDefaults, ...node.data.settings };
+      return {
+        label: '色彩校正',
+        title: 'Color Grade Image',
+        description: '调整图片的色温、对比度、饱和度、亮度、高光、阴影、色调和色相。',
+        resettable: gradeKeys.some((k) => values[k] !== gradeDefaults[k]),
+        fields: gradeKeys.map((name) => ({ name, field: gradeControls[name], value: values[name] })),
+      };
+    }
+    case 'blur': {
+      const values = { ...defaults, ...node.data.settings };
+      return {
+        label: '模糊',
+        title: 'Blur',
+        description: '模糊整张图片，或用画笔在局部涂抹。支持高斯、动感、径向、移轴和散景等效果。',
+        resettable: canReset(node.data),
+        fields: visibleKeys(values).map((name) => ({ name, field: controls[name], value: values[name] })),
+      };
+    }
+  }
+}
+
+function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean }) {
   const [open, setOpen] = useState(true);
   const { updateNodeData } = useReactFlow<AppNode>();
-  const grade = node.type === 'color-grade';
-  const settings = { ...defaults, ...(node.type === 'blur' ? node.data.settings : {}) };
-  const values = { ...gradeDefaults, ...(grade ? node.data.settings : {}) };
-  const resettable = grade ? gradeKeys.some((k) => values[k] !== gradeDefaults[k]) : canReset(node.data);
-  function setGrade(name: GradeKey, value: number | boolean) {
-    if (locked) return;
-    if (name === 'showScope') history.endEditGroup();
-    updateNodeData(node.id, (current) =>
-      isCanvasGrade(current) ? { settings: { ...current.data.settings, [name]: value } } : {}
-    );
-  }
+  const { label, title, description, resettable, fields } = inspectorData(node);
   const history = useContext(CanvasHistoryContext);
-  function change(name: Key, value: Settings[Key]) {
+  function change(name: string, kind: Field['kind'], value: Value) {
     if (locked) return;
-    const kind = controls[name].kind;
     if (kind === 'select' || kind === 'switch') history.endEditGroup();
-    updateNodeData(node.id, (current) =>
-      isCanvasBlur(current) ? { settings: { ...current.data.settings, [name]: value } } : {}
-    );
+    const patch = <T extends object>(settings: T) => ({ settings: { ...settings, [name]: value } });
+    updateNodeData(node.id, (current) => {
+      if (!isCanvasImageAction(current) || current.type !== node.type) return {};
+      switch (current.type) {
+        case 'blur':
+          return patch(current.data.settings);
+        case 'color-grade':
+          return patch(current.data.settings);
+        case 'color-tint':
+          return patch(current.data.settings);
+      }
+    });
   }
   return (
     <aside
       className="action-inspector nodrag nopan nowheel"
-      aria-label={grade ? '色彩校正检查器' : '模糊检查器'}
+      aria-label={label + '检查器'}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
@@ -190,25 +212,21 @@ function Inspector({ node, locked }: { node: CanvasBlur | CanvasGrade; locked: b
     >
       <ScrollArea className="action-scroll" viewportClassName="action-scroll-view">
         <section className="action-info">
-          <strong>{grade ? 'Color Grade Image' : 'Blur'}</strong>
-          <p>
-            {grade
-              ? '调整图片的色温、对比度、饱和度、亮度、高光、阴影、色调和色相。'
-              : '模糊整张图片，或用画笔在局部涂抹。支持高斯、动感、径向、移轴和散景等效果。'}
-          </p>
+          <strong>{title}</strong>
+          <p>{description}</p>
           <footer>
             {resettable && (
               <button
                 className="action-reset"
                 type="button"
                 disabled={locked}
-                title={grade ? '恢复默认参数，可撤销' : '恢复默认参数并清除笔迹，可撤销'}
+                title={node.type !== 'blur' ? '恢复默认参数，可撤销' : '恢复默认参数并清除笔迹，可撤销'}
                 aria-label="重置动作"
                 onClick={(event) => {
                   // The button disappears on reset. Keep undo shortcuts on the canvas.
                   event.currentTarget.closest<HTMLElement>('.react-flow')?.focus({ preventScroll: true });
                   history.endEditGroup();
-                  updateNodeData(node.id, grade ? { settings: {} } : resetAction());
+                  updateNodeData(node.id, node.type !== 'blur' ? { settings: {} } : resetAction());
                 }}
               >
                 <RotateCcw size={12} />
@@ -235,31 +253,15 @@ function Inspector({ node, locked }: { node: CanvasBlur | CanvasGrade; locked: b
           </button>
           {open && (
             <fieldset disabled={locked}>
-              {grade
-                ? gradeKeys.map((name) => {
-                    const field = gradeControls[name];
-                    return field.kind === 'range' ? (
-                      <NumberControl
-                        key={name}
-                        field={field}
-                        value={Number(values[name])}
-                        change={(v) => setGrade(name, v)}
-                      />
-                    ) : (
-                      <label className="action-toggle" key={name}>
-                        {field.label}
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={values.showScope}
-                          onClick={() => setGrade(name, !values.showScope)}
-                        />
-                      </label>
-                    );
-                  })
-                : visibleKeys(settings).map((name) => (
-                    <Control key={name} name={name} settings={settings} change={change} locked={locked} />
-                  ))}
+              {fields.map(({ name, field, value }) => (
+                <Control
+                  key={name}
+                  field={field}
+                  value={value}
+                  locked={locked}
+                  set={(next) => change(name, field.kind, next)}
+                />
+              ))}
             </fieldset>
           )}
         </section>
@@ -272,7 +274,7 @@ export function ImageActionInspector() {
   const node = useStore((state) => {
     const selected = state.nodes.filter((n) => n.selected);
     return selected.length === 1 && isImageActionType(selected[0].type)
-      ? (selected[0] as CanvasBlur | CanvasGrade)
+      ? (selected[0] as CanvasImageAction)
       : undefined;
   });
   return node ? (

@@ -15,7 +15,17 @@ import {
   useStore,
   type NodeProps,
 } from '@xyflow/react';
-import { ArrowRight, Check, Palette, Droplet, Image, LoaderCircle, MousePointerClick, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  PaintBucket,
+  Palette,
+  Droplet,
+  Image,
+  LoaderCircle,
+  MousePointerClick,
+  X,
+} from 'lucide-react';
 import { useCallback, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
 import { ImageNodeTitle } from '../../../components/image-prompt-node/ImageNodeTitle';
@@ -26,10 +36,14 @@ import { assetResources } from '../../assetResources';
 import { canvasImageSize } from '../../canvasImageGeometry';
 import { createImportedCanvasImage } from '../../importCanvasImage';
 import { routedEdges } from '../../router';
-import type { AppNode, CanvasBlur, CanvasGrade, CanvasImage, FileAsset } from '../../types';
+import type { AppNode, CanvasBlur, CanvasGrade, CanvasTint, CanvasImage, FileAsset } from '../../types';
 import { GradePreview } from '../colorGrade/GradePreview';
 import { gradeDefaults, gradeKeys } from '../colorGrade/settings';
-import { renderGrade } from '../colorGrade/render';
+import { drawGrade } from '../colorGrade/render';
+import { TintPreview } from '../colorTint/TintPreview';
+import { tintDefaults, tintKeys } from '../colorTint/settings';
+import { drawTint } from '../colorTint/render';
+import { renderPng } from './image';
 import { BlurPreview } from '../blur/BlurPreview';
 import { usePreviewFocus } from './focus';
 import { startSendMotion, waitForStage } from './sendMotion';
@@ -37,14 +51,10 @@ import { renderResult } from '../blur/render';
 import { defaults, visibleKeys, type Stroke } from '../blur/settings';
 import './action.css';
 
+// Keep React Flow's type and data paired when narrowing the action variant.
+type ActionProps = NodeProps<CanvasBlur> | NodeProps<CanvasGrade> | NodeProps<CanvasTint>;
 const empty: Stroke[] = [];
-export function ImageActionNode({
-  id,
-  data,
-  selected,
-  isConnectable,
-  deletable,
-}: NodeProps<CanvasBlur | CanvasGrade>) {
+export function ImageActionNode({ id, type, data, selected, isConnectable, deletable }: ActionProps) {
   const edges = useEdges();
   const incoming = routedEdges(edges).find((edge) => edge.target === id && edge.targetHandle === 'image-0');
   const source = useNodesData<CanvasImage>(incoming?.source ?? '');
@@ -54,10 +64,12 @@ export function ImageActionNode({
     useReactFlow<AppNode>();
   const single = useStore((state) => selected && !state.nodes.some((n) => n.selected && n.id !== id));
   const locked = !!data.locked || !deletable;
-  const blur = 'strokes' in data ? data : undefined;
-  const grade = 'strokes' in data ? undefined : data;
-  const action = grade ? '色彩校正' : '模糊';
-  const Icon = grade ? Palette : Droplet;
+  const blur = type === 'blur' ? data : undefined;
+  const grade = type === 'color-grade' ? data : undefined;
+  const tint = type === 'color-tint' ? data : undefined;
+  const action = tint ? '颜色着色' : grade ? '色彩校正' : '模糊';
+  const Icon = tint ? PaintBucket : grade ? Palette : Droplet;
+  const tintSettings = useMemo(() => ({ ...tintDefaults, ...tint?.settings }), [tint?.settings]);
   const settings = { ...defaults, ...blur?.settings };
   const strokes = blur && blur.paintedAsset === asset?.id ? blur.strokes : empty;
   const gradeSettings = useMemo(() => ({ ...gradeDefaults, ...grade?.settings }), [grade?.settings]);
@@ -163,8 +175,10 @@ export function ImageActionNode({
         await waitForStage(motion.showImage, abort.signal);
       };
       const [{ blob, width, height }] = await Promise.all([
-        grade
-          ? renderGrade(asset, gradeSettings, abort.signal)
+        tint
+          ? renderPng(asset, tintSettings, drawTint, abort.signal)
+          : grade
+          ? renderPng(asset, gradeSettings, drawGrade, abort.signal)
           : renderResult(asset, settings, strokes, abort.signal),
         showCard(),
       ]);
@@ -177,7 +191,8 @@ export function ImageActionNode({
       abort.signal.throwIfAborted();
       const next: FileAsset = {
         id: crypto.randomUUID(),
-        name: asset.name.replace(/\.[^.]+$/, '') + (grade ? '-graded.png' : '-blur.png'),
+        name:
+          asset.name.replace(/\.[^.]+$/, '') + (tint ? '-tinted.png' : grade ? '-graded.png' : '-blur.png'),
         kind: 'image',
         url,
         width,
@@ -261,7 +276,9 @@ export function ImageActionNode({
           />
         </h1>
         <span className="image-node-model">
-          <span>{grade ? gradeKeys.length : visibleKeys(settings).length} 项参数</span>
+          <span>
+            {tint ? tintKeys.length : grade ? gradeKeys.length : visibleKeys(settings).length} 项参数
+          </span>
         </span>
       </header>
       {active && (
@@ -287,7 +304,9 @@ export function ImageActionNode({
             }
           }}
         >
-          {asset && grade ? (
+          {asset && tint ? (
+            <TintPreview key={asset.id + asset.url} asset={asset} settings={tintSettings} report={report} />
+          ) : asset && grade ? (
             <GradePreview
               key={asset.id + asset.url}
               asset={asset}

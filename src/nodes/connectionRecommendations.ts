@@ -113,5 +113,6 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
     { id: 'text:image-0', itemId: 'text', handleId: 'image-0', portX: -24, portY: 224 }, videoTarget('image-0', -20),
     { id: 'blur:image-0', itemId: 'blur', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'color-grade:image-0', itemId: 'color-grade', handleId: 'image-0', portX: -24, portY: actionPortY },
+    { id: 'color-tint:image-0', itemId: 'color-tint', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'export:image-0', itemId: 'export', handleId: 'image-0', portX: -24, portY: 192 }];
 }

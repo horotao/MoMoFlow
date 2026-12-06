@@ -86,4 +86,5 @@
 }
 
 /* 色彩校正从滑块开始，Blur 从较高的模式选择行开始。 */
-.action-controls[data-action="color-grade"] { --action-controls-top: 12px; }
+.action-controls[data-action="color-grade"],
+.action-controls[data-action="color-tint"] { --action-controls-top: 12px; }
