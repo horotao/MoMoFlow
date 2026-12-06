@@ -9,7 +9,12 @@ import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
-import type { FileAsset } from './types';
+import { useReactFlow } from '@xyflow/react';
+import { useModelTaskStore } from '../components/useModelTasks';
+import { syncImageReferenceRatios } from './imageReferenceRatio';
+import { useCanvasImageHistory } from './useCanvasImageHistory';
+import { isActiveTask } from './taskQueue';
+import { isCanvasImageNode, type AppNode, type FileAsset } from './types';
 
 export type CanvasImageChrome = Pick<ImagePromptNodeProps, 'title' | 'onTitleChange' | 'selected' | 'locked' | 'onSelectedChange' | 'outputConnected'> & {
   output: ReactNode;
@@ -17,7 +22,9 @@ export type CanvasImageChrome = Pick<ImagePromptNodeProps, 'title' | 'onTitleCha
   toolbarHidden: boolean;
 };
 
-export function ImportedCanvasImage({ id, asset, chrome }: { id: string; asset?: FileAsset; chrome: CanvasImageChrome }) {
+export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: string; asset?: FileAsset; results?: FileAsset[]; chrome: CanvasImageChrome }) {
+  const { setNodes, getEdges } = useReactFlow<AppNode>();
+  const tasks = useModelTaskStore();
   const [error, setError] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
   const { output, toolbarHidden, replacing, ...frame } = chrome;
@@ -29,10 +36,28 @@ export function ImportedCanvasImage({ id, asset, chrome }: { id: string; asset?:
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
 
+  const editing = replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy;
+  const history = useCanvasImageHistory(results.length > 1 ? results : [], asset, {
+    disableDrag: editing || frame.locked,
+  });
+
+  function selectVersion(index: number) {
+    const next = results[index];
+    if (!next || next.id === asset?.id || editing || frame.locked) return;
+    const edges = getEdges();
+    const busy = new Set(tasks.getSnapshot().filter(isActiveTask).map(task => task.nodeId));
+    setNodes(nodes => {
+      const updated = nodes.map(node => node.id === id && isCanvasImageNode(node)
+        ? { ...node, data: { ...node.data, activeResultId: next.id } } : node);
+      return syncImageReferenceRatios(updated, edges, id, busy);
+    });
+  }
+
   return <div className="canvas-image-mount" style={maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize('auto', asset)}>
     <ImagePromptNode {...frame} assetKind="image" className="canvas-imported-image" editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : undefined)}
       result={asset && <img src={asset.url} alt={asset.name} />}
       resultOverlay={removeBackground.overlay}
+      {...history} onVariantChange={selectVersion}
       onPreviewImage={asset ? () => setPreviewOpen(true) : undefined}
       handles={{ image: null, output }}
       canvasImageToolbar={{
@@ -49,7 +74,7 @@ export function ImportedCanvasImage({ id, asset, chrome }: { id: string; asset?:
       }}
     />
     {crop.editor}{crop.error}{draw.editor}{draw.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
-    {previewOpen && asset && <ImageAssetPreview asset={asset} onClose={() => setPreviewOpen(false)} />}
+    {previewOpen && asset && <ImageAssetPreview asset={asset} assets={results} onClose={() => setPreviewOpen(false)} />}
     {error && <button type="button" className="nodrag" role="alert" onClick={() => setError('')}>{error}</button>}
   </div>;
 }

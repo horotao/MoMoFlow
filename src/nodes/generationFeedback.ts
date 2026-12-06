@@ -11,6 +11,7 @@ export type ComposerTask = {
   state: 'running' | 'done' | 'failed' | 'cancelled';
   failure?: GenerationFailure;
   cancel?: () => void;
+  local?: boolean;
 };
 
 function replaces(task: PreviewTask, old: ImageNotice) {
@@ -40,8 +41,8 @@ export function createGenerationFeedback() {
       failure: describeFailure(kind, message) });
   }
 
-  function begin(nodeId: string, kind: GenerationKind, label: string, signal: AbortSignal, cancel: () => void) {
-    const task = { id: crypto.randomUUID(), nodeId, label, createdAt: Date.now() };
+  function begin(nodeId: string, kind: GenerationKind, label: string, signal: AbortSignal, cancel: () => void, options?: { local: boolean }) {
+    const task = { id: crypto.randomUUID(), nodeId, label, createdAt: Date.now(), ...options };
     const previous = tasks.find(item => item.nodeId === nodeId && item.state === 'failed');
     record({ ...task, state: 'running', cancel });
     function finish(state: 'done' | 'failed' | 'cancelled', message = '') {

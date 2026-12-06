@@ -1,3 +1,4 @@
+import { blurPortY } from './blur/geometry.ts';
 import type { Connection, Edge, XYPosition } from '@xyflow/react';
 import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
@@ -48,14 +49,14 @@ export function portChoices(pending: Pick<PendingConnection, 'direction' | 'hand
     const kinds = kind ? [kind] : ['result', 'text', 'video', 'audio'] as const;
     if (!forward) return batchSlots.includes(pending.handleId ?? '') ? kinds.map(outputChoice) : [];
     if (pending.handleId !== 'batch') return [];
-    const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export'));
+    const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export' && c.itemId !== 'blur'));
     return choices.filter((c, index) => choices.findIndex(other => other.itemId === c.itemId) === index);
   }
   if (node.type !== 'router') {
     const choices = directChoices(pending, node);
     if (!choices.length) return [];
     if (forward && isBatchKind(pending.handleId)) return [...choices, batchInput, router];
-    if (!forward && node.type !== 'export' && isBatchKind(expectedSourceHandle(pending.handleId))
+    if (!forward && node.type !== 'blur' && node.type !== 'export' && isBatchKind(expectedSourceHandle(pending.handleId))
       && !edges.some(e => e.target === node.id && e.targetHandle !== pending.handleId && e.sourceHandle === 'batch')) return [...choices, batchOutput, router];
     return [...choices, router];
   }
@@ -85,6 +86,7 @@ function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'
   }
   if ((isCanvasImageNode(node) || isVideoComposerNode(node) || node.type === 'audio') && pending.handleId === 'prompt'
     || isCanvasTextNode(node) && pending.handleId === 'text') return [outputChoice('text')];
+  if (node.type === 'blur') return pending.handleId === 'image-0' ? [outputChoice('result')] : [];
   if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
     || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
   return [];
@@ -109,5 +111,6 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
   return [{ id: 'image:image-0', itemId: 'image', handleId: 'image-0',
     portX: -24 - (width - canvasImageBaseSize) / 2, portY: height / 2 + 32 },
     { id: 'text:image-0', itemId: 'text', handleId: 'image-0', portX: -24, portY: 224 }, videoTarget('image-0', -20),
+    { id: 'blur:image-0', itemId: 'blur', handleId: 'image-0', portX: -24, portY: blurPortY },
     { id: 'export:image-0', itemId: 'export', handleId: 'image-0', portX: -24, portY: 192 }];
 }

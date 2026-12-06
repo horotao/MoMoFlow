@@ -1,3 +1,4 @@
+import { BlurInspector } from './nodes/blur/BlurInspector';
 import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNodeActions';
 import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
 import { CanvasPortPointerContext, useCanvasPortPointer } from './components/image-prompt-node/canvasPortPointer';
@@ -326,7 +327,10 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     if (event) { pendingZoom.current = null; setActionMenu(null); }
     dismissNodeMenu();
   }, [dismissNodeMenu]);
-  const finishCanvasMove = useCallback<OnMoveEnd>((_event, next) => setViewport(next), []);
+  const finishCanvasMove = useCallback<OnMoveEnd>((_event, next) => {
+    // The temporary Blur inspection zoom must never replace the saved canvas view.
+    if (!canvasRef.current?.dataset.blurFocus) setViewport(next);
+  }, []);
   const onConnect: OnConnect = useCallback(connection => {
     if (connectionCancelled.current || !withinConnectionRadius(connection) || !canConnect(connection, getNodes(), getEdges())) return;
     const previous = getEdges();
@@ -783,6 +787,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
       <TextInspector />
+      <BlurInspector />
       <CanvasViewportRecovery pendingZoom={pendingZoom} />
       <CanvasNavigation pendingZoom={pendingZoom} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />

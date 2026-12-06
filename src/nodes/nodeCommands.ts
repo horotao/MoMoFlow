@@ -1,4 +1,4 @@
-import { isCanvasBatch } from './types.ts';
+import { isCanvasBatch, isCanvasBlur } from './types.ts';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isCanvasAudio, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from './types';
 
@@ -19,6 +19,7 @@ export function useNodeCommand(id: string | null, command: 'rename' | 'replace' 
 }
 
 export function hasNodeContents(node: AppNode) {
+  if (isCanvasBlur(node)) return node.data.strokes.length > 0;
   if (isCanvasBatch(node)) return Boolean(node.data.uploads?.length);
   if (isCanvasImageNode(node)) return Boolean(node.data.results?.length || node.data.composer.prompt);
   if (isCanvasTextNode(node)) return Boolean(node.data.text || node.data.textHistory?.length || node.data.textComposer.prompt);
@@ -28,6 +29,7 @@ export function hasNodeContents(node: AppNode) {
 
 export function clearNodeContents(node: AppNode): AppNode {
   if (isNodeLocked(node) || !hasNodeContents(node)) return node;
+  if (isCanvasBlur(node)) return { ...node, data: { ...node.data, strokes: [] } };
   if (isCanvasBatch(node)) return { ...node, data: { ...node.data, uploads: [] } };
   if (isCanvasImageNode(node)) return { ...node, data: { ...node.data, results: [], activeResultId: undefined,
     sourceSignature: undefined, annotations: undefined, composer: { ...node.data.composer, prompt: '', mentions: undefined } } };

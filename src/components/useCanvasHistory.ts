@@ -1,5 +1,5 @@
 import { nodeColorTags } from '../nodes/colorTags';
-import { isFileNode } from '../nodes/types';
+import { isCanvasBlur, isFileNode } from '../nodes/types';
 import { isSeedreamNode } from '../nodes/types';
 import { isSeedreamExactSize } from '../nodes/seedream';
 import { createContext } from 'react';
@@ -83,8 +83,15 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
     const labelChanged = nodes.some(node => node.data.label !== state.present.nodes.find(item => item.id === node.id)?.data.label);
     const mediaResultChanged = dataOnly && nodes.some((node, index) => {
       const previous = state.present.nodes[index];
+      if (isCanvasImageNode(node) && isCanvasImageNode(previous) && node.data.activeResultId !== previous.data.activeResultId
+        && node.data.imageSource === 'imported' && Math.max(node.data.results?.length ?? 0, previous.data.results?.length ?? 0) > 1) return true;
       if (isCanvasAudio(node) && isCanvasAudio(previous)) return node.data.activeAudioId !== previous.data.activeAudioId;
       return isCanvasVideo(node) && isCanvasVideo(previous) && node.data.asset?.id !== previous.data.asset?.id;
+    });
+    const blurReset = dataOnly && nodes.some((node, i) => {
+      const previous = state.present.nodes[i];
+      return isCanvasBlur(node) && isCanvasBlur(previous) && node.data.settings !== previous.data.settings
+        && !node.data.strokes.length && !Object.keys(node.data.settings).length;
     });
     const cropsChanged = nodes.some(node => {
       if (!isCanvasImageNode(node)) return false;
@@ -99,12 +106,12 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
       const previous = state.present.nodes[i];
       return isCanvasGroup(node) && isCanvasGroup(previous) && node.data.color !== previous.data.color;
     });
-    if (mediaResultChanged || cropsChanged || colorTagsChanged || mentionsChanged || labelChanged || lockChanged || groupColorChanged || annotationsChanged || seedreamSizeChanged || !dataOnly || Date.now() - state.time > 750) {
+    if (blurReset || mediaResultChanged || cropsChanged || colorTagsChanged || mentionsChanged || labelChanged || lockChanged || groupColorChanged || annotationsChanged || seedreamSizeChanged || !dataOnly || Date.now() - state.time > 750) {
       state.past = [...state.past.slice(-99), state.present];
     }
     state.present = next;
     state.future = [];
-    state.time = dataOnly && !mediaResultChanged && !cropsChanged && !colorTagsChanged && !labelChanged && !mentionsChanged && !lockChanged && !groupColorChanged ? Date.now() : 0;
+    state.time = dataOnly && !blurReset && !mediaResultChanged && !cropsChanged && !colorTagsChanged && !labelChanged && !mentionsChanged && !lockChanged && !groupColorChanged ? Date.now() : 0;
     sync();
   }, [nodes, edges, moving, state, sync]);
 

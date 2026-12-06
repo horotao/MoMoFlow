@@ -1,3 +1,4 @@
+import { resultHandles } from './blur/result';
 import { useBatchReference } from './useBatchReference';
 import type { CanvasBatch } from './types';
 import { useNodeCommand } from './nodeCommands';
@@ -26,7 +27,7 @@ import { changeComposerSettings, composerAspectRatio, composerAspectRatios, comp
 import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
 import { reorderImageReferences } from './imageReferenceOrder';
 import { referenceRatioSettings } from './imageReferenceRatio';
-import { createExtractedCanvasImage } from './importCanvasImage';
+import { useCanvasImageHistory } from './useCanvasImageHistory';
 import { ImportedCanvasImage, type CanvasImageChrome } from './ImportedCanvasImage';
 import { selectedImageResult } from './annotationGraph';
 import { usePublishVisibleImage } from './visibleCanvasImage';
@@ -91,8 +92,10 @@ const CanvasImageContent = memo(function CanvasImageContent({ id, data, selected
   };
   return <>
     {data.imageSource === 'imported'
-      ? <ImportedCanvasImage id={id} asset={selectedImageResult({ data })} chrome={chrome} />
+      ? <ImportedCanvasImage id={id} asset={selectedImageResult({ data })} results={data.results} chrome={chrome} />
       : <GeneratingCanvasImage id={id} data={data} edges={edges} connectable={connectable} chrome={chrome} />}
+    {data.imageSource === 'imported' && <Handle type="target" position={Position.Left}
+      id={resultHandles.targetHandle} isConnectable={false} className="blur-result-anchor" />}
     {pickerElement}
   </>;
 });
@@ -103,7 +106,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const batchReference = useBatchReference(id);
   const { composer, inpaint: inpaintInput } = data;
   const mentions = useCanvasMentions(id);
-  const { setNodes, setEdges, getNode, updateNodeData, screenToFlowPosition } = useReactFlow<AppNode>();
+  const { setEdges, getNode, updateNodeData } = useReactFlow<AppNode>();
   const internals = useUpdateNodeInternals();
   const results = data.results ?? [];
   const tasks = useModelTasks();
@@ -182,16 +185,15 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       if (width && height) setLoadedSizes(current => ({ ...current, [asset.url]: { width, height } }));
     };
   }
-  const variants = [
-    ...results.map(asset => {
+  const history = useCanvasImageHistory(results, active, {
+    sourceData: data, prompt, dimensions,
+    variantId: asset => {
       const taskId = asset.generation?.taskId;
-      const sized = dimensions(asset);
-      return {
-        id: taskId && lastResultByTask.get(taskId) === asset.id ? taskId : asset.id,
-        thumbnail: <img src={asset.url} alt="" draggable={false} />,
-        dragPreview: { url: asset.url, name: asset.name, width: sized?.width, height: sized?.height },
-      };
-    }),
+      return taskId && lastResultByTask.get(taskId) === asset.id ? taskId : asset.id;
+    },
+  });
+  const variants = [
+    ...history.variants,
     ...activeTasks.map(item => ({ id: item.id, pending: true,
       thumbnail: <ImagePromptGeneration state={generationState(item)} fillOnly />,
     })),
@@ -256,7 +258,8 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       result={active ? <img src={active.url} alt={active.name} onLoad={rememberSize(active)} /> : undefined}
       resultOverlay={removeBackground.overlay}
       onPreviewImage={active ? () => setPreviewOpen(true) : undefined}
-      variants={variants} activeVariant={task ? results.length + activeTasks.indexOf(task) : active ? results.indexOf(active) : 0}
+      variants={variants} activeVariant={task ? results.length + activeTasks.indexOf(task) : history.activeVariant}
+      onVariantDragOut={history.onVariantDragOut}
       onVariantChange={index => {
         if (data.locked) return;
         if (batch && variants[index]) {
@@ -268,20 +271,6 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
           activeResultId: asset.id,
           ...(promptEdge ? {} : { composer: { ...composer, mentions: !savedImagePrompt(asset) || savedImagePrompt(asset) === composer.prompt ? composer.mentions : undefined, prompt: savedImagePrompt(asset) ?? composer.prompt } }),
         });
-      }}
-      onVariantDragOut={(index, point) => {
-        const asset = results[index];
-        if (!asset) return;
-        const center = screenToFlowPosition(point);
-        const extracted = createExtractedCanvasImage(asset, center, {
-          dimensions: dimensions(asset),
-          sourceData: data,
-          prompt,
-        });
-        setNodes(current => [
-          ...current.map(node => node.selected ? { ...node, selected: false } : node),
-          extracted,
-        ]);
       }}
       imageInputCount={inpaintInput ? 1 : references.length}
       imageInputLimit={inpaintInput ? 1 : controls.modelSelection.modelIds.includes(grokImageModel) ? grokImageMaxReferences : undefined}

@@ -4,9 +4,9 @@ import { defaultVideoComposer } from '../nodes/videoComposer.ts';
 import { sunburstPreset } from './imageNodePresets.ts';
 import { anchorCanvasImage, canvasImageSize } from '../nodes/canvasImageGeometry.ts';
 import type { AddNodeType } from './add-node-menu/addNodeEntries.ts';
-import type { SunburstNode, CanvasText, CanvasBatch, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
+import type { SunburstNode, CanvasText, CanvasBatch, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
 
-export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasExport;
+export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasBlur | CanvasExport;
 
 export const libraryNodeFactories = {
   image: (position: { x: number; y: number }): SunburstNode => {
@@ -39,11 +39,15 @@ export const libraryNodeFactories = {
     id: crypto.randomUUID(), type: 'router', origin: [.5, 0], selected: true,
     position: { x: position.x + routerSize.width / 2, y: position.y }, data: { label: defaultRouterLabel },
   }),
+  blur: (position: { x: number; y: number }): CanvasBlur => anchorCanvasImage<CanvasBlur>({
+    id: crypto.randomUUID(), type: 'blur', selected: true, position, data: { label: 'Blur', settings: {}, strokes: [] },
+  }),
   export: (position: { x: number; y: number }): CanvasExport => anchorCanvasImage<CanvasExport>({
     id: crypto.randomUUID(), type: 'export', selected: true, position, data: { label: '导出' },
   }),
 } satisfies Record<AddNodeType, (position: { x: number; y: number }) => LibraryNode>;
 
+export function createLibraryNode(id: 'blur', position: { x: number; y: number }): CanvasBlur;
 export function createLibraryNode(id: 'batch', position: { x: number; y: number }): CanvasBatch;
 export function createLibraryNode(id: 'export', position: { x: number; y: number }): CanvasExport;
 export function createLibraryNode(id: 'router', position: { x: number; y: number }): CanvasRouter;

@@ -65,7 +65,7 @@ function ZoomReadout({ percent, reducedMotion }: { percent: number; reducedMotio
 
   return <span className="navigation-readout" aria-hidden="true">
     <span className="navigation-digits">
-      {isRolling
+      {isRolling && percent <= maxPercent
         ? digitPlaces.map(place => <ZoomDigit key={place} place={place} position={position} />)
         : percent}
     </span>
@@ -73,7 +73,8 @@ function ZoomReadout({ percent, reducedMotion }: { percent: number; reducedMotio
   </span>;
 }
 
-function ZoomPercentage({ percent, reducedMotion, onChange }: {
+function ZoomPercentage({ percent, maxZoom, reducedMotion, onChange }: {
+  maxZoom: number;
   percent: number;
   reducedMotion: boolean;
   onChange: (zoom: number) => void;
@@ -114,7 +115,7 @@ function ZoomPercentage({ percent, reducedMotion, onChange }: {
       }}>
       <ZoomReadout percent={percent} reducedMotion={reducedMotion} />
     </button> : <div className="navigation-percentage navigation-percentage-editor">
-      <input ref={input} type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" aria-label="缩放比例（1% 至 200%）"
+      <input ref={input} type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" aria-label={`缩放比例（${minPercent}% 至 ${Math.round(maxZoom * 100)}%）`}
         value={draft} style={{ width: `${Math.max(1, Math.min(4, draft.length))}ch` }}
         onChange={event => setDraft(event.currentTarget.value)}
         onBlur={event => {
@@ -139,6 +140,7 @@ export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObjec
   const [mapOpen, setMapOpen] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion);
   const zoom = useStore(state => state.transform[2]);
+  const maxZoom = useStore(state => state.maxZoom);
   const { getZoom, zoomTo } = useReactFlow();
   const mapId = useId();
   const mapTrigger = useRef<HTMLButtonElement>(null);
@@ -146,7 +148,7 @@ export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObjec
   const zoomMotion = { duration: reducedMotion ? 0 : 220, ease: zoomEase };
 
   const changeZoom = (value: number) => {
-    const target = { value: Math.min(canvasMaxZoom, Math.max(canvasMinZoom, value)) };
+    const target = { value: Math.min(maxZoom, Math.max(canvasMinZoom, value)) };
     pendingZoom.current = target;
     void zoomTo(target.value, zoomMotion).then(() => {
       if (pendingZoom.current === target) pendingZoom.current = null;
@@ -166,8 +168,8 @@ export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObjec
       <button type="button" title="缩小" aria-label="缩小" disabled={zoom <= canvasMinZoom} onClick={() => stepZoom(1 / zoomStep)}>
         <HugeiconsIcon icon={MinusSignIcon} size={16} aria-hidden="true" />
       </button>
-      <ZoomPercentage percent={percent} reducedMotion={reducedMotion} onChange={changeZoom} />
-      <button type="button" title="放大" aria-label="放大" disabled={zoom >= canvasMaxZoom} onClick={() => stepZoom(zoomStep)}>
+      <ZoomPercentage maxZoom={maxZoom} percent={percent} reducedMotion={reducedMotion} onChange={changeZoom} />
+      <button type="button" title="放大" aria-label="放大" disabled={zoom >= maxZoom} onClick={() => stepZoom(zoomStep)}>
         <HugeiconsIcon icon={PlusSignIcon} size={16} aria-hidden="true" />
       </button>
       <span className="navigation-divider" aria-hidden="true" />
@@ -188,7 +190,7 @@ export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObjec
       onWheelCapture={() => { pendingZoom.current = null; }}>
       <div className="navigation-map">
         <CanvasMinimap motion={{ ...zoomMotion, duration: mapOpen ? zoomMotion.duration : 0 }}
-          minZoom={canvasMinZoom} maxZoom={canvasMaxZoom} />
+          minZoom={canvasMinZoom} maxZoom={maxZoom} />
       </div>
     </div>
   </Panel>;

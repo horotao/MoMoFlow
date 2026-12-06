@@ -1,4 +1,4 @@
-import { ClipboardPaste, Download, Merge, Upload } from 'lucide-react';
+import { ClipboardPaste, Droplet, Download, Merge, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { BatchCollectionIcon } from '../BatchIcon';
@@ -36,7 +36,8 @@ const icons = {
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' }) {
+function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' | 'blur' }) {
+  if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
   if (name === 'batch') return <BatchCollectionIcon size={14} />;
   if (name === 'import') return <Download size={14} aria-hidden="true" />;
   if (name === 'export') return <Upload size={14} aria-hidden="true" />;
@@ -64,7 +65,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     && (entry.type + entry.label + entry.description).toLowerCase().includes(term));
   const filtered = rows.filter(entry => `${entry.type} ${entry.label} ${entry.description}`.toLowerCase().includes(term));
   const exportInActions = Boolean(canvasActions);
-  const isUtilityNode = (type: AddNodeType) => type === 'batch' || type === 'router';
+  const isUtilityNode = (type: AddNodeType) => type === 'blur' || type === 'batch' || type === 'router';
   const topNodes = filtered.filter(entry => !isUtilityNode(entry.type) && (!exportInActions || entry.type !== 'export'));
   const utilityNodes = filtered.filter(entry => isUtilityNode(entry.type));
   const exportEntry = exportInActions ? filtered.find(entry => entry.type === 'export') : undefined;

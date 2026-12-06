@@ -14,6 +14,7 @@ type SourceLink = Pick<Connection, 'source' | 'sourceHandle' | 'targetHandle'>;
 type SelectionChoice = ConnectionChoice & { links: SourceLink[] };
 
 function targetSlots(choice: ConnectionChoice) {
+  if (choice.itemId === 'blur') return [choice.handleId];
   switch (choice.handleId) {
     case 'item-0': return batchSlots;
     case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;

@@ -3,6 +3,7 @@ export const addNodeEntries = [
   { type: 'text', label: '文本', description: '生成文本与 Markdown', key: 'T' },
   { type: 'video', label: '视频', description: '生成和编辑视频', key: 'V' },
   { type: 'audio', label: '音频', description: '生成和编辑音频', key: 'A' },
+  { type: 'blur', label: '模糊', description: '整图或画笔局部模糊，支持高斯、移轴和散景等效果', key: '' },
   { type: 'batch', label: '批量', description: '批量处理图片、文本、视频或音频', key: '' },
   { type: 'router', label: '路由', description: '向下游转接输入', key: '' },
   { type: 'export', label: '导出', description: '批量重命名并下载图片', key: '' },

@@ -83,6 +83,8 @@ export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: Batc
 
 export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
 
+export type CanvasBlur = Node<import('./blur/settings').BlurData, 'blur'>;
+export const isCanvasBlur = (node?: AppNode): node is CanvasBlur => node?.type === 'blur' && 'settings' in node.data && Array.isArray(node.data.strokes);
 export type CanvasExport = Node<{ label: string; locked?: boolean; naming?: import('./exportNames').ExportNaming }, 'export'>;
 export const isCanvasExport = (node?: AppNode): node is CanvasExport => node?.type === 'export';
 export type CanvasRouter = Node<{ label: string; labelEdited?: boolean; locked?: boolean }, 'router'>;
@@ -91,6 +93,6 @@ export const isCanvasRouter = (node?: AppNode): node is CanvasRouter => node?.ty
 export type CanvasGroup = Node<{ label: string; color?: string; locked?: boolean }, 'canvas-group'>;
 export const isCanvasGroup = (node: AppNode | undefined): node is CanvasGroup => node?.type === 'canvas-group';
 
-export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
+export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasBlur | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
 
 export const isNodeLocked = (node: AppNode | undefined): boolean => Boolean(node && 'locked' in node.data && node.data.locked);

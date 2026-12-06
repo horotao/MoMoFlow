@@ -311,7 +311,9 @@ export function ImagePromptNode({
         <div className="image-node-card" onClick={event => { if (!locked && !busy && !hasResult && !(event.target as HTMLElement).closest('.text-node-output, .image-node-prompt-editor')) editor.current?.focus(); }}>
           {hasResult && !busy && <div ref={resultElement} className="image-node-result" onDoubleClickCapture={event => {
             if (onPreviewImage) { event.preventDefault(); event.stopPropagation(); onPreviewImage(); }
-          }}>{kind === 'audio' ? result : <ImagePromptResult variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}</div>}
+          }}>{kind === 'audio' ? result : <ImagePromptResult
+            // A newly appended action result has its own reveal. Crossfade only when browsing its history.
+            key={assetKind === 'image' ? variants.length : undefined} variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}</div>}
           {!assetKind && <div className="image-node-surface">
             <div className="image-node-surface-body">
             {referencesAbovePrompt && referenceStrip}

@@ -15,6 +15,7 @@ export type QueueTask = {
   state: QueueState;
   progress: number;
   remainingSeconds?: number;
+  local?: boolean;
   notice?: string;
   detail?: string;
   error?: string;
@@ -126,7 +127,7 @@ const QueueRow = forwardRef<HTMLLIElement, {
         {onFocus ? <button type="button" className="model-queue-copy" title={task.detail ?? task.label}
           onClick={() => onFocus(task.id)}>{copy}</button> : <div className="model-queue-copy" title={task.detail ?? task.label}>{copy}</div>}
         {action && <button type="button" className="model-queue-row-action"
-          title={active ? '取消等待，已提交的请求仍可能计费' : '重新调用，可能再次计费'} aria-label={`${actionLabel} ${task.label}`} onClick={() => action(task.id)}>
+          title={task.local ? actionLabel : active ? '取消等待，已提交的请求仍可能计费' : '重新调用，可能再次计费'} aria-label={`${actionLabel} ${task.label}`} onClick={() => action(task.id)}>
           <HugeiconsIcon icon={active ? Cancel01Icon : RefreshIcon} size={14} aria-hidden="true" />
         </button>}
         {!active && onRemove && <button type="button" className="model-queue-row-action"
