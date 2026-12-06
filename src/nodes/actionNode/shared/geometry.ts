@@ -1,3 +1,4 @@
+import { inputPortSpacing } from '../../../components/magneticPortSpacing.ts';
 import type { CSSProperties } from 'react';
 import { canvasImageBaseSize } from '../../canvasImageGeometry.ts';
 
@@ -14,7 +15,10 @@ const row = 40,
 export const previewWidth = canvasImageBaseSize - 2 * (inset + border);
 export const previewHeight = previewWidth / aspect;
 export const actionPortY = (2 * border + 3 * inset + previewHeight + label + rowGap + row + run + footerInset) / 2;
+export const overlayHeight = 2 * actionPortY + row + rowGap;
+export const overlayPortY = (overlayHeight - inputPortSpacing) / 2;
 export const cardGeometry = {
+  '--action-port-spacing': inputPortSpacing + 'px',
   '--action-width': canvasImageBaseSize + 'px',
   '--action-border': border + 'px',
   '--action-inset': inset + 'px',

@@ -18,9 +18,8 @@ function gesture(points: Map<number, XYPosition>) {
     : { ...a, distance: 1 };
 }
 
-// Capture navigation before React Flow can select or drag a node. Only a
-// primary press on the artwork reaches the brush. A second touch transfers
-// capture, allowing the brush to discard the unfinished first touch.
+// Let a primary press reach the brush or overlay transform handles. Space,
+// the hand tool and a second touch still take precedence for navigation.
 export function navigatePreview(
   root: HTMLElement,
   box: HTMLElement,
@@ -114,9 +113,8 @@ export function navigatePreview(
         e.button === 0 &&
         !space &&
         !root.classList.contains('canvas-tool-hand') &&
-        e.target instanceof HTMLCanvasElement &&
-        box.contains(e.target) &&
-        e.target.dataset.paint === 'true'
+        e.target instanceof Element && box.contains(e.target) &&
+        (e.target.matches('canvas[data-paint="true"]') || e.target.closest('[data-overlay-transform]'))
       )
         return;
       stop(e);

@@ -1,12 +1,13 @@
 import type { Connection, Edge } from '@xyflow/react';
 import { selectedImageResult } from './annotationGraph.ts';
-import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry.ts';
+import { overlayHeight } from './actionNode/shared/geometry.ts';
+import { canvasImageBaseSize, canvasImageSize, hasImageDimensions } from './canvasImageGeometry.ts';
 import { composerAspectRatio } from './imageComposerSettings.ts';
 import { imageInputHandles } from './connectionRules.ts';
 import { batchSlots } from './batch.ts';
 import { portChoices, type ConnectionChoice } from './connectionRecommendations.ts';
 import { canvasOutputHandle } from './router.ts';
-import { isImageActionType, isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
+import { actionInputs, isImageActionType, isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
 import { videoAudioHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { videoCapabilities } from './apimartVideo.ts';
 
@@ -14,7 +15,7 @@ type SourceLink = Pick<Connection, 'source' | 'sourceHandle' | 'targetHandle'>;
 type SelectionChoice = ConnectionChoice & { links: SourceLink[] };
 
 function targetSlots(choice: ConnectionChoice) {
-  if (isImageActionType(choice.itemId)) return [choice.handleId];
+  if (isImageActionType(choice.itemId)) return actionInputs(choice.itemId);
   switch (choice.handleId) {
     case 'item-0': return batchSlots;
     case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;
@@ -54,6 +55,7 @@ export function selectionConnectionChoices(nodes: AppNode[], sourceIds: string[]
 /** New nodes use a top-center origin. Place their left midpoint on the loose wire
  * endpoint after the first usable reference has determined the rendered size. */
 export function selectionTargetSize(node: AppNode, sources: AppNode[]) {
+  if (node.type === 'overlay-image') return { width: canvasImageBaseSize, height: overlayHeight };
   if (isCanvasImageNode(node)) return canvasImageSize(composerAspectRatio(node.data));
   if (isVideoComposerNode(node)) {
     const image = sources.filter(isCanvasImageNode).map(selectedImageResult).find(Boolean);

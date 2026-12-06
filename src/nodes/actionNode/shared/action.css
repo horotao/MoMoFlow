@@ -24,6 +24,11 @@
   --input-port-ease: var(--action-port-ease);
   top: calc(50% - var(--action-port-offset));
 }
+.action-node .image-node-inputs:has(> :nth-child(2)) {
+  top: calc(50% - var(--action-port-offset) - var(--action-port-spacing) / 2);
+  row-gap: calc(var(--action-port-spacing) - var(--control-md));
+}
+.action-node[data-second-input-near] .image-node-inputs { opacity: 1; visibility: visible; transform: none; }
 .action-node .image-node-port-label > svg { width: var(--action-port-icon); height: var(--action-port-icon); }
 .action-card {
   --action-tint: var(--action-fill);
@@ -143,7 +148,7 @@
   margin: var(--action-input-check-margin);
   color: var(--action-success);
 }
-.action-card[data-unconnected] .action-file {
+.action-file[data-empty] {
   background: transparent;
   border: var(--action-input-border-width) var(--action-input-empty-border-style) var(--action-outline);
   line-height: var(--action-input-empty-line-height);
@@ -471,3 +476,9 @@
 @keyframes action-spin { to { transform: rotate(360deg); } }
 @keyframes action-empty { to { background-color: var(--action-result-light); } }
 @keyframes action-picture { from { opacity: 0; } }
+
+.action-point { padding-bottom: var(--action-control-gap); }
+.action-point > span { display: block; line-height: var(--action-range-label-height); }
+.action-point > div { display: flex; gap: var(--action-control-gap); }
+.action-point label { flex: 1; min-width: 0; }
+.action-point input[type=number] { flex: 1; min-width: 0; }

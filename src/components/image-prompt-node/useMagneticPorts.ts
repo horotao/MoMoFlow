@@ -9,6 +9,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
   const register = useContext(CanvasPortPointerContext);
   const node = useRef<HTMLElement>(null);
   const input = useRef<HTMLButtonElement>(null);
+  const secondInput = useRef<HTMLButtonElement>(null);
   const output = useRef<HTMLButtonElement>(null);
   const textInput = useRef<HTMLButtonElement | null>(null);
 
@@ -25,6 +26,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
     for (const port of framePorts) elements.push({ current: port });
     const inputOrder = [2, ...framePorts.map((_, i) => 4 + i), ...(hasImageInput ? [0] : []), ...(hasVideoInput ? [3] : [])]
       .filter(index => elements[index].current);
+    if (secondInput.current) { inputOrder.push(elements.length); elements.push(secondInput); }
     if (hasAudioInput) { inputOrder.push(elements.length); elements.push(audioInput); }
     const tracks = elements.map(() => ({
       x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, started: 0,
@@ -86,7 +88,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
         }
         // Reveal on the same fixed-anchor field as the pull, before the pointer
         // reaches the port hit area. Keep CSS reveal and magnetic transforms separate.
-        const attribute = elements[index] === audioInput ? 'data-audio-port-near' : index === 0 ? 'data-input-port-near' : index === 1 ? 'data-output-port-near' : index === 2 ? 'data-text-port-near' : index === 3 ? 'data-video-port-near' : `data-frame-${index}-port-near`;
+        const attribute = elements[index] === secondInput ? 'data-second-input-near' : elements[index] === audioInput ? 'data-audio-port-near' : index === 0 ? 'data-input-port-near' : index === 1 ? 'data-output-port-near' : index === 2 ? 'data-text-port-near' : index === 3 ? 'data-video-port-near' : `data-frame-${index}-port-near`;
         if (host.hasAttribute(attribute) !== near) host.toggleAttribute(attribute, near);
         if (track.toX === x && track.toY === y) return;
         track.fromX = track.x;
@@ -112,6 +114,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       stopPointer();
       availability.disconnect();
       host.removeAttribute('data-input-port-near');
+      host.removeAttribute('data-second-input-near');
       host.removeAttribute('data-output-port-near');
       host.removeAttribute('data-text-port-near');
       host.removeAttribute('data-video-port-near');
@@ -123,7 +126,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
     };
   }, [register, hasVideoInput, hasFrameInputs, hasAudioInput, hasImageInput]);
 
-  return { node, input, output, textInput, videoInput, audioInput };
+  return { node, input, secondInput, output, textInput, videoInput, audioInput };
 }
 
 // Standalone previews have no canvas store or shared pointer projection.

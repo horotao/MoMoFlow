@@ -23,6 +23,7 @@ import {
   Palette,
   Droplet,
   Image,
+  Layers,
   LoaderCircle,
   MousePointerClick,
   X,
@@ -44,6 +45,7 @@ import type {
   CanvasTint,
   CanvasShader,
   CanvasFilter,
+  CanvasOverlay,
   CanvasImage,
   FileAsset,
 } from '../../types';
@@ -57,7 +59,10 @@ import { shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { drawShader } from '../shaderEffect/render';
 import { tintDefaults, tintKeys } from '../colorTint/settings';
 import { drawTint } from '../colorTint/render';
-import { renderPng } from './image';
+import { overlayKeys, overlaySettings } from '../overlayImage/settings';
+import { drawOverlay } from '../overlayImage/render';
+import { OverlayPreview } from '../overlayImage/OverlayPreview';
+import { readImage, renderPng } from './image';
 import { BlurPreview } from '../blur/BlurPreview';
 import { usePreviewFocus } from './focus';
 import { startSendMotion, waitForStage } from './sendMotion';
@@ -70,21 +75,31 @@ type ActionProps =
   | NodeProps<CanvasBlur>
   | NodeProps<CanvasGrade>
   | NodeProps<CanvasTint>
+  | NodeProps<CanvasOverlay>
   | NodeProps<CanvasFilter>
   | NodeProps<CanvasShader>;
 const actions = {
   blur: { name: '模糊', icon: Droplet, suffix: '-blur.png' },
   'color-grade': { name: '色彩校正', icon: Palette, suffix: '-graded.png' },
   'color-tint': { name: '颜色着色', icon: PaintBucket, suffix: '-tinted.png' },
+  'overlay-image': { name: '覆盖图片', icon: Layers, suffix: '-overlay.png' },
   'image-filter': { name: '图像滤镜', icon: Blend, suffix: '-filtered.png' },
   'shader-effect': { name: '着色器效果', icon: Blend, suffix: '-shaded.png' },
 };
 const empty: Stroke[] = [];
 export function ImageActionNode({ id, type, data, selected, isConnectable, deletable }: ActionProps) {
   const edges = useEdges();
-  const incoming = routedEdges(edges).find((edge) => edge.target === id && edge.targetHandle === 'image-0');
+  const routed = useMemo(() => routedEdges(edges), [edges]);
+  const overlay = useMemo(() => type === 'overlay-image' ? overlaySettings(data.settings) : undefined, [type, data]);
+  const upper = overlay && routed.find(edge => edge.target === id && edge.targetHandle === 'image-1');
+  const upperSource = useNodesData<CanvasImage>(upper?.source ?? '');
+  const layer = upperSource?.type === 'sunburst' ? selectedImageResult(upperSource) : undefined;
+  const incoming = routed.find((edge) => edge.target === id && edge.targetHandle === 'image-0');
   const source = useNodesData<CanvasImage>(incoming?.source ?? '');
   const asset = source?.type === 'sunburst' ? selectedImageResult(source) : undefined;
+  const ready = !!asset && (!overlay || !!layer);
+  const inputs = [{ label: overlay ? '底图' : '源图片', edge: incoming, file: asset }];
+  if (overlay) inputs.push({ label: '叠加图', edge: upper, file: layer });
   const ports = useMagneticPorts();
   const { updateNodeData, setNodes, setEdges, getEdges, getNode, getNodesBounds, getIntersectingNodes } =
     useReactFlow<AppNode>();
@@ -148,7 +163,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
   }, [id]);
   const operation = useRef<AbortController>();
   const close = useCallback(() => setEditing(false), []);
-  const active = editing && !!asset && single && !locked;
+  const active = editing && ready && single && !locked;
   usePreviewFocus(active, preview, close);
   useLayoutEffect(() => {
     if (!active) close();
@@ -162,18 +177,18 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
       operation.current?.abort();
       operation.current = undefined;
     };
-  }, [asset?.url, asset?.id, locked, renderKey, strokes]);
+  }, [asset?.url, asset?.id, layer?.url, layer?.id, locked, renderKey, strokes]);
   useLayoutEffect(() => {
     // Browsing a saved version leaves the pending export intact. Editing the images cancels it.
     operation.current?.abort();
   }, [wire?.id, wire?.target, outputLocked, output?.data.results]);
   function open() {
-    if (!asset || locked || !isConnectable) return;
+    if (!ready || locked || !isConnectable) return;
     if (!single) setNodes((nodes) => nodes.map((n) => ({ ...n, selected: n.id === id })));
     setEditing(true);
   }
   async function run() {
-    if (!asset || locked || sizeError || operation.current) return;
+    if (!asset || !ready || locked || sizeError || operation.current) return;
     if (outputLocked) return;
     setRefresh(undefined);
     preview.current?.focus({ preventScroll: true });
@@ -209,7 +224,11 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         });
         await waitForStage(motion.showImage, abort.signal);
       };
-      const render = () => {
+      const render = async () => {
+        if (overlay && layer) {
+          const foreground = await readImage(layer, abort.signal);
+          return renderPng(asset, overlay, (base, values, out) => drawOverlay(base, foreground, values, out), abort.signal);
+        }
         if (filterValues) return renderPng(asset, filterValues, drawFilter, abort.signal);
         if (shader) return renderPng(asset, shaderValues, drawShader, abort.signal);
         if (tint) return renderPng(asset, tintSettings, drawTint, abort.signal);
@@ -311,7 +330,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         </h1>
         <span className="image-node-model">
           <span>
-            {filterValues
+            {overlay ? overlayKeys.length : filterValues
               ? visibleFilterKeys(filterValues.filter).length
               : shader
               ? visibleShaderKeys(shaderValues.effect).length
@@ -334,8 +353,8 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         <div
           className={'action-preview' + (active ? ' nodrag nopan nowheel' : '')}
           ref={preview}
-          tabIndex={asset && !locked ? 0 : -1}
-          aria-label={incoming ? action + '图片，双击或按 Enter 交互' : undefined}
+          tabIndex={ready && !locked ? 0 : -1}
+          aria-label={ready ? action + (overlay ? '，双击或按 Enter 编辑叠加图' : '图片，双击或按 Enter 交互') : undefined}
           onDoubleClick={(e) => {
             e.stopPropagation();
             open();
@@ -347,7 +366,15 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             }
           }}
         >
-          {sizeError ? null : asset && filterValues ? (
+          {overlay ? (
+            asset && layer ? (
+              <OverlayPreview
+                key={JSON.stringify([asset.id, asset.url, layer.id, layer.url])}
+                base={asset} layer={layer} settings={overlay} active={active} report={report}
+                change={(next) => updateNodeData(id, { settings: next })}
+              />
+            ) : <p className="action-preview-empty">连接底图和叠加图后即可预览</p>
+          ) : sizeError ? null : asset && filterValues ? (
             <ImagePreview
               key={asset.id + asset.url}
               label={action}
@@ -403,7 +430,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
           ) : (
             <p className="action-preview-empty">连接图片后即可预览</p>
           )}
-          {asset && !active && !locked && (
+          {ready && !active && !locked && (
             <div className="action-hint">
               <span>
                 <MousePointerClick />
@@ -414,31 +441,28 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         </div>
         <div className="action-inputs">
           输入
-          <div className="action-file">
-            {asset ? (
-              <>
-                <img
-                  src={asset.url}
-                  alt=""
-                  draggable={false}
-                  onLoad={filterValues ? ({ currentTarget: image }) => {
-                    setDecoded({ url: asset.url, width: image.naturalWidth, height: image.naturalHeight });
-                  } : undefined}
-                />
-                <span title={asset.name}>{asset.name}</span>
-                <Check />
-              </>
-            ) : incoming ? (
-              <span>等待上游图片</span>
-            ) : (
-              <>
-                <div className="action-source-icon" aria-hidden="true">
-                  <Image />
-                </div>
-                <span>源图片</span>
-              </>
-            )}
-          </div>
+          {inputs.map(({ label, edge, file }) => (
+            <div key={label} className="action-file" data-empty={!edge || undefined}>
+              {file ? (
+                <>
+                  <img src={file.url} alt="" draggable={false}
+                    onLoad={filterValues ? ({ currentTarget: image }) => {
+                      setDecoded({ url: file.url, width: image.naturalWidth, height: image.naturalHeight });
+                    } : undefined}
+                  />
+                  <span title={file.name}>{overlay && label + ' · '}{file.name}</span>
+                  <Check />
+                </>
+              ) : edge ? (
+                <span>{overlay && label + ' · '}等待上游图片</span>
+              ) : (
+                <>
+                  <div className="action-source-icon" aria-hidden="true"><Image /></div>
+                  <span>{label}</span>
+                </>
+              )}
+            </div>
+          ))}
         </div>
         <footer>
           <button
@@ -448,7 +472,7 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             aria-label={'运行' + action}
             title={outputLocked ? '请先解锁已连接的结果图片' : sizeError || '运行' + action}
             aria-busy={busy}
-            disabled={locked || outputLocked || !asset || !!sizeError || busy}
+            disabled={locked || outputLocked || !ready || !!sizeError || busy}
             onClick={run}
           >
             {busy ? (
@@ -468,27 +492,23 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
       </div>
       <div className="image-node-ports">
         <div className="image-node-inputs">
-          <button
-            type="button"
-            ref={ports.input}
-            className="image-node-input"
-            data-connection-port="image"
-            data-connected={!!incoming}
-            aria-label={action + '图片输入'}
-            disabled={!isConnectable || locked}
-          >
-            <span className="image-node-port-label">
-              <Image />
-              源图片
-            </span>
-            <InputPortRing />
-            <Handle
-              type="target"
-              position={Position.Left}
-              id="image-0"
-              isConnectable={isConnectable && !locked}
-            />
-          </button>
+          {inputs.map(({ label, edge }, index) => (
+            <button
+              key={label}
+              type="button"
+              ref={index ? ports.secondInput : ports.input}
+              className="image-node-input"
+              data-connection-port="image"
+              data-connected={!!edge}
+              aria-label={action + (overlay ? label : '图片') + '输入'}
+              disabled={!isConnectable || locked}
+            >
+              <span className="image-node-port-label"><Image />{label}</span>
+              <InputPortRing />
+              <Handle type="target" position={Position.Left} id={'image-' + index}
+                isConnectable={isConnectable && !locked} />
+            </button>
+          ))}
         </div>
       </div>
       <Handle

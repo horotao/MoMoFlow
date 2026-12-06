@@ -1,0 +1,48 @@
+.action-node[data-editing] .action-art.overlay-art { overflow: visible; }
+.overlay-transform {
+  --line-width: calc(var(--action-transform-line-width) / var(--overlay-zoom));
+  --hit-size: calc(var(--action-transform-hit-size) / var(--overlay-zoom));
+  --rotation-offset: calc(var(--action-transform-rotation-offset) / var(--overlay-zoom));
+  --grip-size: min(var(--hit-size), var(--grip-limit));
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  outline: var(--line-width) solid var(--action-transform-color);
+  box-shadow: 0 0 0 calc(var(--action-transform-frame-shadow-spread) / var(--overlay-zoom)) var(--action-transform-shadow-color);
+}
+.overlay-transform > span {
+  position: absolute;
+  width: var(--grip-size);
+  height: var(--grip-size);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+}
+.overlay-transform > span::after {
+  content: '';
+  width: var(--action-transform-grip-size);
+  height: var(--action-transform-grip-size);
+  background: var(--action-transform-color);
+  box-shadow: 0 0 0 calc(var(--action-transform-grip-shadow-spread) / var(--overlay-zoom)) var(--action-transform-shadow-color);
+}
+.overlay-transform > [data-gesture=rotate] {
+  --grip-size: var(--hit-size);
+  left: 50%;
+  top: calc(-1 * var(--rotation-offset));
+  cursor: grab;
+}
+.overlay-transform > [data-gesture=rotate]:active { cursor: grabbing; }
+.overlay-transform > [data-gesture=rotate]::before {
+  content: '';
+  position: absolute;
+  top: var(--action-transform-connector-start);
+  height: calc(var(--action-transform-connector-length) / var(--overlay-zoom));
+  width: var(--line-width);
+  background: var(--action-transform-color);
+  pointer-events: none;
+}
+.overlay-transform > [data-gesture=rotate][data-inset] {
+  top: var(--rotation-offset);
+  transform: translate(-50%, -50%) rotate(180deg);
+}

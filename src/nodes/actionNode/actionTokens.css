@@ -308,6 +308,22 @@
   --action-menu-closed-opacity: 0;
 }
 
+/* 图片编辑选框、缩放点和旋转手柄。长度按屏幕像素设置，预览会抵消画布缩放。 */
+:where(.action-node) {
+  --action-transform-color: white;
+  --action-transform-shadow-color: #0005;
+  --action-transform-line-width: 1px;
+  --action-transform-frame-shadow-spread: 2px;
+  --action-transform-grip-shadow-spread: 1px;
+  --action-transform-grip-size: 44%;
+
+  /* 手柄自动收进选框时也读取这两个长度，使用 px 字面值。 */
+  --action-transform-hit-size: 16px;
+  --action-transform-rotation-offset: 18px;
+  --action-transform-connector-start: 65%;
+  --action-transform-connector-length: 12px;
+}
+
 /* Blur 画笔。直径仍跟随用户选择的画笔半径。 */
 :where(.blur-brush) {
   --action-brush-ring: 0.75px;

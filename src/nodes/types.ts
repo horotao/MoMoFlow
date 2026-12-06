@@ -83,8 +83,10 @@ export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: Batc
 
 export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
 
-export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter;
-export const isImageActionType = (type?: string): type is CanvasImageAction['type'] => type === 'blur' || type === 'color-grade' || type === 'color-tint' || type === 'shader-effect' || type === 'image-filter';
+export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter | CanvasOverlay;
+export type CanvasOverlay = Node<import('./actionNode/overlayImage/settings').OverlayData, 'overlay-image'>;
+export const actionInputs = (type?: string) => type === 'overlay-image' ? ['image-0', 'image-1'] : ['image-0'];
+export const isImageActionType = (type?: string): type is CanvasImageAction['type'] => type === 'blur' || type === 'color-grade' || type === 'color-tint' || type === 'shader-effect' || type === 'image-filter' || type === 'overlay-image';
 export type CanvasShader = Node<import('./actionNode/shaderEffect/settings').ShaderData, 'shader-effect'>;
 export type CanvasFilter = Node<import('./actionNode/imageFilter/settings').FilterData, 'image-filter'>;
 export const isCanvasShader = (node?: AppNode): node is CanvasShader => node?.type === 'shader-effect' && 'settings' in node.data;
@@ -95,7 +97,7 @@ export type CanvasGrade = Node<import('./actionNode/colorGrade/settings').GradeD
 export const isCanvasGrade = (node?: AppNode): node is CanvasGrade => node?.type === 'color-grade' && 'settings' in node.data;
 export type CanvasBlur = Node<import('./actionNode/blur/settings').BlurData, 'blur'>;
 export const isCanvasBlur = (node?: AppNode): node is CanvasBlur => node?.type === 'blur' && 'settings' in node.data && Array.isArray(node.data.strokes);
-export const isCanvasImageAction = (node?: AppNode): node is CanvasImageAction => isCanvasBlur(node) || isCanvasGrade(node) || isCanvasTint(node) || isCanvasShader(node) || isCanvasFilter(node);
+export const isCanvasImageAction = (node?: AppNode): node is CanvasImageAction => isCanvasBlur(node) || isCanvasGrade(node) || isCanvasTint(node) || isCanvasShader(node) || isCanvasFilter(node) || (node?.type === 'overlay-image' && 'settings' in node.data);
 export type CanvasExport = Node<{ label: string; locked?: boolean; naming?: import('./exportNames').ExportNaming }, 'export'>;
 export const isCanvasExport = (node?: AppNode): node is CanvasExport => node?.type === 'export';
 export type CanvasRouter = Node<{ label: string; labelEdited?: boolean; locked?: boolean }, 'router'>;

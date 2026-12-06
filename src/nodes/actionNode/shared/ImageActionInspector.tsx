@@ -1,3 +1,4 @@
+import { overlayControls, overlayDefaults, overlayKeys, overlaySettings, type Point } from '../overlayImage/settings';
 import { snap, type ActionRange } from './range';
 import * as Select from '@radix-ui/react-select';
 import { useReactFlow, useStore } from '@xyflow/react';
@@ -12,17 +13,45 @@ import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
 import { isCanvasImageAction, isImageActionType, type AppNode, type CanvasImageAction } from '../../types';
 import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
 
-function NumberControl({
-  field,
-  value,
-  change,
-}: {
-  field: ActionRange;
-  value: number;
-  change: (value: number) => void;
-}) {
+type NumericProps = { field: ActionRange; value: number; change: (value: number) => void };
+function NumericInput({ field, value, change }: NumericProps) {
   const cancel = useRef(false);
   const [draft, setDraft] = useState<string>();
+  const history = useContext(CanvasHistoryContext);
+  const bounds = { min: field.min, max: field.max, step: field.step };
+  return (
+    <input
+      type="number"
+      aria-label={field.label}
+      {...bounds}
+      value={draft ?? value}
+      onFocus={(e) => {
+        history.endEditGroup();
+        e.target.select();
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (cancel.current) {
+          cancel.current = false;
+          setDraft(undefined);
+          return;
+        }
+        if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), field));
+        setDraft(undefined);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          cancel.current = true;
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
+function NumberControl({ field, value, change }: NumericProps) {
   const history = useContext(CanvasHistoryContext);
   const bounds = { min: field.min, max: field.max, step: field.step };
   return (
@@ -36,33 +65,7 @@ function NumberControl({
     >
       <label>
         {field.label}
-        <input
-          type="number"
-          {...bounds}
-          value={draft ?? value}
-          onFocus={(e) => {
-            history.endEditGroup();
-            e.target.select();
-          }}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            if (cancel.current) {
-              cancel.current = false;
-              setDraft(undefined);
-              return;
-            }
-            if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), field));
-            setDraft(undefined);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              cancel.current = true;
-              e.currentTarget.blur();
-            }
-          }}
-        />
+        <NumericInput field={field} value={value} change={change} />
       </label>
       <input
         type="range"
@@ -77,10 +80,10 @@ function NumberControl({
 }
 
 type Field =
-  | (ActionRange & { kind: 'range' })
+  | (ActionRange & { kind: 'range' | 'point' })
   | { kind: 'select'; label: string; options: Record<string, string> }
   | { kind: 'color' | 'switch'; label: string };
-type Value = number | string | boolean;
+type Value = number | string | boolean | Point;
 
 function SelectControl({
   field,
@@ -157,6 +160,22 @@ function Control({
   onColorOpen?: () => void;
   locked: boolean;
 }) {
+  if (field.kind === 'point' && typeof value === 'object') {
+    return (
+      <div className="action-range action-point">
+        <span>{field.label}</span>
+        <div>
+          {(['x', 'y'] as const).map(axis => (
+            <label key={axis}>
+              {axis.toUpperCase()}
+              <NumericInput field={{ ...field, label: field.label + ' ' + axis.toUpperCase() }}
+                value={Number(value[axis].toFixed(2))} change={n => set({ ...value, [axis]: n })} />
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (field.kind === 'range') return <NumberControl field={field} value={Number(value)} change={set} />;
   if (field.kind === 'select')
     return <SelectControl field={field} value={String(value)} change={set} locked={locked} />;
@@ -165,7 +184,7 @@ function Control({
       <label className="action-color">
         {field.label}
         <input type="color" value={String(value)} onClick={onColorOpen} onChange={(e) => set(e.target.value)} />
-        <code>{value}</code>
+        <code>{String(value)}</code>
       </label>
     );
   return (
@@ -178,6 +197,20 @@ function Control({
 
 function inspectorData(node: CanvasImageAction) {
   switch (node.type) {
+    case 'overlay-image': {
+      const values = overlaySettings(node.data.settings);
+      return {
+        label: '覆盖图片',
+        title: 'Overlay Image',
+        description: '将第二张图片叠加到底图上。双击预览可移动、缩放和旋转叠加图。',
+        resettable: values.center.x !== overlayDefaults.center.x || values.center.y !== overlayDefaults.center.y
+          || values.size.x !== overlayDefaults.size.x || values.size.y !== overlayDefaults.size.y
+          || values.rotation !== overlayDefaults.rotation || values.opacity !== overlayDefaults.opacity
+          || values.blend !== overlayDefaults.blend,
+        fields: overlayKeys.map(name => ({ name, field: overlayControls[name],
+          value: name === 'rotation' ? Number(values.rotation.toFixed(2)) : values[name] })),
+      };
+    }
     case 'image-filter': {
       const values = filterSettings(node.data.settings);
       return {
@@ -297,6 +330,7 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
             )}
             <Image />
             图片
+            {node.type === 'overlay-image' && <><Image />图片</>}
             <ArrowRight />
             <Image />
             图片

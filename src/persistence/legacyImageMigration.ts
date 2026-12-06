@@ -1,4 +1,4 @@
-import { isImageActionType, isCanvasBatch } from '../nodes/types.ts';
+import { actionInputs, isImageActionType, isCanvasBatch } from '../nodes/types.ts';
 import type { Edge } from '@xyflow/react';
 import { isActionResultWire } from '../nodes/actionNode/shared/result.ts';
 import { createsImageCycle, isAudioInputWire, isVideoInputWire, isImageWire, isCanvasWire } from '../nodes/connectionRules.ts';
@@ -137,7 +137,7 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
     const target = sources.get(edge.target);
     if (source && target && converted.has(source.id) && converted.has(target.id)
       && (isImageActionType(source.type) && isImportedCanvasImage(target) && isActionResultWire(edge)
-        || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && edge.targetHandle === 'image-0' || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
+        || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && actionInputs(target.type).includes(edge.targetHandle ?? '') || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
         || isCanvasTextNode(source) && edge.sourceHandle === 'text'
           && (isCanvasTextNode(target) && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
       if (!wires.some(item => item.target === edge.target && (item.source === edge.source || item.targetHandle === edge.targetHandle)) && !createsImageCycle(edge, wires)) wires.push(edge);

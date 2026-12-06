@@ -3,7 +3,7 @@ import { assetBlob } from '../../fileMedia';
 import type { FileAsset } from '../../types';
 import { surface } from './surface';
 
-async function readImage(asset: FileAsset, signal: AbortSignal) {
+export async function readImage(asset: FileAsset, signal: AbortSignal) {
   const url = URL.createObjectURL(await assetBlob(asset, signal));
   try {
     const image = new Image();

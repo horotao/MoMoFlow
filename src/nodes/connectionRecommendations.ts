@@ -1,9 +1,9 @@
-import { actionPortY } from './actionNode/shared/geometry.ts';
+import { actionPortY, overlayPortY } from './actionNode/shared/geometry.ts';
 import type { Connection, Edge, XYPosition } from '@xyflow/react';
 import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
 import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
-import { isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
+import { actionInputs, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
 import { canvasOutputHandle, relayHandles, routedEdges, routerSize, routerTypes } from './router.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { expectedSourceHandle } from './router.ts';
@@ -86,7 +86,7 @@ function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'
   }
   if ((isCanvasImageNode(node) || isVideoComposerNode(node) || node.type === 'audio') && pending.handleId === 'prompt'
     || isCanvasTextNode(node) && pending.handleId === 'text') return [outputChoice('text')];
-  if (isImageActionType(node.type)) return pending.handleId === 'image-0' ? [outputChoice('result')] : [];
+  if (isImageActionType(node.type)) return actionInputs(node.type).includes(pending.handleId ?? '') ? [outputChoice('result')] : [];
   if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
     || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
   return [];
@@ -116,5 +116,6 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
     { id: 'color-tint:image-0', itemId: 'color-tint', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'shader-effect:image-0', itemId: 'shader-effect', handleId: 'image-0', portX: -24, portY: actionPortY },
     { id: 'image-filter:image-0', itemId: 'image-filter', handleId: 'image-0', portX: -24, portY: actionPortY },
+    { id: 'overlay-image:image-0', itemId: 'overlay-image', handleId: 'image-0', portX: -24, portY: overlayPortY },
     { id: 'export:image-0', itemId: 'export', handleId: 'image-0', portX: -24, portY: 192 }];
 }

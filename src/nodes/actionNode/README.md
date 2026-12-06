@@ -1,6 +1,6 @@
 # Action Node
 
-[Action Tokens](./actionTokens.css) 是动作节点的共享视觉入口。修改 `--action-*` 会同时影响模糊、色彩校正、颜色着色、着色器效果和图像滤镜。只调整一个节点时，可以在对应的节点样式中覆盖变量。
+[Action Tokens](./actionTokens.css) 是动作节点的共享视觉入口。修改 `--action-*` 会同时影响模糊、色彩校正、颜色着色、着色器效果、图像滤镜和覆盖图片。只调整一个节点时，可以在对应的节点样式中覆盖变量。
 
 | 要修改的内容 | 文件 |
 | --- | --- |
@@ -13,6 +13,7 @@
 | 调色参数、WebGL 算法和示波器 | [colorGrade](./colorGrade/README.md) |
 | 着色参数和逐像素混合 | [colorTint](./colorTint/README.md) |
 | 图像滤镜参数、像素计算和半调网点 | [imageFilter](./imageFilter/) |
+| 双图合成、混合模式、预览选框和变换 | [overlayImage](./overlayImage/) |
 | 着色器参数和八种效果 | [shaderEffect](./shaderEffect/README.md) |
 
 ## 按模块调整外观和动效
@@ -29,12 +30,14 @@
 | 检查器、说明和重置按钮 | `--action-panel-*`、`--action-info-*`、`--action-reset-*` |
 | 标签、滑块、数值、颜色和开关 | `--action-label-*`、`--action-range-*`、`--action-knob*`、`--action-value-*`、`--action-color-width`、`--action-toggle-*` |
 | Blur 画笔圆环 | `--action-brush-*` |
+| 图片编辑选框、缩放点、旋转手柄和连接线 | `--action-transform-*` |
 | Color Grade 示波器、工具栏、拖拽手柄和绘图配色 | `--action-scope-*` |
 
 - `--action-quick` 是多个短过渡的共同默认时长。只调运行按钮悬停时，改 `--action-run-ring-duration` 和 `--action-run-ring-ease`。开关位移默认随轨道宽度、滑块宽度和内边距计算。
 - CSS 时长带单位。供脚本读取的 `-ms` 变量填写毫秒数字。刷新动画最暗时刻在同文件的 `@keyframes action-refresh-empty` 中调整，默认 55%。CSS 关键帧百分比需要直接填写。
 - 示波器布局和绘图在显示时读取变量。修改后可关闭再打开示波器，或刷新页面。绘图颜色、工具栏和画笔只影响界面，图像处理参数仍由各动作管理。
 - 卡片尺寸与端口落点需要在 DOM 创建前计算，继续由 [geometry.ts](./shared/geometry.ts) 生成共用变量。
+- 图片编辑手柄的点击区域 `--action-transform-hit-size` 和旋转偏移 `--action-transform-rotation-offset` 使用 px。修改后重新进入编辑，手柄靠近边缘时会按新尺寸判断是否移到框内。
 
 ## 参数布局
 
@@ -64,4 +67,4 @@
 ## 保留的差异
 
 - 画笔圆环由 [brush.css](./blur/brush.css) 应用样式，示波器由 [scope.css](./colorGrade/scope.css) 和 [scopes.ts](./colorGrade/scopes.ts) 使用同一份变量。
-- 画布保存的节点类型为 `blur`、`color-grade`、`color-tint`、`shader-effect` 和 `image-filter`。五者沿用 `blur-result`、`blur-origin` 端口标识，以便旧画布恢复来源连线并继续追加结果。
+- 画布保存的节点类型为 `blur`、`color-grade`、`color-tint`、`shader-effect`、`image-filter` 和 `overlay-image`。六者沿用 `blur-result`、`blur-origin` 端口标识，以便旧画布恢复来源连线并继续追加结果。

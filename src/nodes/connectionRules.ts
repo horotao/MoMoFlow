@@ -1,5 +1,5 @@
 import { isActionResultWire } from './actionNode/shared/result.ts';
-import { isImageActionType, isCanvasBatch } from './types.ts';
+import { actionInputs, isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
@@ -94,7 +94,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
-  if (isImageActionType(target.type)) return input === 'image-0';
+  if (isImageActionType(target.type)) return actionInputs(target.type).includes(input ?? '');
   if (target.type === 'export') return isImageInputHandle(input);
   if (isCanvasTextNode(target)) return input === 'text' || isImageInputHandle(input);
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);
