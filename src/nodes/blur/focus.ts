@@ -42,11 +42,6 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
         (current.zoom * width) / rect.width,
         (current.zoom * height) / rect.height
       );
-      root.style.setProperty('--blur-close-x', left + width / 2 + 'px');
-      root.style.setProperty(
-        '--blur-close-y',
-        Math.max(48, area.height / 2 + metric('offset') - (rect.height * zoom) / current.zoom / 2 - 60) + 'px'
-      );
       const x = (rect.left + rect.width / 2 - area.left - current.x) / current.zoom;
       const y = (rect.top + rect.height / 2 - area.top - current.y) / current.zoom;
       void setViewport(
@@ -81,8 +76,6 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
     window.addEventListener('resize', fit);
     return () => {
       detach();
-      root.style.removeProperty('--blur-close-x');
-      root.style.removeProperty('--blur-close-y');
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('resize', fit);
       box.focus({ preventScroll: true });

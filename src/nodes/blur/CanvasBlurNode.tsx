@@ -240,16 +240,13 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
         <span className="image-node-model">
           <span>{visibleKeys(settings).length} 项参数</span>
         </span>
-        {active &&
-          root &&
-          createPortal(
-            <button className="blur-close nodrag nopan" type="button" onClick={close}>
-              <X />
-              关闭<kbd>esc</kbd>
-            </button>,
-            root
-          )}
       </header>
+      {active && (
+        <button className="blur-close nodrag nopan" type="button" onClick={close}>
+          <X />
+          关闭<kbd>esc</kbd>
+        </button>
+      )}
       <div className="blur-card">
         <div
           className={'blur-preview' + (active ? ' nodrag nopan nowheel' : '')}

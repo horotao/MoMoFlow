@@ -88,8 +88,9 @@
 }
 .blur-node[data-editing] .image-node-ports { visibility: hidden; }
 .blur-close {
-  position: absolute; left: var(--blur-close-x); top: var(--blur-close-y); z-index: 1100;
-  transform: translateX(-50%); pointer-events: auto;
+  position: absolute; left: 50%; bottom: calc(100% + var(--blur-close-gap) / var(--canvas-zoom, 1)); z-index: 4;
+  width: max-content; transform-origin: bottom center; pointer-events: auto;
+  transform: translateX(-50%) scale(calc(1 / var(--canvas-zoom, 1)));
   display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 999px;
   font-size: 12px; line-height: 16px; color: var(--blur-text); cursor: pointer; background: var(--blur-panel);
   border: 1px solid var(--blur-outline); white-space: nowrap;

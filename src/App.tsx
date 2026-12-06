@@ -279,7 +279,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const style = document.createElement('style');
     const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
     style.textContent = `${scope} :is(
-      .image-node-heading, .image-node-port-ring, .image-node-port-dot,
+      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .blur-close,
       .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
     ) {}
     ${scope} .canvas-image-node .image-node-toolbar-bridge {}`;

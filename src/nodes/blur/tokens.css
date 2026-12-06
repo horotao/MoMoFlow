@@ -44,6 +44,7 @@
   --blur-focus-left: 74;
   --blur-focus-reserve: 160;
   --blur-focus-offset: 21;
+  --blur-close-gap: 12px;
   --blur-progress-fill: #fafaf223;
   --blur-progress-limit: .95;
   --blur-progress-ms: 30000;
