@@ -1,5 +1,5 @@
 import { isImageActionType } from '../../nodes/types';
-import { ChevronLeft, Image, Search, ClipboardPaste, Palette, Droplet, Download, Upload } from 'lucide-react';
+import { ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ToolIcon, ToolTile, type Tool } from './ToolTile';
@@ -37,7 +37,8 @@ const icons = {
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'import' | 'export' | 'router' | 'batch' | 'blur' | 'color-grade' | 'color-tint' }) {
+function Icon({ name }: { name: keyof typeof icons | 'import' | AddNodeType }) {
+  if (name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
   if (name === 'color-tint' || name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
   if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
   if (name === 'batch' || name === 'router') return <ToolIcon tool={name} size={14} />;

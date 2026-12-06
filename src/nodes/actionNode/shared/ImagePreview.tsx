@@ -1,16 +1,20 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { FileAsset } from '../../types';
-import { useActionImage } from '../shared/image';
-import { drawTint } from './render';
-import type { Tint } from './settings';
+import { useActionImage } from './image';
 
-export function TintPreview({
+export function ImagePreview<T>({
+  readPixels = false,
+  label,
+  draw,
   asset,
   settings,
   report,
 }: {
   asset: FileAsset;
-  settings: Tint;
+  readPixels?: boolean;
+  label: string;
+  draw: (image: HTMLImageElement, settings: T, out: CanvasRenderingContext2D) => void;
+  settings: T;
   report: (message: string) => void;
 }) {
   const image = useActionImage(asset, report);
@@ -19,22 +23,24 @@ export function TintPreview({
     if (!image) return;
     const id = requestAnimationFrame(() => {
       try {
-        const out = frame.current?.getContext('2d', { willReadFrequently: true });
+        const out = frame.current?.getContext('2d', { willReadFrequently: readPixels });
         if (!out) throw Error();
-        drawTint(image, settings, out);
+        draw(image, settings, out);
         report('');
       } catch {
-        report('无法生成颜色着色预览');
+        // A failed redraw must not leave the previous effect on screen.
+        if (frame.current) frame.current.width = 0;
+        report('无法生成' + label + '预览');
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [image, settings, report]);
+  }, [image, settings, report, draw, label, readPixels]);
 
   if (!image) return null;
   const ratio = image.naturalWidth / image.naturalHeight;
   return (
     <div className="action-art" style={{ aspectRatio: ratio, width: 'min(100%, ' + ratio * 100 + 'cqh)' }}>
-      <canvas ref={frame} aria-label="颜色着色预览" />
+      <canvas ref={frame} aria-label={label + '预览'} />
     </div>
   );
 }

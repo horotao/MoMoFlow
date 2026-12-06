@@ -83,15 +83,17 @@ export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: Batc
 
 export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
 
-export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint;
-export const isImageActionType = (type?: string): type is CanvasImageAction['type'] => type === 'blur' || type === 'color-grade' || type === 'color-tint';
+export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint | CanvasShader;
+export const isImageActionType = (type?: string): type is CanvasImageAction['type'] => type === 'blur' || type === 'color-grade' || type === 'color-tint' || type === 'shader-effect';
+export type CanvasShader = Node<import('./actionNode/shaderEffect/settings').ShaderData, 'shader-effect'>;
+export const isCanvasShader = (node?: AppNode): node is CanvasShader => node?.type === 'shader-effect' && 'settings' in node.data;
 export type CanvasTint = Node<import('./actionNode/colorTint/settings').TintData, 'color-tint'>;
 export const isCanvasTint = (node?: AppNode): node is CanvasTint => node?.type === 'color-tint' && 'settings' in node.data;
 export type CanvasGrade = Node<import('./actionNode/colorGrade/settings').GradeData, 'color-grade'>;
 export const isCanvasGrade = (node?: AppNode): node is CanvasGrade => node?.type === 'color-grade' && 'settings' in node.data;
 export type CanvasBlur = Node<import('./actionNode/blur/settings').BlurData, 'blur'>;
 export const isCanvasBlur = (node?: AppNode): node is CanvasBlur => node?.type === 'blur' && 'settings' in node.data && Array.isArray(node.data.strokes);
-export const isCanvasImageAction = (node?: AppNode): node is CanvasImageAction => isCanvasBlur(node) || isCanvasGrade(node) || isCanvasTint(node);
+export const isCanvasImageAction = (node?: AppNode): node is CanvasImageAction => isCanvasBlur(node) || isCanvasGrade(node) || isCanvasTint(node) || isCanvasShader(node);
 export type CanvasExport = Node<{ label: string; locked?: boolean; naming?: import('./exportNames').ExportNaming }, 'export'>;
 export const isCanvasExport = (node?: AppNode): node is CanvasExport => node?.type === 'export';
 export type CanvasRouter = Node<{ label: string; labelEdited?: boolean; locked?: boolean }, 'router'>;

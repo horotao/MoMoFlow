@@ -6,6 +6,7 @@ import { useContext, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings';
+import { shaderControls, shaderKeys, shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
 import { isCanvasImageAction, isImageActionType, type AppNode, type CanvasImageAction } from '../../types';
 import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
@@ -145,6 +146,20 @@ function Control({
 
 function inspectorData(node: CanvasImageAction) {
   switch (node.type) {
+    case 'shader-effect': {
+      const values = shaderSettings(node.data.settings);
+      return {
+        label: '着色器效果',
+        title: 'Shader Effect',
+        description: '选择一种图片效果，调整强度和对应参数，实时预览处理结果。',
+        resettable: shaderKeys.some((k) => values[k] !== shaderControls[k].initial),
+        fields: visibleShaderKeys(values.effect).map((name) => ({
+          name,
+          field: shaderControls[name],
+          value: values[name],
+        })),
+      };
+    }
     case 'color-tint': {
       const values = { ...tintDefaults, ...node.data.settings };
       return {
@@ -189,14 +204,7 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
     const patch = <T extends object>(settings: T) => ({ settings: { ...settings, [name]: value } });
     updateNodeData(node.id, (current) => {
       if (!isCanvasImageAction(current) || current.type !== node.type) return {};
-      switch (current.type) {
-        case 'blur':
-          return patch(current.data.settings);
-        case 'color-grade':
-          return patch(current.data.settings);
-        case 'color-tint':
-          return patch(current.data.settings);
-      }
+      return patch(current.data.settings);
     });
   }
   return (
