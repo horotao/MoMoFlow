@@ -1,4 +1,6 @@
-import { previewWidth, previewHeight } from './geometry';
+import { surface } from '../shared/surface.ts';
+import './brush.css';
+import { previewWidth, previewHeight } from '../shared/geometry';
 import {
   useCallback,
   useContext,
@@ -9,9 +11,9 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import { CanvasHistoryContext } from '../../components/useCanvasHistory';
-import type { FileAsset } from '../types';
-import { composite, loadSource, createMask, surface } from './render';
+import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
+import type { FileAsset } from '../../types';
+import { composite, loadSource, createMask } from './render';
 import { createLivePreview } from './livePreview';
 import { defaults, visibleKeys, type Point, type Settings, type Stroke } from './settings';
 
@@ -175,7 +177,7 @@ export function BlurPreview({
   }
   return (
     <div
-      className="blur-art"
+      className="action-art"
       style={{ aspectRatio: width + '/' + height, width: 'min(100%, ' + (width / height) * 100 + 'cqh)' }}
     >
       <canvas
@@ -215,7 +217,13 @@ export function BlurPreview({
         onPointerCancel={cancelStroke}
         onLostPointerCapture={cancelStroke}
       />
-      <span ref={cursor} className="blur-brush" hidden style={{ width: radius * 200 + '%' }} />
+      <span
+        ref={cursor}
+        className="blur-brush"
+        data-action-cursor=""
+        hidden
+        style={{ width: radius * 200 + '%' }}
+      />
     </div>
   );
 }

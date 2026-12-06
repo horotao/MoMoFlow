@@ -1,4 +1,5 @@
-import { filtered, surface, type loadSource } from './render.ts';
+import { surface } from '../shared/surface.ts';
+import { filtered, type loadSource } from './render.ts';
 import type { Settings } from './settings';
 
 type Source = Awaited<ReturnType<typeof loadSource>>;

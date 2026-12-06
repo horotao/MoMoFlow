@@ -1,9 +1,9 @@
-import { canvasRunSelectionEvent } from '../selectionGeneration';
+import { canvasRunSelectionEvent } from '../../selectionGeneration';
 import { createPortal } from 'react-dom';
-import { wireCurve } from '../../edges/wireGeometry';
-import { useModelTaskStore } from '../../components/useModelTasks';
-import { syncImageReferenceRatios } from '../imageReferenceRatio';
-import { isActiveTask } from '../taskQueue';
+import { wireCurve } from '../../../edges/wireGeometry';
+import { useModelTaskStore } from '../../../components/useModelTasks';
+import { syncImageReferenceRatios } from '../../imageReferenceRatio';
+import { isActiveTask } from '../../taskQueue';
 import { connectedResult, appendResult, resultBounds, resultHandles } from './result';
 import { cardGeometry } from './geometry';
 import {
@@ -15,27 +15,36 @@ import {
   useStore,
   type NodeProps,
 } from '@xyflow/react';
-import { ArrowRight, Check, Droplet, Image, LoaderCircle, MousePointerClick, X } from 'lucide-react';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ImagePromptIcon } from '../../components/image-prompt-node/ImagePromptIcon';
-import { ImageNodeTitle } from '../../components/image-prompt-node/ImageNodeTitle';
-import { InputPortRing } from '../../components/image-prompt-node/InputPortRing';
-import { useMagneticPorts } from '../../components/image-prompt-node/useMagneticPorts';
-import { selectedImageResult } from '../annotationGraph';
-import { assetResources } from '../assetResources';
-import { canvasImageSize } from '../canvasImageGeometry';
-import { createImportedCanvasImage } from '../importCanvasImage';
-import { routedEdges } from '../router';
-import type { AppNode, CanvasBlur, CanvasImage, FileAsset } from '../types';
-import { BlurPreview } from './BlurPreview';
+import { ArrowRight, Check, Palette, Droplet, Image, LoaderCircle, MousePointerClick, X } from 'lucide-react';
+import { useCallback, useMemo, useLayoutEffect, useRef, useState } from 'react';
+import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
+import { ImageNodeTitle } from '../../../components/image-prompt-node/ImageNodeTitle';
+import { InputPortRing } from '../../../components/image-prompt-node/InputPortRing';
+import { useMagneticPorts } from '../../../components/image-prompt-node/useMagneticPorts';
+import { selectedImageResult } from '../../annotationGraph';
+import { assetResources } from '../../assetResources';
+import { canvasImageSize } from '../../canvasImageGeometry';
+import { createImportedCanvasImage } from '../../importCanvasImage';
+import { routedEdges } from '../../router';
+import type { AppNode, CanvasBlur, CanvasGrade, CanvasImage, FileAsset } from '../../types';
+import { GradePreview } from '../colorGrade/GradePreview';
+import { gradeDefaults, gradeKeys } from '../colorGrade/settings';
+import { renderGrade } from '../colorGrade/render';
+import { BlurPreview } from '../blur/BlurPreview';
 import { usePreviewFocus } from './focus';
 import { startSendMotion, waitForStage } from './sendMotion';
-import { renderResult } from './render';
-import { defaults, visibleKeys, type Stroke } from './settings';
-import './blur.css';
+import { renderResult } from '../blur/render';
+import { defaults, visibleKeys, type Stroke } from '../blur/settings';
+import './action.css';
 
 const empty: Stroke[] = [];
-export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }: NodeProps<CanvasBlur>) {
+export function ImageActionNode({
+  id,
+  data,
+  selected,
+  isConnectable,
+  deletable,
+}: NodeProps<CanvasBlur | CanvasGrade>) {
   const edges = useEdges();
   const incoming = routedEdges(edges).find((edge) => edge.target === id && edge.targetHandle === 'image-0');
   const source = useNodesData<CanvasImage>(incoming?.source ?? '');
@@ -45,8 +54,20 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
     useReactFlow<AppNode>();
   const single = useStore((state) => selected && !state.nodes.some((n) => n.selected && n.id !== id));
   const locked = !!data.locked || !deletable;
-  const settings = { ...defaults, ...data.settings };
-  const strokes = data.paintedAsset === asset?.id ? data.strokes : empty;
+  const blur = 'strokes' in data ? data : undefined;
+  const grade = 'strokes' in data ? undefined : data;
+  const action = grade ? '色彩校正' : '模糊';
+  const Icon = grade ? Palette : Droplet;
+  const settings = { ...defaults, ...blur?.settings };
+  const strokes = blur && blur.paintedAsset === asset?.id ? blur.strokes : empty;
+  const gradeSettings = useMemo(() => ({ ...gradeDefaults, ...grade?.settings }), [grade?.settings]);
+  // Changing an analytical overlay must not cancel a pending PNG.
+  const renderKey = grade
+    ? gradeKeys
+        .filter((k) => k !== 'showScope')
+        .map((k) => gradeSettings[k])
+        .join(',')
+    : data.settings;
   const preview = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const [error, report] = useState('');
@@ -94,7 +115,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
       operation.current?.abort();
       operation.current = undefined;
     };
-  }, [asset?.url, asset?.id, locked, data.settings, strokes]);
+  }, [asset?.url, asset?.id, locked, renderKey, strokes]);
   useLayoutEffect(() => {
     // Browsing a saved version leaves the pending export intact. Editing the images cancels it.
     operation.current?.abort();
@@ -142,7 +163,9 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
         await waitForStage(motion.showImage, abort.signal);
       };
       const [{ blob, width, height }] = await Promise.all([
-        renderResult(asset, settings, strokes, abort.signal),
+        grade
+          ? renderGrade(asset, gradeSettings, abort.signal)
+          : renderResult(asset, settings, strokes, abort.signal),
         showCard(),
       ]);
       abort.signal.throwIfAborted();
@@ -154,7 +177,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
       abort.signal.throwIfAborted();
       const next: FileAsset = {
         id: crypto.randomUUID(),
-        name: asset.name.replace(/\.[^.]+$/, '') + '-blur.png',
+        name: asset.name.replace(/\.[^.]+$/, '') + (grade ? '-graded.png' : '-blur.png'),
         kind: 'image',
         url,
         width,
@@ -204,7 +227,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
       finish('done');
     } catch {
       if (!abort.signal.aborted) {
-        const message = '无法生成模糊结果，请检查输入图片或尺寸后重试';
+        const message = `无法生成${action}结果，请检查输入图片或尺寸后重试`;
         report(message);
         finish('failed', message);
         abort.abort();
@@ -224,12 +247,12 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
     <section
       style={cardGeometry}
       ref={ports.node}
-      className={'image-node blur-node' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '')}
+      className={'image-node action-node' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '')}
       data-editing={active || undefined}
     >
       <header className="image-node-heading">
         <h1>
-          <Droplet className="blur-droplet" />
+          <Icon className="action-icon" />
           <ImageNodeTitle
             title={data.label}
             editable={single}
@@ -238,21 +261,21 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
           />
         </h1>
         <span className="image-node-model">
-          <span>{visibleKeys(settings).length} 项参数</span>
+          <span>{grade ? gradeKeys.length : visibleKeys(settings).length} 项参数</span>
         </span>
       </header>
       {active && (
-        <button className="blur-close nodrag nopan" type="button" onClick={close}>
+        <button className="action-close nodrag nopan" type="button" onClick={close}>
           <X />
           关闭<kbd>esc</kbd>
         </button>
       )}
-      <div className="blur-card">
+      <div className="action-card">
         <div
-          className={'blur-preview' + (active ? ' nodrag nopan nowheel' : '')}
+          className={'action-preview' + (active ? ' nodrag nopan nowheel' : '')}
           ref={preview}
           tabIndex={asset && !locked ? 0 : -1}
-          aria-label="模糊图片，双击或按 Enter 交互"
+          aria-label={action + '图片，双击或按 Enter 交互'}
           onDoubleClick={(e) => {
             e.stopPropagation();
             open();
@@ -264,7 +287,18 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
             }
           }}
         >
-          {asset ? (
+          {asset && grade ? (
+            <GradePreview
+              key={asset.id + asset.url}
+              asset={asset}
+              settings={gradeSettings}
+              scope={grade.scope}
+              locked={locked}
+              report={report}
+              onScope={(scope) => updateNodeData(id, { scope })}
+              hide={() => updateNodeData(id, { settings: { ...grade.settings, showScope: false } })}
+            />
+          ) : asset ? (
             <BlurPreview
               key={asset.id + asset.url}
               asset={asset}
@@ -280,7 +314,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
             <Image size={28} />
           )}
           {asset && !active && !locked && (
-            <div className="blur-hint">
+            <div className="action-hint">
               <span>
                 <MousePointerClick size={14} />
               </span>
@@ -288,9 +322,9 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
             </div>
           )}
         </div>
-        <div className="blur-inputs">
+        <div className="action-inputs">
           输入
-          <div className="blur-file">
+          <div className="action-file">
             {asset ? (
               <>
                 <img src={asset.url} alt="" draggable={false} />
@@ -306,24 +340,24 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
           <button
             type="button"
             ref={runButton}
-            className="blur-run nodrag nopan"
-            aria-label="运行模糊"
-            title={outputLocked ? '请先解锁已连接的结果图片' : '运行模糊'}
+            className="action-run nodrag nopan"
+            aria-label={'运行' + action}
+            title={outputLocked ? '请先解锁已连接的结果图片' : '运行' + action}
             aria-busy={busy}
             disabled={locked || outputLocked || !asset || busy}
             onClick={run}
           >
             {busy ? (
-              <LoaderCircle className="blur-spinner" size={32} />
+              <LoaderCircle className="action-spinner" size={32} />
             ) : (
               <ArrowRight size={18} strokeWidth={3.5} />
             )}
           </button>
         </footer>
         <div
-          className="blur-progress"
+          className="action-progress"
           role={busy ? 'progressbar' : undefined}
-          aria-label={busy ? '正在处理模糊图片' : undefined}
+          aria-label={busy ? '正在处理' + action + '图片' : undefined}
         >
           <div ref={fill} />
         </div>
@@ -336,7 +370,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
             className="image-node-input"
             data-connection-port="image"
             data-connected={!!incoming}
-            aria-label="模糊图片输入"
+            aria-label={action + '图片输入'}
             disabled={!isConnectable || locked}
           >
             <span className="image-node-port-label">
@@ -358,14 +392,14 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
         position={Position.Right}
         id={resultHandles.sourceHandle}
         isConnectable={false}
-        className="blur-result-anchor"
+        className="action-result-anchor"
       />
       {refresh &&
         card &&
         wire?.target === refresh &&
         createPortal(
           <div
-            className="blur-refresh"
+            className="action-refresh"
             aria-hidden="true"
             data-ready={!busy}
             onAnimationEnd={() => setRefresh(undefined)}
@@ -373,7 +407,7 @@ export function CanvasBlurNode({ id, data, selected, isConnectable, deletable }:
           card
         )}
       {pending && (
-        <div className="blur-pending" role="status" aria-label="正在生成模糊图片">
+        <div className="action-pending" role="status" aria-label={'正在生成' + action + '图片'}>
           <svg width="1" height="1">
             <path d={pending.curve} />
           </svg>

@@ -1,18 +1,19 @@
-import { selectedImageResult } from '../annotationGraph.ts';
-import { isCanvasImageNode } from '../types.ts';
-import { moveView } from './navigation.ts';
-import { connectedResult, appendResult, resultBounds, resultHandles } from './result.ts';
+import { snap } from '../shared/range.ts';
+import { selectedImageResult } from '../../annotationGraph.ts';
+import { isCanvasImageNode } from '../../types.ts';
+import { moveView } from '../shared/navigation.ts';
+import { connectedResult, appendResult, resultBounds, resultHandles } from '../shared/result.ts';
 import { canReset, resetAction } from './settings.ts';
-import { isCanvasWire, isImageWire } from '../connectionRules.ts';
+import { isCanvasWire, isImageWire } from '../../connectionRules.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLibraryNode } from '../../components/libraryCatalog.ts';
-import { hasLegacyImageGraph, migrateLegacyImageGraph } from '../../persistence/legacyImageMigration.ts';
-import { canConnect } from '../connectionRules.ts';
-import { routedEdges } from '../router.ts';
+import { createLibraryNode } from '../../../components/libraryCatalog.ts';
+import { hasLegacyImageGraph, migrateLegacyImageGraph } from '../../../persistence/legacyImageMigration.ts';
+import { canConnect } from '../../connectionRules.ts';
+import { routedEdges } from '../../router.ts';
 import { filterImage, samples, selectPixels, tiltAmount } from './filter.ts';
 import { traceSegment } from './mask.ts';
-import { controls, defaults, snap, visibleKeys, type Settings, type Point } from './settings.ts';
+import { controls, defaults, visibleKeys, type Settings, type Point } from './settings.ts';
 
 test('both modes expose the matching filter controls in order, retaining the common radius', () => {
   const extras = {
@@ -296,7 +297,19 @@ test('sent images keep a provenance wire through normal and legacy loads without
     image = createLibraryNode('image', pos);
   image.data.imageSource = 'imported';
   const nodes = [blur, image],
-    wire = { id: 'output', source: blur.id, target: image.id, ...resultHandles, reconnectable: false };
+    // Use the serialized IDs from existing canvases, independent of the current constants.
+    wire = {
+      id: 'output',
+      source: blur.id,
+      target: image.id,
+      sourceHandle: 'blur-result',
+      targetHandle: 'blur-origin',
+      reconnectable: false,
+    };
+  assert.equal(
+    connectedResult(blur.id, [wire], (id) => nodes.find((node) => node.id === id)),
+    wire
+  );
   assert.equal(isCanvasWire(wire), true);
   assert.equal(isImageWire(wire), false);
   assert.equal(hasLegacyImageGraph(nodes, [wire]), false);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { createLivePreview } from './livePreview.ts';
-import { surface } from './render.ts';
+import { surface } from '../shared/surface.ts';
 import { defaults, type Settings } from './settings.ts';
 
 function setup(t: TestContext) {

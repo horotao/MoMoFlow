@@ -4,9 +4,9 @@ import { defaultVideoComposer } from '../nodes/videoComposer.ts';
 import { sunburstPreset } from './imageNodePresets.ts';
 import { anchorCanvasImage, canvasImageSize } from '../nodes/canvasImageGeometry.ts';
 import type { AddNodeType } from './add-node-menu/addNodeEntries.ts';
-import type { SunburstNode, CanvasText, CanvasBatch, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
+import type { SunburstNode, CanvasText, CanvasBatch, CanvasGrade, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
 
-export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasBlur | CanvasExport;
+export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasGrade | CanvasBlur | CanvasExport;
 
 export const libraryNodeFactories = {
   image: (position: { x: number; y: number }): SunburstNode => {
@@ -39,6 +39,9 @@ export const libraryNodeFactories = {
     id: crypto.randomUUID(), type: 'router', origin: [.5, 0], selected: true,
     position: { x: position.x + routerSize.width / 2, y: position.y }, data: { label: defaultRouterLabel },
   }),
+  'color-grade': (position: { x: number; y: number }): CanvasGrade => anchorCanvasImage<CanvasGrade>({
+    id: crypto.randomUUID(), type: 'color-grade', selected: true, position, data: { label: 'Color Grade Image', settings: {} },
+  }),
   blur: (position: { x: number; y: number }): CanvasBlur => anchorCanvasImage<CanvasBlur>({
     id: crypto.randomUUID(), type: 'blur', selected: true, position, data: { label: 'Blur', settings: {}, strokes: [] },
   }),
@@ -47,6 +50,7 @@ export const libraryNodeFactories = {
   }),
 } satisfies Record<AddNodeType, (position: { x: number; y: number }) => LibraryNode>;
 
+export function createLibraryNode(id: 'color-grade', position: { x: number; y: number }): CanvasGrade;
 export function createLibraryNode(id: 'blur', position: { x: number; y: number }): CanvasBlur;
 export function createLibraryNode(id: 'batch', position: { x: number; y: number }): CanvasBatch;
 export function createLibraryNode(id: 'export', position: { x: number; y: number }): CanvasExport;

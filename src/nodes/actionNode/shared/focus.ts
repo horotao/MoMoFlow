@@ -1,7 +1,7 @@
 import { useReactFlow, useStoreApi, type Viewport } from '@xyflow/react';
 import { useLayoutEffect, type RefObject } from 'react';
 import { focusMaxZoom, navigatePreview } from './navigation';
-import { hasOpenCanvasOverlay } from '../../components/modalGuards';
+import { hasOpenCanvasOverlay } from '../../../components/modalGuards';
 
 // Reopening during the return animation must preserve the original camera.
 const previous = new WeakMap<HTMLElement, { saved: Viewport; maxZoom: number }>();
@@ -12,7 +12,7 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
   useLayoutEffect(() => {
     const box = preview.current;
     const root = box?.closest<HTMLElement>('.react-flow');
-    const inspector = root?.querySelector<HTMLElement>('.blur-inspector');
+    const inspector = root?.querySelector<HTMLElement>('.action-inspector');
     if (!active || !box || !root || !inspector) return;
     const { setMaxZoom } = store.getState();
     const original = previous.get(root) ?? { saved: getViewport(), maxZoom: store.getState().maxZoom };
@@ -21,11 +21,11 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
     const style = getComputedStyle(box);
     const duration = matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 0
-      : parseFloat(style.getPropertyValue('--blur-focus-ms'));
-    const metric = (key: string) => parseFloat(style.getPropertyValue('--blur-focus-' + key));
+      : parseFloat(style.getPropertyValue('--action-focus-ms'));
+    const metric = (key: string) => parseFloat(style.getPropertyValue('--action-focus-' + key));
     const gap = metric('gap');
     const session = crypto.randomUUID();
-    root.dataset.blurFocus = session;
+    root.dataset.actionFocus = session;
     setMaxZoom(focusMaxZoom);
     box.focus({ preventScroll: true });
     function fit() {
@@ -82,9 +82,9 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
       // D3 does not resolve an interrupted transition. Release the temporary
       // zoom limit even when a new pan interrupts the return animation.
       const release = () => {
-        if (root.dataset.blurFocus !== session) return;
+        if (root.dataset.actionFocus !== session) return;
         previous.delete(root);
-        delete root.dataset.blurFocus;
+        delete root.dataset.actionFocus;
         setMaxZoom(maxZoom);
       };
       const fallback = window.setTimeout(release, duration + 150);

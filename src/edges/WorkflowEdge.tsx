@@ -1,4 +1,5 @@
-import { isBlurResultWire } from '../nodes/blur/result';
+import { isImageActionType } from '../nodes/types';
+import { isActionResultWire } from '../nodes/actionNode/shared/result';
 import { takeMentionWireAnimation } from './mentionWireAnimation';
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, useStoreApi, type EdgeProps } from '@xyflow/react';
@@ -13,7 +14,7 @@ import './workflowWire.css';
 // height, but draw the existing wire all the way to the visible card boundary.
 function wireEndpoint(port: Element | null | undefined, side: 'left' | 'right', inverse: DOMMatrix | undefined, fallback: { x: number; y: number }) {
   const card = port?.closest('.canvas-node-ports-hidden .image-node, [data-wire-drag-visible] .image-node:not(:has([data-connection-eligible=true]))')
-    ?.querySelector(':scope > :is(.image-node-card, .blur-card)');
+    ?.querySelector(':scope > :is(.image-node-card, .action-card)');
   if (!port || !card || !inverse) return portCenter(port, inverse, fallback);
   const { top, height } = port.getBoundingClientRect();
   return new DOMPoint(card.getBoundingClientRect()[side], top + height / 2).matrixTransform(inverse);
@@ -27,7 +28,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
   const nodeRunning = useNodeGenerationRunning(target);
   const running = imageRunning || nodeRunning;
   const family = useStore(state => state.nodeLookup.get(source)?.type === 'batch' ? 'batch'
-    : state.nodeLookup.get(target)?.type === 'blur' || state.nodeLookup.get(source)?.type === 'blur' ? 'blur' : undefined);
+    : isImageActionType(state.nodeLookup.get(target)?.type) || isImageActionType(state.nodeLookup.get(source)?.type) ? 'action' : undefined);
   const connectedNodeSelected = useStore(state => Boolean(
     state.nodeLookup.get(source)?.selected || state.nodeLookup.get(target)?.selected,
   ));
@@ -136,7 +137,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     };
   }, [store, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY, running]);
   return <g ref={group} data-wire-family={family}
-    data-blur-result={isBlurResultWire({sourceHandle: sourceHandleId, targetHandle: targetHandleId}) || undefined}
+    data-action-result={isActionResultWire({sourceHandle: sourceHandleId, targetHandle: targetHandleId}) || undefined}
     data-node-selected={connectedNodeSelected || undefined} data-running={running || undefined}>
     <path className="workflow-wire" />
     {running && <>

@@ -1,9 +1,10 @@
 import type { Edge, Rect } from '@xyflow/react';
-import { isCanvasImageNode, type AppNode, type FileAsset } from '../types.ts';
+import { isCanvasImageNode, type AppNode, type FileAsset } from '../../types.ts';
 
+// Persisted handle IDs predate the shared action UI. Keep them for saved graphs.
 // Only this dedicated wire identifies an updatable result. It never feeds a model input.
 export const resultHandles = { sourceHandle: 'blur-result', targetHandle: 'blur-origin' };
-export function isBlurResultWire(edge: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
+export function isActionResultWire(edge: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
   return edge.sourceHandle === resultHandles.sourceHandle && edge.targetHandle === resultHandles.targetHandle;
 }
 
@@ -11,7 +12,7 @@ export function isBlurResultWire(edge: Pick<Edge, 'sourceHandle' | 'targetHandle
 export function connectedResult(source: string, edges: Edge[], getNode: (id: string) => AppNode | undefined) {
   for (let i = edges.length - 1; i >= 0; i--) {
     const edge = edges[i];
-    if (edge.source !== source || !isBlurResultWire(edge)) continue;
+    if (edge.source !== source || !isActionResultWire(edge)) continue;
     const node = getNode(edge.target);
     if (node && isCanvasImageNode(node) && node.data.imageSource === 'imported') return edge;
   }

@@ -3,7 +3,7 @@
 export function startSendMotion(fill: HTMLElement, signal: AbortSignal) {
   const style = getComputedStyle(fill);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const token = (name: string) => style.getPropertyValue('--blur-' + name).trim();
+  const token = (name: string) => style.getPropertyValue('--action-' + name).trim();
   const ms = (name: string) => (reduced ? 0 : Number(token(name + '-ms')));
   fill.getAnimations().forEach((animation) => animation.cancel());
   const running = reduced

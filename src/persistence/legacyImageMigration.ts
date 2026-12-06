@@ -1,6 +1,6 @@
-import { isCanvasBatch } from '../nodes/types.ts';
+import { isImageActionType, isCanvasBatch } from '../nodes/types.ts';
 import type { Edge } from '@xyflow/react';
-import { isBlurResultWire } from '../nodes/blur/result.ts';
+import { isActionResultWire } from '../nodes/actionNode/shared/result.ts';
 import { createsImageCycle, isAudioInputWire, isVideoInputWire, isImageWire, isCanvasWire } from '../nodes/connectionRules.ts';
 import { migrateFileAnnotations } from '../nodes/annotationMigration.ts';
 import { activeFileAsset, orderedAssets } from '../nodes/fileCollection.ts';
@@ -9,11 +9,11 @@ import { migrateImageModelGraph } from '../nodes/sunburstMigration.ts';
 import { defaultSunburstSettings, imageSizeLabels, imageSizes, sunburstSizePreset } from '../nodes/sunburst.ts';
 import { isTextNode, resolveTextValue } from '../nodes/textVariables.ts';
 import { anchorCanvasImage } from '../nodes/canvasImageGeometry.ts';
-import { isCanvasBlur, isCanvasExport, isCanvasGroup, isCanvasRouter, type CanvasBlur, type CanvasExport, type CanvasBatch, type CanvasRouter, isCanvasMediaNode, type CanvasMediaNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isFileNode, isImageGeneratorNode, type AppNode, type CanvasText, type CanvasImage, type FileAsset, type ImageGeneratorNode } from '../nodes/types.ts';
+import { isCanvasGrade, type CanvasGrade, isCanvasBlur, isCanvasExport, isCanvasGroup, isCanvasRouter, type CanvasBlur, type CanvasExport, type CanvasBatch, type CanvasRouter, isCanvasMediaNode, type CanvasMediaNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isFileNode, isImageGeneratorNode, type AppNode, type CanvasText, type CanvasImage, type FileAsset, type ImageGeneratorNode } from '../nodes/types.ts';
 
 export function hasLegacyImageGraph(nodes: AppNode[], edges: Edge[]) {
   const groups = new Set(nodes.filter(isCanvasGroup).map(node => node.id));
-  return nodes.some(node => (!isCanvasBlur(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
+  return nodes.some(node => (!isCanvasGrade(node) && !isCanvasBlur(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
     || (node.parentId && (isCanvasGroup(node) || !groups.has(node.parentId))) || 'exposed' in node.data)
     || edges.some(edge => !isCanvasWire(edge));
 }
@@ -74,7 +74,7 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
     const byId = new Map(blocks.map(node => [node.id, node]));
     return { nodes: [...groups, ...blocks.map(anchorCanvasImage)], edges: edges.filter(edge => {
       const source = byId.get(edge.source), target = byId.get(edge.target);
-      if (isBlurResultWire(edge)) return source?.type === 'blur' && target && isImportedCanvasImage(target);
+      if (isActionResultWire(edge)) return isImageActionType(source?.type) && target && isImportedCanvasImage(target);
       if (source && target && (isCanvasBatch(source) || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target))) return isCanvasWire(edge);
       if (source?.type === 'audio' || target?.type === 'audio') return source && target && (isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target));
       return source && target && (source.type !== 'video' && target.type !== 'video' || isVideoInputWire(edge, source, target));
@@ -84,9 +84,9 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
   const graph = migrateFileAnnotations(legacy.nodes, legacy.edges);
   const sources = new Map(graph.nodes.map(node => [node.id, node]));
   const copiedPrompts = new Set<string>();
-  const converted = new Map<string, CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBlur | CanvasExport | CanvasBatch>();
+  const converted = new Map<string, CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasGrade | CanvasBlur | CanvasExport | CanvasBatch>();
   for (const node of graph.nodes) {
-    if (!isCanvasBlur(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node) && !isCanvasRouter(node)) continue;
+    if (!isCanvasGrade(node) && !isCanvasBlur(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node) && !isCanvasRouter(node)) continue;
     const flattened = node.parentId && !groupIds.has(node.parentId);
     converted.set(node.id, anchorCanvasImage(flattened
       ? { ...node, parentId: undefined, origin: undefined, position: positionOnCanvas(node, sources) }
@@ -136,8 +136,8 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
     const source = sources.get(edge.source);
     const target = sources.get(edge.target);
     if (source && target && converted.has(source.id) && converted.has(target.id)
-      && (source.type === 'blur' && isImportedCanvasImage(target) && isBlurResultWire(edge)
-        || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || target.type === 'blur' && edge.targetHandle === 'image-0' || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
+      && (isImageActionType(source.type) && isImportedCanvasImage(target) && isActionResultWire(edge)
+        || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && edge.targetHandle === 'image-0' || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
         || isCanvasTextNode(source) && edge.sourceHandle === 'text'
           && (isCanvasTextNode(target) && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
       if (!wires.some(item => item.target === edge.target && (item.source === edge.source || item.targetHandle === edge.targetHandle)) && !createsImageCycle(edge, wires)) wires.push(edge);

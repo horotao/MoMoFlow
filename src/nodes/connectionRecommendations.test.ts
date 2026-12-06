@@ -26,7 +26,7 @@ test('empty Image composers wire together and recommend compatible Image or Text
   for (const [origin, direction, handle] of [[first.id, 'source', 'result'], [second.id, 'target', 'image-0']] as const) {
     const start = pending(origin, direction, handle);
     const choices = connectionChoices(start, nodes);
-    assert.deepEqual(choices.map(choice => choice.itemId), direction === 'source' ? ['image', 'text', 'video', 'blur', 'export', 'batch', 'router'] : ['image', 'batch', 'router']);
+    assert.deepEqual(choices.map(choice => choice.itemId), direction === 'source' ? ['image', 'text', 'video', 'blur', 'color-grade', 'export', 'batch', 'router'] : ['image', 'batch', 'router']);
     assert.deepEqual(choiceConnection(start, choices[0], origin === first.id ? second.id : first.id), link);
   }
   assert.deepEqual(connectionChoices(pending(second.id, 'target', 'prompt'), nodes).map(choice => choice.itemId), ['text', 'batch', 'router']);

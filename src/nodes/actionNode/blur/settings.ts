@@ -56,10 +56,6 @@ export const visibleKeys = (s: Settings) =>
     const { when } = controls[k];
     return !when || (when === 'draw' ? s.mode === 'draw' : when === s.blurType);
   });
-export function snap(value: number, field: ReturnType<typeof slider>) {
-  const { min, max, step } = field;
-  return Math.min(max, Math.max(min, Number((min + Math.round((value - min) / step) * step).toFixed(4))));
-}
 export type Point = [number, number];
 export type Stroke = { points: Point[]; radius: number; hardness: number; intensity: number; erase: boolean };
 export type BlurData = {

@@ -1,0 +1,89 @@
+/* Action Tokens
+   Shared by the canvas card, fixed inspector and portalled select menu.
+   Dimensions are canvas units except the inspector, title and close control. */
+:where(.action-node, .action-refresh, .action-close, .action-inspector, .action-menu, [data-wire-family=action]) {
+  /* 卡片、连线和预览颜色 */
+  --action-fill: #9569fd30;
+  --action-selected: #895eff4a;
+  --action-row-highlight: #fafaf223;
+  --action-outline: #fafaf223;
+  --action-selection: #9981ffa5;
+  --action-title: #baa7ff;
+  --action-wire-active: #eeeeec;
+  --action-success: #71d083;
+  --action-preview-bg: #000;
+  --action-grid-dark: #222221;
+  --action-grid-light: #464643;
+  --action-grid-tile: 8px;
+  --action-hint-bg: rgb(0 0 0 / 30%);
+  --action-text: var(--foreground);
+  --action-muted: var(--muted-foreground);
+  --action-subtle: var(--foreground-subtle);
+  --action-panel: var(--surface-overlay);
+  --action-hover: var(--accent);
+
+  /* 卡片与交互提示 */
+  --action-card-radius: 24px;
+  --action-card-glass: 24px;
+  --action-inner-radius: 12px;
+  --action-thumb: 32px;
+  --action-hint-size: 28px;
+  --action-hint-glass: 12px;
+  --action-hint-offset: 8px;
+
+  /* 检查器和参数控件 */
+  --action-info-height: 125px;
+  --action-panel-width: 320px;
+  --action-panel-radius: 16px;
+  --action-panel-glass: 24px;
+  --action-panel-padding: 12px;
+  --action-panel-gap: 4px;
+  --action-controls-header-height: 40px;
+  --action-choice-height: 52px;
+  --action-range-height: 45px;
+  --action-controls-top: 4px;
+  --action-track: 2px;
+  --action-knob: 14px;
+  --action-knob-fill: var(--action-subtle);
+  --action-knob-highlight: var(--action-text);
+  --action-knob-border: var(--border);
+
+  /* 悬停过渡 */
+  --action-quick: 150ms;
+  --action-expand: 350ms;
+  --action-text-in: 250ms;
+  --action-text-delay: 100ms;
+  --action-text-out: 80ms;
+  --action-ease: cubic-bezier(0, 0, .2, 1);
+
+  /* 放大预览 */
+  --action-focus-ms: 420;
+  --action-focus-gap: 16;
+  --action-focus-left: 74;
+  --action-focus-reserve: 160;
+  --action-focus-offset: 21;
+  --action-close-gap: 12px;
+
+  /* 发送进度和结果动画 */
+  --action-progress-fill: #fafaf223;
+  --action-progress-limit: .95;
+  --action-progress-ms: 30000;
+  --action-progress-ease: cubic-bezier(.33, 1, .68, 1);
+  --action-progress-finish-ms: 300;
+  --action-progress-hold-ms: 100;
+  --action-spin-duration: 1s;
+  --action-button-duration: 350ms;
+  /* Approximate phase intervals measured on the reference image. */
+  --action-result-delay-ms: 2150;
+  --action-result-empty-ms: 750;
+  --action-result-settle-ms: 400;
+  --action-refresh-delay-ms: 4400;
+  --action-refresh-empty-ms: 1050;
+  --action-refresh-reveal-delay: 80ms;
+  --action-result-fade: 150ms;
+  --action-result-base: #121211;
+  --action-result-light: #212120;
+}
+
+/* 色彩校正从滑块开始，Blur 从较高的模式选择行开始。 */
+.action-controls[data-action="color-grade"] { --action-controls-top: 12px; }

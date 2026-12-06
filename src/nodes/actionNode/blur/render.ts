@@ -1,16 +1,8 @@
-import { assetBlob } from '../fileMedia.ts';
-import type { FileAsset } from '../types';
+import { surface } from '../shared/surface.ts';
+import { assetBlob } from '../../fileMedia.ts';
+import type { FileAsset } from '../../types';
 import { beginStroke } from './mask.ts';
 import type { Settings, Stroke } from './settings';
-
-export function surface(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('无法创建图片画布');
-  return ctx;
-}
 
 export async function loadSource(asset: FileAsset, signal: AbortSignal, limit = Infinity) {
   const url = URL.createObjectURL(await assetBlob(asset, signal));

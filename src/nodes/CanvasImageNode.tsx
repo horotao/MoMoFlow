@@ -1,4 +1,4 @@
-import { resultHandles } from './blur/result';
+import { resultHandles } from './actionNode/shared/result';
 import { useBatchReference } from './useBatchReference';
 import type { CanvasBatch } from './types';
 import { useNodeCommand } from './nodeCommands';
@@ -95,7 +95,7 @@ const CanvasImageContent = memo(function CanvasImageContent({ id, data, selected
       ? <ImportedCanvasImage id={id} asset={selectedImageResult({ data })} results={data.results} chrome={chrome} />
       : <GeneratingCanvasImage id={id} data={data} edges={edges} connectable={connectable} chrome={chrome} />}
     {data.imageSource === 'imported' && <Handle type="target" position={Position.Left}
-      id={resultHandles.targetHandle} isConnectable={false} className="blur-result-anchor" />}
+      id={resultHandles.targetHandle} isConnectable={false} className="action-result-anchor" />}
     {pickerElement}
   </>;
 });

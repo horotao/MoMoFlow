@@ -6,7 +6,7 @@ import { imageInputHandles } from './connectionRules.ts';
 import { batchSlots } from './batch.ts';
 import { portChoices, type ConnectionChoice } from './connectionRecommendations.ts';
 import { canvasOutputHandle } from './router.ts';
-import { isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
+import { isImageActionType, isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
 import { videoAudioHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { videoCapabilities } from './apimartVideo.ts';
 
@@ -14,7 +14,7 @@ type SourceLink = Pick<Connection, 'source' | 'sourceHandle' | 'targetHandle'>;
 type SelectionChoice = ConnectionChoice & { links: SourceLink[] };
 
 function targetSlots(choice: ConnectionChoice) {
-  if (choice.itemId === 'blur') return [choice.handleId];
+  if (isImageActionType(choice.itemId)) return [choice.handleId];
   switch (choice.handleId) {
     case 'item-0': return batchSlots;
     case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;

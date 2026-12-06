@@ -1,4 +1,4 @@
-import { isBlurResultWire } from './blur/result.ts';
+import { isActionResultWire } from './actionNode/shared/result.ts';
 import type { Edge } from '@xyflow/react';
 import { apimartFixedSettings, isImageGenerationInput, migrateSunburstProvider, sunburstFieldLabels, sunburstParameterDefaults, validateSunburstProvider, validateSunburstSettings, validateSunburstVariant } from './sunburst.ts';
 import { nanoBananaChoices, validateNanoBananaSettings } from './nanoBanana.ts';
@@ -12,7 +12,7 @@ export function migrateImageModelGraph(nodes: AppNode[], edges: Edge[]) {
   const keptEdges = edges.filter(edge => {
     const target = nodesById.get(edge.target)?.type;
     if (target !== 'sunburst' && target !== 'nano-banana' && target !== 'seedream') return true;
-    if (isBlurResultWire(edge)) return true;
+    if (isActionResultWire(edge)) return true;
     if (isImageGenerationInput(edge.targetHandle, target === 'sunburst')) return true;
     const entries = retired.get(edge.target) ?? [];
     entries.push(edge);

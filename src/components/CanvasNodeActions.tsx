@@ -14,7 +14,7 @@ import { clearNodeContents, hasNodeContents, requestNodeCommand } from '../nodes
 import { canCopyNodeToBatch, canExtractNodeOutputs, copyNodeToBatch, extractNodeOutputs } from '../nodes/nodeOutputs';
 import { isActiveTask } from '../nodes/taskQueue';
 import { textOutputValue } from '../nodes/textGeneration';
-import { isCanvasAudio, isCanvasGroup, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from '../nodes/types';
+import { isImageActionType, isCanvasAudio, isCanvasGroup, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from '../nodes/types';
 import { useVisibleCanvasImage } from '../nodes/visibleCanvasImage';
 import { useNodeGenerationRunning } from '../nodes/visibleCanvasText';
 import { CanvasHistoryContext } from './useCanvasHistory';
@@ -49,7 +49,7 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
   const groupFiles = group ? canvasDownloadContents(nodes.filter(member => member.parentId === node.id)) : undefined;
   const disabled: Partial<Record<Action, boolean>> = {
     png: !image, download: !(asset || text || groupFiles?.assets.length || groupFiles?.extraFiles.length),
-    rename: locked, tag: locked || group || node.type === 'batch' || node.type === 'blur' || node.type === 'export' || node.type === 'router', delete: locked || (group && nodes.some(member => member.parentId === node.id && isNodeLocked(member))),
+    rename: locked, tag: locked || group || node.type === 'batch' || isImageActionType(node.type) || node.type === 'export' || node.type === 'router', delete: locked || (group && nodes.some(member => member.parentId === node.id && isNodeLocked(member))),
     clear: locked || busy || !hasNodeContents(node), replace: locked || busy || !isCanvasImageNode(node),
     extract: busy || !canExtractNodeOutputs(node), copyToBatch: busy || !canCopyNodeToBatch(node),
   };

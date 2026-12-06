@@ -32,7 +32,7 @@ export function navigatePreview(
   let space = false,
     panning = false;
   const ui =
-    '.blur-inspector,.blur-close,.blur-run,.canvas-navigation,.canvas-sidebar-button[aria-pressed],.canvas-task-queue,.blur-menu';
+    '[data-action-interactive],.action-inspector,.action-close,.action-run,.canvas-navigation,.canvas-sidebar-button[aria-pressed],.canvas-task-queue,.action-menu';
   const controller = new AbortController();
   const options = { capture: true, passive: false, signal: controller.signal };
   const local = (e: MouseEvent) => {
@@ -46,8 +46,8 @@ export function navigatePreview(
     e.stopPropagation();
   };
   function cursor() {
-    root.toggleAttribute('data-blur-grab', space || panning);
-    root.toggleAttribute('data-blur-pan', panning);
+    root.toggleAttribute('data-action-grab', space || panning);
+    root.toggleAttribute('data-action-pan', panning);
   }
   window.addEventListener(
     'keydown',
@@ -56,7 +56,7 @@ export function navigatePreview(
         e.code !== 'Space' ||
         e.target instanceof HTMLInputElement ||
         (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) ||
-        document.querySelector('.blur-menu')
+        document.querySelector('.action-menu')
       )
         return;
       stop(e);
@@ -98,7 +98,7 @@ export function navigatePreview(
             minZoom
           )
         );
-        const ring = box.querySelector<HTMLElement>('.blur-brush');
+        const ring = box.querySelector<HTMLElement>('[data-action-cursor]');
         if (ring) ring.hidden = true;
       } else set(moveView(get(), p, p, Math.exp(-unit * e.deltaY * (pinch ? 0.01 : 0.002)), minZoom));
     },
@@ -122,7 +122,7 @@ export function navigatePreview(
       stop(e);
       panning = true;
       cursor();
-      const ring = box.querySelector<HTMLElement>('.blur-brush');
+      const ring = box.querySelector<HTMLElement>('[data-action-cursor]');
       if (ring) ring.hidden = true;
       for (const id of points.keys()) root.setPointerCapture(id);
     },

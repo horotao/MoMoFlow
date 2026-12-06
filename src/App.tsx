@@ -1,4 +1,4 @@
-import { BlurInspector } from './nodes/blur/BlurInspector';
+import { ImageActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
 import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNodeActions';
 import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
 import { CanvasPortPointerContext, useCanvasPortPointer } from './components/image-prompt-node/canvasPortPointer';
@@ -279,7 +279,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const style = document.createElement('style');
     const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
     style.textContent = `${scope} :is(
-      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .blur-close,
+      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .action-close, .grade-toolbar,
       .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
     ) {}
     ${scope} .canvas-image-node .image-node-toolbar-bridge {}`;
@@ -328,8 +328,8 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     dismissNodeMenu();
   }, [dismissNodeMenu]);
   const finishCanvasMove = useCallback<OnMoveEnd>((_event, next) => {
-    // The temporary Blur inspection zoom must never replace the saved canvas view.
-    if (!canvasRef.current?.dataset.blurFocus) setViewport(next);
+    // The temporary action preview zoom must never replace the saved canvas view.
+    if (!canvasRef.current?.dataset.actionFocus) setViewport(next);
   }, []);
   const onConnect: OnConnect = useCallback(connection => {
     if (connectionCancelled.current || !withinConnectionRadius(connection) || !canConnect(connection, getNodes(), getEdges())) return;
@@ -787,7 +787,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
       <TextInspector />
-      <BlurInspector />
+      <ImageActionInspector />
       <CanvasViewportRecovery pendingZoom={pendingZoom} />
       <CanvasNavigation pendingZoom={pendingZoom} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />

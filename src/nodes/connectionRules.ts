@@ -1,5 +1,5 @@
-import { isBlurResultWire } from './blur/result.ts';
-import { isCanvasBatch } from './types.ts';
+import { isActionResultWire } from './actionNode/shared/result.ts';
+import { isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
@@ -14,7 +14,7 @@ export function isImageWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandl
   return connection.sourceHandle === 'result' && isImageInputHandle(connection.targetHandle);
 }
 export function isCanvasWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
-  if (isBlurResultWire(connection)) return true;
+  if (isActionResultWire(connection)) return true;
   if (batchSlots.includes(connection.targetHandle ?? '')) return isBatchKind(connection.sourceHandle);
   if (connection.sourceHandle === 'batch') return isBatchKind(expectedSourceHandle(connection.targetHandle));
   if (connection.targetHandle === 'in') return connection.sourceHandle === 'out' || relayHandles.some(handle => handle === connection.sourceHandle);
@@ -66,7 +66,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   }
   const batch = source.type === 'batch';
   const handle = batch ? batchKind(source, edges) ?? expectedSourceHandle(connection.targetHandle) : canvasOutputHandle(source);
-  if (batch && (!isBatchKind(handle) || target.type === 'router' || target.type === 'blur' || target.type === 'export'
+  if (batch && (!isBatchKind(handle) || target.type === 'router' || isImageActionType(target.type) || target.type === 'export'
     || withoutReplacedInput(connection, edges).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
   if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== (batch ? 'batch' : handle)) return false;
   const input = connection.targetHandle;
@@ -94,7 +94,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
-  if (target.type === 'blur') return input === 'image-0';
+  if (isImageActionType(target.type)) return input === 'image-0';
   if (target.type === 'export') return isImageInputHandle(input);
   if (isCanvasTextNode(target)) return input === 'text' || isImageInputHandle(input);
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);

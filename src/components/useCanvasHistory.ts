@@ -1,5 +1,5 @@
 import { nodeColorTags } from '../nodes/colorTags';
-import { isCanvasBlur, isFileNode } from '../nodes/types';
+import { isCanvasGrade, isCanvasBlur, isFileNode } from '../nodes/types';
 import { isSeedreamNode } from '../nodes/types';
 import { isSeedreamExactSize } from '../nodes/seedream';
 import { createContext } from 'react';
@@ -88,8 +88,9 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
       if (isCanvasAudio(node) && isCanvasAudio(previous)) return node.data.activeAudioId !== previous.data.activeAudioId;
       return isCanvasVideo(node) && isCanvasVideo(previous) && node.data.asset?.id !== previous.data.asset?.id;
     });
-    const blurReset = dataOnly && nodes.some((node, i) => {
+    const actionReset = dataOnly && nodes.some((node, i) => {
       const previous = state.present.nodes[i];
+      if (isCanvasGrade(node) && isCanvasGrade(previous)) return node.data.settings !== previous.data.settings && !Object.keys(node.data.settings).length;
       return isCanvasBlur(node) && isCanvasBlur(previous) && node.data.settings !== previous.data.settings
         && !node.data.strokes.length && !Object.keys(node.data.settings).length;
     });
@@ -106,12 +107,12 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
       const previous = state.present.nodes[i];
       return isCanvasGroup(node) && isCanvasGroup(previous) && node.data.color !== previous.data.color;
     });
-    if (blurReset || mediaResultChanged || cropsChanged || colorTagsChanged || mentionsChanged || labelChanged || lockChanged || groupColorChanged || annotationsChanged || seedreamSizeChanged || !dataOnly || Date.now() - state.time > 750) {
+    if (actionReset || mediaResultChanged || cropsChanged || colorTagsChanged || mentionsChanged || labelChanged || lockChanged || groupColorChanged || annotationsChanged || seedreamSizeChanged || !dataOnly || Date.now() - state.time > 750) {
       state.past = [...state.past.slice(-99), state.present];
     }
     state.present = next;
     state.future = [];
-    state.time = dataOnly && !blurReset && !mediaResultChanged && !cropsChanged && !colorTagsChanged && !labelChanged && !mentionsChanged && !lockChanged && !groupColorChanged ? Date.now() : 0;
+    state.time = dataOnly && !actionReset && !mediaResultChanged && !cropsChanged && !colorTagsChanged && !labelChanged && !mentionsChanged && !lockChanged && !groupColorChanged ? Date.now() : 0;
     sync();
   }, [nodes, edges, moving, state, sync]);
 

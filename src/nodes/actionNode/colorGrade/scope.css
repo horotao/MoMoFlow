@@ -1,0 +1,32 @@
+.grade-scope {
+  position: absolute; z-index: 2; cursor: move; touch-action: none;
+  user-select: none; color: var(--action-text);
+}
+.grade-scope canvas { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.grade-toolbar {
+  position: absolute; display: flex; align-items: center; gap: 2px;
+  width: 174px; height: 26px; padding: 2px; cursor: default;
+  background: var(--action-panel); border: 1px solid var(--action-outline); border-radius: 7px;
+  transform: scale(min(1, calc(1 / var(--canvas-zoom, 1))));
+  opacity: 0; pointer-events: none;
+}
+.grade-toolbar button {
+  display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 4px; color: var(--action-muted); cursor: pointer;
+}
+.grade-toolbar button:is(:hover,[aria-pressed=true]) { background: var(--action-hover); color: var(--action-text); }
+.grade-toolbar input {
+  min-width: 0; flex: 1; height: 18px; appearance: none; cursor: pointer;
+  background: linear-gradient(var(--action-subtle), var(--action-subtle)) center / 100% var(--action-track) no-repeat;
+}
+.grade-toolbar input::-webkit-slider-thumb {
+  appearance: none; width: var(--action-knob); height: var(--action-knob);
+  border-radius: 50%; background: var(--action-knob-fill); border: 1px solid var(--action-knob-border);
+}
+.grade-toolbar input:hover::-webkit-slider-thumb { background: var(--action-knob-highlight); }
+.grade-grip {
+  position: absolute; left: -3px; top: -3px; width: 12px; height: 12px;
+  cursor: nwse-resize; opacity: 0; border: 2px solid var(--action-text);
+  border-right: none; border-bottom: none; border-radius: 4px 0 0;
+}
+.grade-scope:is(:hover,:has(:focus-visible),:active) :is(.grade-toolbar,.grade-grip) { opacity: 1; pointer-events: auto; }
