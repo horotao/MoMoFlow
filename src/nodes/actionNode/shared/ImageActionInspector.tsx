@@ -20,34 +20,36 @@ function NumericInput({ field, value, change }: NumericProps) {
   const history = useContext(CanvasHistoryContext);
   const bounds = { min: field.min, max: field.max, step: field.step };
   return (
-    <input
-      type="number"
-      aria-label={field.label}
-      {...bounds}
-      value={draft ?? value}
-      onFocus={(e) => {
-        history.endEditGroup();
-        e.target.select();
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (cancel.current) {
-          cancel.current = false;
+    <span className="action-number">
+      <input
+        type="number"
+        aria-label={field.label}
+        {...bounds}
+        value={draft ?? value}
+        onFocus={(e) => {
+          history.endEditGroup();
+          e.target.select();
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (cancel.current) {
+            cancel.current = false;
+            setDraft(undefined);
+            return;
+          }
+          if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), field));
           setDraft(undefined);
-          return;
-        }
-        if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), field));
-        setDraft(undefined);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          cancel.current = true;
-          e.currentTarget.blur();
-        }
-      }}
-    />
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            cancel.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </span>
   );
 }
 

@@ -237,6 +237,11 @@
   --action-range-input-height: 24px;
   --action-value-size: 12px;
   --action-value-weight: 400;
+  --action-value-focus-width: 0.5px;
+  --action-value-focus-color: #808080;
+  --action-value-focus-radius: 5px;
+  --action-value-focus-padding-x: 4px;
+  --action-value-focus-padding-y: 2px;
   --action-number-width: 70px;
   --action-color-width: 32px;
 

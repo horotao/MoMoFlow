@@ -370,11 +370,30 @@
   font-size: var(--action-value-size);
   font-weight: var(--action-value-weight);
 }
-.action-range input[type=number] {
+/* 保留 label 内原有的点击范围，输入框随数字宽度变化并保持右对齐。 */
+.action-number {
+  display: flex;
+  justify-content: flex-end;
   width: var(--action-number-width);
+  min-width: 0;
+  cursor: text;
+}
+.action-range input[type=number] {
+  field-sizing: content;
+  box-sizing: content-box;
+  min-width: 1ch;
+  max-width: 100%;
+  padding: var(--action-value-focus-padding-y) var(--action-value-focus-padding-x);
+  margin-right: calc(-1 * var(--action-value-focus-padding-x));
   text-align: right;
   appearance: textfield;
   background: transparent;
+}
+.action-range input[type=number]:focus {
+  border-radius: var(--action-value-focus-radius);
+  /* 阴影保留半像素宽度，透明轮廓供强制颜色模式显示。 */
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 var(--action-value-focus-width) var(--action-value-focus-color);
 }
 .action-range input::-webkit-inner-spin-button { appearance: none; }
 .action-range input[type=range] {
@@ -481,4 +500,4 @@
 .action-point > span { display: block; line-height: var(--action-range-label-height); }
 .action-point > div { display: flex; gap: var(--action-control-gap); }
 .action-point label { flex: 1; min-width: 0; }
-.action-point input[type=number] { flex: 1; min-width: 0; }
+.action-point .action-number { flex: 1; }
