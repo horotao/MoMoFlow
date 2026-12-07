@@ -1,4 +1,4 @@
-import { ImageActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
+import { ActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
 import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNodeActions';
 import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
 import { CanvasPortPointerContext, useCanvasPortPointer } from './components/image-prompt-node/canvasPortPointer';
@@ -787,7 +787,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
       <TextInspector />
-      <ImageActionInspector />
+      <ActionInspector />
       <CanvasViewportRecovery pendingZoom={pendingZoom} />
       <CanvasNavigation pendingZoom={pendingZoom} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />

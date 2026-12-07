@@ -51,6 +51,10 @@ export function textHistory(data: CanvasText['data']): TextGenerationResult[] {
 }
 
 export function selectTextResult(data: CanvasText['data'], result: TextGenerationResult) {
+  // Local action history has no model request or composer settings to restore.
+  if (result.model === 'split-text') return {
+    text: result.text, activeTextResultId: result.id, textGeneration: undefined, textComposer: data.textComposer,
+  };
   return {
     text: result.text, activeTextResultId: result.id,
     textGeneration: { model: result.model, responseId: result.responseId, createdAt: result.createdAt },

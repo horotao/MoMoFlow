@@ -20,7 +20,7 @@ export interface TextCitation { url: string; title: string; startIndex: number; 
 export interface TextGenerationResult {
   id: string; text: string; prompt: string; model: string; responseId: string; createdAt: number; reasoningEffort?: TextReasoningEffort; webSearch?: boolean; citations?: TextCitation[]; usage?: TextUsage; billing?: TextBilling;
 }
-export type TextNode = Node<{ text: string; colorTags?: ColorTag[]; textComposer?: TextComposerData; textGeneration?: { model: string; responseId: string; createdAt: number }; textHistory?: TextGenerationResult[]; activeTextResultId?: string; label?: string; locked?: boolean; content?: JSONContent; variableCount?: number; displayMode?: TextDisplayMode }, 'text'>;
+export type TextNode = Node<{ text: string; textSource?: 'split'; splitAutoOffsetY?: number; colorTags?: ColorTag[]; textComposer?: TextComposerData; textGeneration?: { model: string; responseId: string; createdAt: number }; textHistory?: TextGenerationResult[]; activeTextResultId?: string; label?: string; locked?: boolean; content?: JSONContent; variableCount?: number; displayMode?: TextDisplayMode }, 'text'>;
 export type CanvasText = TextNode & { data: { textComposer: TextComposerData } };
 export const isCanvasTextNode = (node: AppNode): node is CanvasText => node.type === 'text' && 'textComposer' in node.data && Boolean(node.data.textComposer);
 export type FileAsset = {
@@ -83,6 +83,11 @@ export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: Batc
 
 export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
 
+export type CanvasSplitText = Node<import('./actionNode/splitText/settings').SplitData, 'split-text'>;
+export type CanvasAction = CanvasImageAction | CanvasSplitText;
+export const isActionType = (type?: string): type is CanvasAction['type'] => type === 'split-text' || isImageActionType(type);
+export const isCanvasAction = (node?: AppNode): node is CanvasAction =>
+  (node?.type === 'split-text' && 'settings' in node.data) || isCanvasImageAction(node);
 export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter | CanvasOverlay;
 export type CanvasOverlay = Node<import('./actionNode/overlayImage/settings').OverlayData, 'overlay-image'>;
 export const actionInputs = (type?: string) => type === 'overlay-image' ? ['image-0', 'image-1'] : ['image-0'];
@@ -106,6 +111,6 @@ export const isCanvasRouter = (node?: AppNode): node is CanvasRouter => node?.ty
 export type CanvasGroup = Node<{ label: string; color?: string; locked?: boolean }, 'canvas-group'>;
 export const isCanvasGroup = (node: AppNode | undefined): node is CanvasGroup => node?.type === 'canvas-group';
 
-export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasImageAction | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
+export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasAction | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
 
 export const isNodeLocked = (node: AppNode | undefined): boolean => Boolean(node && 'locked' in node.data && node.data.locked);

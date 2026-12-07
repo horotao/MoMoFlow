@@ -4,9 +4,9 @@ import { defaultVideoComposer } from '../nodes/videoComposer.ts';
 import { sunburstPreset } from './imageNodePresets.ts';
 import { anchorCanvasImage, canvasImageSize } from '../nodes/canvasImageGeometry.ts';
 import type { AddNodeType } from './add-node-menu/addNodeEntries.ts';
-import type { SunburstNode, CanvasText, CanvasBatch, CanvasGrade, CanvasTint, CanvasShader, CanvasFilter, CanvasOverlay, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
+import type { SunburstNode, CanvasText, CanvasBatch, CanvasGrade, CanvasTint, CanvasShader, CanvasFilter, CanvasOverlay, CanvasSplitText, CanvasBlur, CanvasExport, CanvasRouter, CanvasMediaNode, CanvasVideo, CanvasAudio } from '../nodes/types';
 
-export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter | CanvasOverlay | CanvasBlur | CanvasExport;
+export type LibraryNode = SunburstNode | CanvasText | CanvasMediaNode | CanvasRouter | CanvasBatch | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter | CanvasOverlay | CanvasSplitText | CanvasBlur | CanvasExport;
 
 export const libraryNodeFactories = {
   image: (position: { x: number; y: number }): SunburstNode => {
@@ -54,6 +54,9 @@ export const libraryNodeFactories = {
   'overlay-image': (position: { x: number; y: number }): CanvasOverlay => anchorCanvasImage<CanvasOverlay>({
     id: crypto.randomUUID(), type: 'overlay-image', selected: true, position, data: { label: 'Overlay Image', settings: {} },
   }),
+  'split-text': (position: { x: number; y: number }): CanvasSplitText => anchorCanvasImage<CanvasSplitText>({
+    id: crypto.randomUUID(), type: 'split-text', selected: true, position, data: { label: 'Split Text', settings: {} },
+  }),
   blur: (position: { x: number; y: number }): CanvasBlur => anchorCanvasImage<CanvasBlur>({
     id: crypto.randomUUID(), type: 'blur', selected: true, position, data: { label: 'Blur', settings: {}, strokes: [] },
   }),
@@ -67,6 +70,7 @@ export function createLibraryNode(id: 'color-tint', position: { x: number; y: nu
 export function createLibraryNode(id: 'shader-effect', position: { x: number; y: number }): CanvasShader;
 export function createLibraryNode(id: 'image-filter', position: { x: number; y: number }): CanvasFilter;
 export function createLibraryNode(id: 'overlay-image', position: { x: number; y: number }): CanvasOverlay;
+export function createLibraryNode(id: 'split-text', position: { x: number; y: number }): CanvasSplitText;
 export function createLibraryNode(id: 'blur', position: { x: number; y: number }): CanvasBlur;
 export function createLibraryNode(id: 'batch', position: { x: number; y: number }): CanvasBatch;
 export function createLibraryNode(id: 'export', position: { x: number; y: number }): CanvasExport;

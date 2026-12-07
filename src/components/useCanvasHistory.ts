@@ -1,5 +1,5 @@
 import { nodeColorTags } from '../nodes/colorTags';
-import { isCanvasImageAction, isCanvasBlur, isFileNode } from '../nodes/types';
+import { isCanvasAction, isCanvasBlur, isFileNode } from '../nodes/types';
 import { isSeedreamNode } from '../nodes/types';
 import { isSeedreamExactSize } from '../nodes/seedream';
 import { createContext } from 'react';
@@ -90,7 +90,7 @@ export function useCanvasHistory(nodes: AppNode[], edges: Edge[], restore: (valu
     });
     const actionReset = dataOnly && nodes.some((node, i) => {
       const previous = state.present.nodes[i];
-      return isCanvasImageAction(node) && isCanvasImageAction(previous) && node.data.settings !== previous.data.settings
+      return isCanvasAction(node) && isCanvasAction(previous) && node.data.settings !== previous.data.settings
         && (!isCanvasBlur(node) || !node.data.strokes.length) && !Object.keys(node.data.settings).length;
     });
     const cropsChanged = nodes.some(node => {

@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { splitCharacterCount } from '../../nodes/actionNode/splitText/settings';
 import { useReactFlow, useStore } from '@xyflow/react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { isCanvasTextNode, type AppNode, type CanvasText, type TextGenerationResult } from '../../nodes/types';
@@ -33,7 +34,7 @@ export function TextInspector() {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') event.stopPropagation();
     }}>
     <TextInformation key={selectedId} nodeId={selectedId} data={data} result={result} />
-    <TextGenerationOptions key={`options-${selectedId}`} nodeId={selectedId} data={data} />
+    {data.textSource !== 'split' && <TextGenerationOptions key={`options-${selectedId}`} nodeId={selectedId} data={data} />}
   </aside>;
 }
 
@@ -45,11 +46,15 @@ function TextInformation({ nodeId, data, result }: { nodeId: string; data: Canva
   const snapshot = readTextBilling(result?.billing);
   const billing = snapshot?.model === result?.model ? snapshot : undefined;
   const billDescription = textBillingDescription(billing);
-  const rows = result ? [
+  const text = result?.text ?? '';
+  const count = useMemo(() => data.textSource === 'split' ? splitCharacterCount(text) : text.length, [data.textSource, text]);
+  const details = result ? [['字符数', String(count)],
+    ['创建时间', result.createdAt > 0 ? imageDateLabel(result.createdAt) : '—']] : [];
+  const rows = result && data.textSource !== 'split' ? [
     ['模型', textModels.find(model => model.id === result.model)?.name ?? result.model],
-    ['字符数', String(result.text.length)], ['创建时间', result.createdAt > 0 ? imageDateLabel(result.createdAt) : '—'],
+    ...details,
     ['本次花费', textCostLabel(billing?.totalUsd)], ['创建者', '—'],
-  ] : [];
+  ] : details;
   return <section className="image-information text-information" aria-label="文本信息">
     <ScrollArea className="inspector-card-scroll-area" viewportClassName="inspector-card-scroll fluid-scroll-fade">
       <header><input key={name} aria-label="文本节点名称" defaultValue={name} title={name} disabled={data.locked} maxLength={256}

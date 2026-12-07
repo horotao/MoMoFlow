@@ -4,8 +4,12 @@ import { isCanvasImageNode, type AppNode, type FileAsset } from '../../types.ts'
 // Persisted handle IDs predate the shared action UI. Keep them for saved graphs.
 // Only this dedicated wire identifies an updatable result. It never feeds a model input.
 export const resultHandles = { sourceHandle: 'blur-result', targetHandle: 'blur-origin' };
+export const splitHandles = { sourceHandle: 'split-result', targetHandle: 'split-origin' };
+export function isSplitResultWire(edge: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
+  return edge.sourceHandle === splitHandles.sourceHandle && edge.targetHandle === splitHandles.targetHandle;
+}
 export function isActionResultWire(edge: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
-  return edge.sourceHandle === resultHandles.sourceHandle && edge.targetHandle === resultHandles.targetHandle;
+  return isSplitResultWire(edge) || (edge.sourceHandle === resultHandles.sourceHandle && edge.targetHandle === resultHandles.targetHandle);
 }
 
 // Older canvases may have several snapshots. Keep the earlier ones intact.

@@ -1,5 +1,5 @@
 import { isActionResultWire } from './actionNode/shared/result.ts';
-import { actionInputs, isImageActionType, isCanvasBatch } from './types.ts';
+import { actionInputs, isActionType, isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
@@ -66,7 +66,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   }
   const batch = source.type === 'batch';
   const handle = batch ? batchKind(source, edges) ?? expectedSourceHandle(connection.targetHandle) : canvasOutputHandle(source);
-  if (batch && (!isBatchKind(handle) || target.type === 'router' || isImageActionType(target.type) || target.type === 'export'
+  if (batch && (!isBatchKind(handle) || target.type === 'router' || isActionType(target.type) || target.type === 'export'
     || withoutReplacedInput(connection, edges).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
   if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== (batch ? 'batch' : handle)) return false;
   const input = connection.targetHandle;
@@ -94,9 +94,10 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
+  if (target.type === 'split-text') return input === 'text';
   if (isImageActionType(target.type)) return actionInputs(target.type).includes(input ?? '');
   if (target.type === 'export') return isImageInputHandle(input);
-  if (isCanvasTextNode(target)) return input === 'text' || isImageInputHandle(input);
+  if (isCanvasTextNode(target)) return target.data.textSource !== 'split' && (input === 'text' || isImageInputHandle(input));
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);
   if (target.type === 'audio') return input === 'prompt';
   if (!isVideoComposerNode(target)) return false;

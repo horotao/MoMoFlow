@@ -1,6 +1,6 @@
 import { actionInputs, isImageActionType, isCanvasBatch } from '../nodes/types.ts';
 import type { Edge } from '@xyflow/react';
-import { isActionResultWire } from '../nodes/actionNode/shared/result.ts';
+import { isActionResultWire, isSplitResultWire } from '../nodes/actionNode/shared/result.ts';
 import { createsImageCycle, isAudioInputWire, isVideoInputWire, isImageWire, isCanvasWire } from '../nodes/connectionRules.ts';
 import { migrateFileAnnotations } from '../nodes/annotationMigration.ts';
 import { activeFileAsset, orderedAssets } from '../nodes/fileCollection.ts';
@@ -9,11 +9,17 @@ import { migrateImageModelGraph } from '../nodes/sunburstMigration.ts';
 import { defaultSunburstSettings, imageSizeLabels, imageSizes, sunburstSizePreset } from '../nodes/sunburst.ts';
 import { isTextNode, resolveTextValue } from '../nodes/textVariables.ts';
 import { anchorCanvasImage } from '../nodes/canvasImageGeometry.ts';
-import { isCanvasImageAction, type CanvasImageAction, isCanvasExport, isCanvasGroup, isCanvasRouter, type CanvasExport, type CanvasBatch, type CanvasRouter, isCanvasMediaNode, type CanvasMediaNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isFileNode, isImageGeneratorNode, type AppNode, type CanvasText, type CanvasImage, type FileAsset, type ImageGeneratorNode } from '../nodes/types.ts';
+import { isCanvasAction, type CanvasAction, isCanvasExport, isCanvasGroup, isCanvasRouter, type CanvasExport, type CanvasBatch, type CanvasRouter, isCanvasMediaNode, type CanvasMediaNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isFileNode, isImageGeneratorNode, type AppNode, type CanvasText, type CanvasImage, type FileAsset, type ImageGeneratorNode } from '../nodes/types.ts';
+
+function validResult(edge: Edge, source?: AppNode, target?: AppNode) {
+  if (!source || !target) return false;
+  return isSplitResultWire(edge) ? source.type === 'split-text' && isCanvasTextNode(target)
+    : isActionResultWire(edge) && isImageActionType(source.type) && isImportedCanvasImage(target);
+}
 
 export function hasLegacyImageGraph(nodes: AppNode[], edges: Edge[]) {
   const groups = new Set(nodes.filter(isCanvasGroup).map(node => node.id));
-  return nodes.some(node => (!isCanvasImageAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
+  return nodes.some(node => (!isCanvasAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
     || (node.parentId && (isCanvasGroup(node) || !groups.has(node.parentId))) || 'exposed' in node.data)
     || edges.some(edge => !isCanvasWire(edge));
 }
@@ -64,9 +70,22 @@ function modelData(node: ImageGeneratorNode, prompt: string): CanvasImage['data'
   };
 }
 
-export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsset: (asset: FileAsset) => boolean = () => true): {
+// Earlier Split Text outputs used a full composer. Preserve any that now have
+// authored prompts, model results or incoming references of their own.
+function restoreSplitResults(nodes: AppNode[], edges: Edge[]) {
+  if (!nodes.some(node => isCanvasTextNode(node) && !node.data.textSource && node.data.textHistory?.[0]?.model === 'split-text')) return nodes;
+  const inputs = new Set(edges.filter(edge => !isSplitResultWire(edge)).map(edge => edge.target));
+  return nodes.map(node => {
+    if (!isCanvasTextNode(node) || node.data.textSource || node.data.textComposer.prompt || inputs.has(node.id)
+      || !node.data.textHistory?.length || !node.data.textHistory.every(item => item.model === 'split-text')) return node;
+    return { ...node, data: { ...node.data, textSource: 'split' as const } };
+  });
+}
+
+export function migrateLegacyImageGraph(savedNodes: AppNode[], edges: Edge[], hasAsset: (asset: FileAsset) => boolean = () => true): {
   nodes: AppNode[]; edges: Edge[];
 } {
+  const nodes = restoreSplitResults(savedNodes, edges);
   const groups = nodes.filter(isCanvasGroup).map(group => group.parentId ? { ...group, parentId: undefined } : group);
   const groupIds = new Set(groups.map(group => group.id));
   if (!hasLegacyImageGraph(nodes, edges)) {
@@ -74,7 +93,7 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
     const byId = new Map(blocks.map(node => [node.id, node]));
     return { nodes: [...groups, ...blocks.map(anchorCanvasImage)], edges: edges.filter(edge => {
       const source = byId.get(edge.source), target = byId.get(edge.target);
-      if (isActionResultWire(edge)) return isImageActionType(source?.type) && target && isImportedCanvasImage(target);
+      if (isActionResultWire(edge)) return validResult(edge, source, target);
       if (source && target && (isCanvasBatch(source) || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target))) return isCanvasWire(edge);
       if (source?.type === 'audio' || target?.type === 'audio') return source && target && (isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target));
       return source && target && (source.type !== 'video' && target.type !== 'video' || isVideoInputWire(edge, source, target));
@@ -84,9 +103,9 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
   const graph = migrateFileAnnotations(legacy.nodes, legacy.edges);
   const sources = new Map(graph.nodes.map(node => [node.id, node]));
   const copiedPrompts = new Set<string>();
-  const converted = new Map<string, CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasImageAction | CanvasExport | CanvasBatch>();
+  const converted = new Map<string, CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasAction | CanvasExport | CanvasBatch>();
   for (const node of graph.nodes) {
-    if (!isCanvasImageAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node) && !isCanvasRouter(node)) continue;
+    if (!isCanvasAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node) && !isCanvasRouter(node)) continue;
     const flattened = node.parentId && !groupIds.has(node.parentId);
     converted.set(node.id, anchorCanvasImage(flattened
       ? { ...node, parentId: undefined, origin: undefined, position: positionOnCanvas(node, sources) }
@@ -136,10 +155,10 @@ export function migrateLegacyImageGraph(nodes: AppNode[], edges: Edge[], hasAsse
     const source = sources.get(edge.source);
     const target = sources.get(edge.target);
     if (source && target && converted.has(source.id) && converted.has(target.id)
-      && (isImageActionType(source.type) && isImportedCanvasImage(target) && isActionResultWire(edge)
+      && (validResult(edge, source, target)
         || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && actionInputs(target.type).includes(edge.targetHandle ?? '') || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
         || isCanvasTextNode(source) && edge.sourceHandle === 'text'
-          && (isCanvasTextNode(target) && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
+          && ((isCanvasTextNode(target) || target.type === 'split-text') && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
       if (!wires.some(item => item.target === edge.target && (item.source === edge.source || item.targetHandle === edge.targetHandle)) && !createsImageCycle(edge, wires)) wires.push(edge);
       continue;
     }

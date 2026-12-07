@@ -1,4 +1,4 @@
-import { isImageActionType } from '../nodes/types';
+import { isActionType } from '../nodes/types';
 import { isActionResultWire } from '../nodes/actionNode/shared/result';
 import { takeMentionWireAnimation } from './mentionWireAnimation';
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
@@ -28,7 +28,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
   const nodeRunning = useNodeGenerationRunning(target);
   const running = imageRunning || nodeRunning;
   const family = useStore(state => state.nodeLookup.get(source)?.type === 'batch' ? 'batch'
-    : isImageActionType(state.nodeLookup.get(target)?.type) || isImageActionType(state.nodeLookup.get(source)?.type) ? 'action' : undefined);
+    : isActionType(state.nodeLookup.get(target)?.type) || isActionType(state.nodeLookup.get(source)?.type) ? 'action' : undefined);
   const connectedNodeSelected = useStore(state => Boolean(
     state.nodeLookup.get(source)?.selected || state.nodeLookup.get(target)?.selected,
   ));

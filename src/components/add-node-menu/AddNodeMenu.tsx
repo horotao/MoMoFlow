@@ -1,5 +1,5 @@
-import { isImageActionType } from '../../nodes/types';
-import { Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
+import { isActionType } from '../../nodes/types';
+import { Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ToolIcon, ToolTile, type Tool } from './ToolTile';
@@ -38,6 +38,7 @@ const icons = {
 };
 
 function Icon({ name }: { name: keyof typeof icons | 'import' | AddNodeType }) {
+  if (name === 'split-text') return <Scissors size={14} aria-hidden="true" />;
   if (name === 'overlay-image') return <Layers size={14} aria-hidden="true" />;
   if (name === 'image-filter' || name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
   if (name === 'color-tint' || name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
@@ -55,7 +56,11 @@ const canvasEntries = [
 
 function normalizeQuantity(value: string) { return Math.max(1, Math.min(20, Math.trunc(Number(value)) || 1)); }
 
-function ImageRoute({ dual }: { dual: boolean }) {
+function ActionRoute({ type }: { type: AddNodeType }) {
+  if (type === 'split-text') return <span className="flora-action-route" role="img" aria-label="文本转文本">
+    <AlignLeft size={10} aria-hidden="true" />→<AlignLeft size={10} aria-hidden="true" />
+  </span>;
+  const dual = type === 'overlay-image';
   return <span className="flora-action-route" role="img" aria-label={dual ? "两张图片合成图片" : "图片转图片"}>
     {dual && <Image size={10} aria-hidden="true" />}
     <Image size={10} aria-hidden="true" />→<Image size={10} aria-hidden="true" />
@@ -90,13 +95,13 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     && (entry.type + entry.label + entry.description).toLowerCase().includes(term));
   const filtered = addNodeEntries.filter(entry => {
     if (allowedTypes && !allowedTypes.includes(entry.type)) return false;
-    const effect = isImageActionType(entry.type);
+    const effect = isActionType(entry.type);
     if (inActions && !effect) return false;
-    const aliases = effect ? `动作 action ${entry.type.replace('-', ' ')} image` : '';
+    const aliases = effect ? `动作 action ${entry.type.replace('-', ' ')} ${entry.type === 'split-text' ? '文本分离 分割文本' : 'image'}` : '';
     return `${entry.type} ${entry.label} ${entry.description} ${aliases}`.toLowerCase().includes(term);
   });
   const exportInActions = Boolean(canvasActions);
-  const isUtilityNode = (type: AddNodeType) => isImageActionType(type) || type === 'batch' || type === 'router';
+  const isUtilityNode = (type: AddNodeType) => isActionType(type) || type === 'batch' || type === 'router';
   const topNodes = filtered.filter(entry => !isUtilityNode(entry.type) && (!exportInActions || entry.type !== 'export'));
   const utilityNodes = filtered.filter(entry => isUtilityNode(entry.type));
   const exportEntry = exportInActions ? filtered.find(entry => entry.type === 'export') : undefined;
@@ -105,7 +110,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   const hasActionGroup = Boolean(importAction || exportEntry || pasteAction);
   const showTiles = !inActions && !term;
   const tiles: Tool[] = [];
-  if (utilityNodes.some(entry => isImageActionType(entry.type))) tiles.push('actions');
+  if (utilityNodes.some(entry => isActionType(entry.type))) tiles.push('actions');
   if (utilityNodes.some(entry => entry.type === 'batch')) tiles.push('batch');
   if (utilityNodes.some(entry => entry.type === 'router')) tiles.push('router');
   const hasUtilityGroup = tiles.length > 0;
@@ -181,7 +186,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   }
   function renderNodeRow(entry: typeof addNodeEntries[number]) {
     const quantity = normalizeQuantity(counts[entry.type] ?? '1');
-    const effect = isImageActionType(entry.type);
+    const effect = isActionType(entry.type);
     const compact = effect && inActions && !term;
     return <div data-type={entry.type} key={entry.type} className={`flora-add-node-row${effect ? ' flora-effect-row' : ''}${compact ? ' flora-effect-compact' : ''}`}
       onContextMenu={() => { if (compact && allowQuantity) editQuantity(entry.type); }}
@@ -199,7 +204,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         aria-keyshortcuts={entry.key || undefined} onClick={() => select(entry.type)}>
         <span className="flora-add-node-badge"><Icon name={entry.type} /></span>
         <span className="flora-add-node-copy">
-          <span className="flora-add-node-title">{entry.label}{effect && <ImageRoute dual={entry.type === 'overlay-image'} />}{compact && quantity > 1 && ` ×${quantity}`}</span>
+          <span className="flora-add-node-title">{entry.label}{effect && <ActionRoute type={entry.type} />}{compact && quantity > 1 && ` ×${quantity}`}</span>
           <span className="flora-add-node-description" title={effect ? undefined : entry.description}>
             {effect ? <span className="flora-action-description">{entry.description}</span> : entry.description}
           </span>

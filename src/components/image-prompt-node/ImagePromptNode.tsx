@@ -40,7 +40,7 @@ export interface ImagePromptNodeProps {
   textFormat?: 'txt' | 'md';
   onTextFormatChange?: (format: 'txt' | 'md') => void;
   textInput?: ReactNode;
-  assetKind?: 'image' | 'video';
+  assetKind?: 'image' | 'video' | 'text';
   /** Canvas connection handles share the visual port hit areas. */
   handles?: { image: ReactNode; output: ReactNode };
   promptReadOnly?: boolean;
@@ -314,6 +314,7 @@ export function ImagePromptNode({
           }}>{kind === 'audio' ? result : <ImagePromptResult
             // A newly appended action result has its own reveal. Crossfade only when browsing its history.
             key={assetKind === 'image' ? variants.length : undefined} variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}</div>}
+          {assetKind === 'text' && textResult}
           {!assetKind && <div className="image-node-surface">
             <div className="image-node-surface-body">
             {referencesAbovePrompt && referenceStrip}

@@ -1,4 +1,4 @@
-export type ActionRange = { label: string; min: number; max: number; step: number };
+export type ActionRange = { label: string; min: number; max: number; step: number; inputStep?: number };
 
 export function snap(value: number, field: ActionRange) {
   const { min, max, step } = field;

@@ -1,8 +1,9 @@
+import { splitControls, splitDefaults, splitKeys, splitSettings, visibleSplitKeys } from '../splitText/settings';
 import { overlayControls, overlayDefaults, overlayKeys, overlaySettings, type Point } from '../overlayImage/settings';
 import { snap, type ActionRange } from './range';
 import * as Select from '@radix-ui/react-select';
 import { useReactFlow, useStore } from '@xyflow/react';
-import { ArrowRight, Check, ChevronDown, Image, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Image, AlignLeft, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useContext, useId, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { ScrollArea } from '../../../components/ui/scroll-area';
@@ -10,7 +11,7 @@ import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings'
 import { filterControls, filterKeys, filterSettings, visibleFilterKeys } from '../imageFilter/settings';
 import { shaderControls, shaderKeys, shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
-import { isCanvasImageAction, isImageActionType, type AppNode, type CanvasImageAction } from '../../types';
+import { isCanvasAction, isActionType, type AppNode, type CanvasAction } from '../../types';
 import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
 
 type NumericProps = { field: ActionRange; value: number; change: (value: number) => void };
@@ -18,7 +19,7 @@ function NumericInput({ field, value, change }: NumericProps) {
   const cancel = useRef(false);
   const [draft, setDraft] = useState<string>();
   const history = useContext(CanvasHistoryContext);
-  const bounds = { min: field.min, max: field.max, step: field.step };
+  const bounds = { min: field.min, max: field.max, step: field.inputStep ?? field.step };
   return (
     <span className="action-number">
       <input
@@ -37,7 +38,7 @@ function NumericInput({ field, value, change }: NumericProps) {
             setDraft(undefined);
             return;
           }
-          if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), field));
+          if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), { ...field, step: bounds.step }));
           setDraft(undefined);
         }}
         onKeyDown={(e) => {
@@ -55,7 +56,7 @@ function NumericInput({ field, value, change }: NumericProps) {
 
 function NumberControl({ field, value, change }: NumericProps) {
   const history = useContext(CanvasHistoryContext);
-  const bounds = { min: field.min, max: field.max, step: field.step };
+  const bounds = { min: field.min, max: field.max, step: field.inputStep ?? field.step };
   return (
     <div
       className="action-range"
@@ -75,7 +76,16 @@ function NumberControl({ field, value, change }: NumericProps) {
         {...bounds}
         value={value}
         onPointerDown={history.endEditGroup}
-        onChange={(e) => change(snap(e.target.valueAsNumber, field))}
+        onKeyDown={field.inputStep ? e => {
+          const direction = ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : 0;
+          if (!direction) return;
+          e.preventDefault();
+          change(Math.max(field.min, Math.min(field.max, value + direction * field.step)));
+        } : undefined}
+        onChange={(e) => {
+          const n = e.target.valueAsNumber;
+          change(field.inputStep ? Math.max(field.min, Math.min(field.max, Math.round(n / field.step) * field.step)) : snap(n, field));
+        }}
       />
     </div>
   );
@@ -84,7 +94,7 @@ function NumberControl({ field, value, change }: NumericProps) {
 type Field =
   | (ActionRange & { kind: 'range' | 'point' })
   | { kind: 'select'; label: string; options: Record<string, string> }
-  | { kind: 'color' | 'switch'; label: string };
+  | { kind: 'color' | 'switch' | 'text'; label: string };
 type Value = number | string | boolean | Point;
 
 function SelectControl({
@@ -162,6 +172,13 @@ function Control({
   onColorOpen?: () => void;
   locked: boolean;
 }) {
+  const history = useContext(CanvasHistoryContext);
+  if (field.kind === 'text')
+    return <label className="action-choice">{field.label}
+      <input type="text" className="action-string" value={String(value)} onFocus={history.endEditGroup}
+        autoComplete="off" spellCheck={false} onChange={event => set(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }} />
+    </label>;
   if (field.kind === 'point' && typeof value === 'object') {
     return (
       <div className="action-range action-point">
@@ -197,8 +214,17 @@ function Control({
   );
 }
 
-function inspectorData(node: CanvasImageAction) {
+function inspectorData(node: CanvasAction) {
   switch (node.type) {
+    case 'split-text': {
+      const values = splitSettings(node.data.settings);
+      return {
+        label: '分离文本', title: 'Split Text',
+        description: '按分隔符、段落、列表项、行数或字符数分离文本，每段输出到一个文本节点。',
+        resettable: splitKeys.some(key => values[key] !== splitDefaults[key]),
+        fields: visibleSplitKeys(values.splitMode).map(name => ({ name, field: splitControls[name], value: values[name] })),
+      };
+    }
     case 'overlay-image': {
       const values = overlaySettings(node.data.settings);
       return {
@@ -272,7 +298,7 @@ function inspectorData(node: CanvasImageAction) {
   }
 }
 
-function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean }) {
+function Inspector({ node, locked }: { node: CanvasAction; locked: boolean }) {
   const [open, setOpen] = useState(true);
   const controlsId = useId();
   const { updateNodeData } = useReactFlow<AppNode>();
@@ -292,13 +318,13 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
     if (kind === 'select' || kind === 'switch') history.endEditGroup();
     const patch = <T extends object>(settings: T) => ({ settings: { ...settings, [name]: value } });
     updateNodeData(node.id, (current) => {
-      if (!isCanvasImageAction(current) || current.type !== node.type) return {};
+      if (!isCanvasAction(current) || current.type !== node.type) return {};
       return patch(current.data.settings);
     });
   }
   return (
     <aside
-      className="action-inspector nodrag nopan nowheel"
+      className="action-inspector nodrag nopan nowheel" data-action={node.type}
       aria-label={label + '检查器'}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
@@ -312,15 +338,15 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
           <strong>{title}</strong>
           <p>{description}</p>
           <footer>
-            {resettable && (
+            {(resettable || node.type === 'split-text') && (
               <button
                 className="action-reset"
                 type="button"
-                disabled={locked}
+                disabled={locked || !resettable}
                 title={node.type !== 'blur' ? '恢复默认参数，可撤销' : '恢复默认参数并清除笔迹，可撤销'}
                 aria-label="重置动作"
                 onClick={(event) => {
-                  // The button disappears on reset. Keep undo shortcuts on the canvas.
+                  // Keep undo shortcuts on the canvas after reset.
                   event.currentTarget.closest<HTMLElement>('.react-flow')?.focus({ preventScroll: true });
                   history.endEditGroup();
                   updateNodeData(node.id, node.type !== 'blur' ? { settings: {} } : resetAction());
@@ -330,12 +356,10 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
                 重置动作
               </button>
             )}
-            <Image />
-            图片
+            {node.type === 'split-text' ? <><AlignLeft />文本</> : <><Image />图片</>}
             {node.type === 'overlay-image' && <><Image />图片</>}
             <ArrowRight />
-            <Image />
-            图片
+            {node.type === 'split-text' ? <><AlignLeft />文本</> : <><Image />图片</>}
           </footer>
         </section>
         <section className="action-controls" data-action={node.type}>
@@ -374,11 +398,11 @@ function Inspector({ node, locked }: { node: CanvasImageAction; locked: boolean 
   );
 }
 
-export function ImageActionInspector() {
+export function ActionInspector() {
   const node = useStore((state) => {
     const selected = state.nodes.filter((n) => n.selected);
-    return selected.length === 1 && isImageActionType(selected[0].type)
-      ? (selected[0] as CanvasImageAction)
+    return selected.length === 1 && isActionType(selected[0].type)
+      ? (selected[0] as CanvasAction)
       : undefined;
   });
   return node ? (

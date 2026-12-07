@@ -1,3 +1,4 @@
+import { SplitTextResult } from './actionNode/splitText/SplitTextResult';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
 import { assetResources } from './assetResources';
@@ -20,6 +21,7 @@ import { TextModelPicker } from '../components/image-prompt-node/TextModelPicker
 import { usePublishNodeGeneration, usePublishVisibleText } from './visibleCanvasText';
 import { textInputReferences, textReferenceEdges } from './textReferences';
 import { prepareTextRequest, runTextBatch, type TextBatchItem } from './textGenerationClient';
+import { splitHandles } from './actionNode/shared/result';
 import { deepSeekFlashModel, completeTextBatchResult, editTextResult, selectTextResult, textGenerationInput, textHistory, textModelSelection } from './textGeneration';
 import { textModelDisplay } from '../components/image-prompt-node/textModels';
 import { imageInputHandles, isImageInputHandle } from './connectionRules';
@@ -34,19 +36,11 @@ interface TextBatchState {
   finished?: boolean; finalResultId?: string;
 }
 
-export function CanvasTextNode({ id, data, selected, dragging, isConnectable, width, height }: NodeProps<CanvasText>) {
-  const batchReference = useBatchReference(id);
-  const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
+export function CanvasTextNode(props: NodeProps<CanvasText>) {
+  const { id, data, dragging, width, height } = props;
   const store = useStoreApi();
-  const edges = routedEdges(useEdges());
-  const [toolbarPins, setToolbarPins] = useState<string[]>(() => [deepSeekFlashModel]);
-  const mentions = useCanvasMentions(id);
-  const internals = useUpdateNodeInternals();
-  const overview = useStore(state => Math.round(state.transform[2] * 100) <= 14);
   const resizing = useStore(state => Boolean(state.nodeLookup.get(id)?.resizing));
   const canResize = useStore(state => state.elementsSelectable && !state.userSelectionRect && !state.connection.inProgress);
-  const toolbarHidden = useStore(state => state.userSelectionActive || state.nodes.filter(node => node.selected).length > 1) || resizing;
-  const size = canvasTextSize(width, height);
   const startResize = useCallback(() => {
     const { domNode, unselectNodesAndEdges, addSelectedNodes } = store.getState();
     store.setState({ nodesSelectionActive: false });
@@ -54,6 +48,27 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
     addSelectedNodes([id]);
     domNode?.focus({ preventScroll: true });
   }, [id, store]);
+  return <div className="canvas-image-mount canvas-text-mount" style={canvasTextSize(width, height)}>
+    <Handle type="target" position={Position.Left} id={splitHandles.targetHandle} isConnectable={false} className="action-result-anchor" />
+    {data.textSource === 'split' ? <SplitTextResult {...props} /> : <TextComposerNode {...props} resizing={resizing} />}
+    {!data.locked && (resizing || (canResize && !dragging)) && <div className="canvas-text-resize-frame nopan nokey" aria-hidden="true">
+      <NodeResizer nodeId={id} minWidth={canvasTextMinSize} minHeight={canvasTextMinSize}
+        maxWidth={canvasTextMaxSize} maxHeight={canvasTextMaxSize} autoScale={false} onResizeStart={startResize}
+        lineClassName="canvas-text-resize" handleClassName="canvas-text-resize" />
+    </div>}
+  </div>;
+}
+
+function TextComposerNode({ id, data, selected, isConnectable, width, height, resizing }: NodeProps<CanvasText> & { resizing: boolean }) {
+  const batchReference = useBatchReference(id);
+  const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
+  const edges = routedEdges(useEdges());
+  const [toolbarPins, setToolbarPins] = useState<string[]>(() => [deepSeekFlashModel]);
+  const mentions = useCanvasMentions(id);
+  const internals = useUpdateNodeInternals();
+  const overview = useStore(state => Math.round(state.transform[2] * 100) <= 14);
+  const toolbarHidden = useStore(state => state.userSelectionActive || state.nodes.filter(node => node.selected).length > 1) || resizing;
+  const size = canvasTextSize(width, height);
   const composer = { ...data.textComposer, selection: textModelSelection(data.textComposer.selection) };
   const [batch, setBatch] = useState<TextBatchState | null>(null);
   const [viewingId, setViewing] = useState<string>();
@@ -247,7 +262,7 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
   const format = composer.format;
   const model = textModelDisplay(composer.selection);
   const controls = { locked: Boolean(data.locked), onLockedChange: (locked: boolean) => updateNodeData(id, { locked }) };
-  return <div className="canvas-image-mount canvas-text-mount" style={size}>
+  return <>
     <ImagePromptNode batchReference={batchReference} kind="text" {...controls} title={data.label || 'Text'} modelLabel={model.label} modelBrand={model.brand}
       onTitleChange={label => {
         const node = getNode(id);
@@ -318,11 +333,6 @@ export function CanvasTextNode({ id, data, selected, dragging, isConnectable, wi
         textHasOutput={Boolean(batch || active)}
         textModelPicker={<TextModelPicker selection={composer.selection} onChange={selection => edit({ selection })} locked={data.locked} pinned={toolbarPins} onPinnedChange={setToolbarPins} />} />}
     />
-    {!data.locked && (resizing || (canResize && !dragging)) && <div className="canvas-text-resize-frame nopan nokey" aria-hidden="true">
-      <NodeResizer nodeId={id} minWidth={canvasTextMinSize} minHeight={canvasTextMinSize}
-        maxWidth={canvasTextMaxSize} maxHeight={canvasTextMaxSize} autoScale={false} onResizeStart={startResize}
-        lineClassName="canvas-text-resize" handleClassName="canvas-text-resize" />
-    </div>}
     {error && <div className="text-node-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭文本生成提示" onClick={() => setError('')}>×</button></div>}
-  </div>;
+  </>;
 }

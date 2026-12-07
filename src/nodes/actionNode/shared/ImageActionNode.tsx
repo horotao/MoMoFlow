@@ -1,4 +1,4 @@
-import { canvasRunSelectionEvent } from '../../selectionGeneration';
+import { ActionHeading, ActionRun } from './ActionCard';
 import { createPortal } from 'react-dom';
 import { wireCurve } from '../../../edges/wireGeometry';
 import { useModelTaskStore } from '../../../components/useModelTasks';
@@ -16,7 +16,6 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import {
-  ArrowRight,
   Check,
   Blend,
   PaintBucket,
@@ -24,13 +23,11 @@ import {
   Droplet,
   Image,
   Layers,
-  LoaderCircle,
   MousePointerClick,
   X,
 } from 'lucide-react';
 import { useCallback, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
-import { ImageNodeTitle } from '../../../components/image-prompt-node/ImageNodeTitle';
 import { InputPortRing } from '../../../components/image-prompt-node/InputPortRing';
 import { useMagneticPorts } from '../../../components/image-prompt-node/useMagneticPorts';
 import { selectedImageResult } from '../../annotationGraph';
@@ -152,15 +149,6 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
     url?: string;
   }>();
   const resultLabel = '图片 · ' + data.label;
-  const runButton = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    function retry(event: Event) {
-      const ids = (event as CustomEvent<string[] | undefined>).detail;
-      if (ids?.length === 1 && ids[0] === id) runButton.current?.click();
-    }
-    window.addEventListener(canvasRunSelectionEvent, retry);
-    return () => window.removeEventListener(canvasRunSelectionEvent, retry);
-  }, [id]);
   const operation = useRef<AbortController>();
   const close = useCallback(() => setEditing(false), []);
   const active = editing && ready && single && !locked;
@@ -318,31 +306,10 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
       className={'image-node action-node' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '')}
       data-editing={active || undefined}
     >
-      <header className="image-node-heading">
-        <h1>
-          <Icon className="action-icon" />
-          <ImageNodeTitle
-            title={data.label}
-            editable={single}
-            locked={locked}
-            onChange={(label) => updateNodeData(id, { label })}
-          />
-        </h1>
-        <span className="image-node-model">
-          <span>
-            {overlay ? overlayKeys.length : filterValues
-              ? visibleFilterKeys(filterValues.filter).length
-              : shader
-              ? visibleShaderKeys(shaderValues.effect).length
-              : tint
-              ? tintKeys.length
-              : grade
-              ? gradeKeys.length
-              : visibleKeys(settings).length}{' '}
-            项参数
-          </span>
-        </span>
-      </header>
+      <ActionHeading id={id} icon={Icon} label={data.label} single={single} locked={locked}
+        count={overlay ? overlayKeys.length : filterValues ? visibleFilterKeys(filterValues.filter).length
+          : shader ? visibleShaderKeys(shaderValues.effect).length : tint ? tintKeys.length
+          : grade ? gradeKeys.length : visibleKeys(settings).length} />
       {active && (
         <button className="action-close nodrag nopan" type="button" onClick={close}>
           <X />
@@ -464,31 +431,9 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             </div>
           ))}
         </div>
-        <footer>
-          <button
-            type="button"
-            ref={runButton}
-            className="action-run nodrag nopan"
-            aria-label={'运行' + action}
-            title={outputLocked ? '请先解锁已连接的结果图片' : sizeError || '运行' + action}
-            aria-busy={busy}
-            disabled={locked || outputLocked || !ready || !!sizeError || busy}
-            onClick={run}
-          >
-            {busy ? (
-              <LoaderCircle className="action-spinner" />
-            ) : (
-              <ArrowRight />
-            )}
-          </button>
-        </footer>
-        <div
-          className="action-progress"
-          role={busy ? 'progressbar' : undefined}
-          aria-label={busy ? '正在处理' + action + '图片' : undefined}
-        >
-          <div ref={fill} />
-        </div>
+        <ActionRun id={id} action={action} media="图片" busy={busy} fill={fill} run={run}
+          title={outputLocked ? '请先解锁已连接的结果图片' : sizeError}
+          disabled={locked || outputLocked || !ready || !!sizeError} />
       </div>
       <div className="image-node-ports">
         <div className="image-node-inputs">

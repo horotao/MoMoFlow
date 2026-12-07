@@ -3,7 +3,7 @@ import type { Connection, Edge, XYPosition } from '@xyflow/react';
 import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
 import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
-import { actionInputs, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
+import { actionInputs, isActionType, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
 import { canvasOutputHandle, relayHandles, routedEdges, routerSize, routerTypes } from './router.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { expectedSourceHandle } from './router.ts';
@@ -49,14 +49,14 @@ export function portChoices(pending: Pick<PendingConnection, 'direction' | 'hand
     const kinds = kind ? [kind] : ['result', 'text', 'video', 'audio'] as const;
     if (!forward) return batchSlots.includes(pending.handleId ?? '') ? kinds.map(outputChoice) : [];
     if (pending.handleId !== 'batch') return [];
-    const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export' && !isImageActionType(c.itemId)));
+    const choices = kinds.flatMap(k => downstreamChoices(k).filter(c => c.itemId !== 'export' && !isActionType(c.itemId)));
     return choices.filter((c, index) => choices.findIndex(other => other.itemId === c.itemId) === index);
   }
   if (node.type !== 'router') {
     const choices = directChoices(pending, node);
     if (!choices.length) return [];
     if (forward && isBatchKind(pending.handleId)) return [...choices, batchInput, router];
-    if (!forward && !isImageActionType(node.type) && node.type !== 'export' && isBatchKind(expectedSourceHandle(pending.handleId))
+    if (!forward && !isActionType(node.type) && node.type !== 'export' && isBatchKind(expectedSourceHandle(pending.handleId))
       && !edges.some(e => e.target === node.id && e.targetHandle !== pending.handleId && e.sourceHandle === 'batch')) return [...choices, batchOutput, router];
     return [...choices, router];
   }
@@ -79,13 +79,14 @@ function outputChoice(handle: typeof relayHandles[number]): ConnectionChoice {
 function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'>, node: AppNode): ConnectionChoice[] {
   const output = canvasOutputHandle(node);
   if (pending.direction === 'source') return output && output === pending.handleId ? downstreamChoices(output, node) : [];
+  if (isCanvasTextNode(node) && node.data.textSource === 'split') return [];
   if (isCanvasImageNode(node) && (node.data.inpaint || isImportedCanvasImage(node))) return [];
   if (isVideoComposerNode(node)) {
     if (videoInputHandles.includes(pending.handleId ?? '')) return [outputChoice('video')];
     if (acceptsVideoAudio(node.data.videoComposer) && videoAudioHandles.includes(pending.handleId ?? '')) return [outputChoice('audio')];
   }
   if ((isCanvasImageNode(node) || isVideoComposerNode(node) || node.type === 'audio') && pending.handleId === 'prompt'
-    || isCanvasTextNode(node) && pending.handleId === 'text') return [outputChoice('text')];
+    || (isCanvasTextNode(node) || node.type === 'split-text') && pending.handleId === 'text') return [outputChoice('text')];
   if (isImageActionType(node.type)) return actionInputs(node.type).includes(pending.handleId ?? '') ? [outputChoice('result')] : [];
   if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
     || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
@@ -105,7 +106,8 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
   if (handle === 'text') {
     return [{ id: 'image:prompt', itemId: 'image', handleId: 'prompt', portX: -24, portY: 192 },
       { id: 'text:text', itemId: 'text', handleId: 'text', portX: -24, portY: 192 }, videoTarget('prompt', -60),
-      { id: 'audio:prompt', itemId: 'audio', handleId: 'prompt', portX: -24, portY: 192 }];
+      { id: 'audio:prompt', itemId: 'audio', handleId: 'prompt', portX: -24, portY: 192 },
+      { id: 'split-text:text', itemId: 'split-text', handleId: 'text', portX: -24, portY: actionPortY }];
   }
   const { width, height } = canvasImageSize('auto', undefined, node && isCanvasImageNode(node) ? selectedImageResult(node) : undefined);
   return [{ id: 'image:image-0', itemId: 'image', handleId: 'image-0',
