@@ -1,3 +1,4 @@
+import { concatControls, concatDefaults, concatKeys, concatSettings } from '../concatText/settings';
 import { splitControls, splitDefaults, splitKeys, splitSettings, visibleSplitKeys } from '../splitText/settings';
 import { overlayControls, overlayDefaults, overlayKeys, overlaySettings, type Point } from '../overlayImage/settings';
 import { snap, type ActionRange } from './range';
@@ -11,7 +12,7 @@ import { gradeControls, gradeDefaults, gradeKeys } from '../colorGrade/settings'
 import { filterControls, filterKeys, filterSettings, visibleFilterKeys } from '../imageFilter/settings';
 import { shaderControls, shaderKeys, shaderSettings, visibleShaderKeys } from '../shaderEffect/settings';
 import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
-import { isCanvasAction, isActionType, type AppNode, type CanvasAction } from '../../types';
+import { isCanvasAction, isTextActionType, isActionType, type AppNode, type CanvasAction } from '../../types';
 import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
 
 type NumericProps = { field: ActionRange; value: number; change: (value: number) => void };
@@ -174,7 +175,7 @@ function Control({
 }) {
   const history = useContext(CanvasHistoryContext);
   if (field.kind === 'text')
-    return <label className="action-choice">{field.label}
+    return <label className="action-string-field">{field.label}
       <input type="text" className="action-string" value={String(value)} onFocus={history.endEditGroup}
         autoComplete="off" spellCheck={false} onChange={event => set(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }} />
@@ -216,6 +217,15 @@ function Control({
 
 function inspectorData(node: CanvasAction) {
   switch (node.type) {
+    case 'concat-text': {
+      const values = concatSettings(node.data.settings);
+      return {
+        label: '拼接文本', title: 'Concat Text',
+        description: '拖动输入行调整拼接顺序。分隔符、前缀和后缀支持 \\n 换行和 \\t 制表符。',
+        resettable: concatKeys.some(key => values[key] !== concatDefaults[key]),
+        fields: concatKeys.map(name => ({ name, field: concatControls[name], value: values[name] })),
+      };
+    }
     case 'split-text': {
       const values = splitSettings(node.data.settings);
       return {
@@ -303,6 +313,7 @@ function Inspector({ node, locked }: { node: CanvasAction; locked: boolean }) {
   const controlsId = useId();
   const { updateNodeData } = useReactFlow<AppNode>();
   const { label, title, description, resettable, fields } = inspectorData(node);
+  const textAction = isTextActionType(node.type);
   const history = useContext(CanvasHistoryContext);
   const editingColor = useRef<string>();
   function startColorEdit() {
@@ -338,7 +349,7 @@ function Inspector({ node, locked }: { node: CanvasAction; locked: boolean }) {
           <strong>{title}</strong>
           <p>{description}</p>
           <footer>
-            {(resettable || node.type === 'split-text') && (
+            {(resettable || textAction) && (
               <button
                 className="action-reset"
                 type="button"
@@ -356,10 +367,10 @@ function Inspector({ node, locked }: { node: CanvasAction; locked: boolean }) {
                 重置动作
               </button>
             )}
-            {node.type === 'split-text' ? <><AlignLeft />文本</> : <><Image />图片</>}
+            {textAction ? <><AlignLeft />文本</> : <><Image />图片</>}
             {node.type === 'overlay-image' && <><Image />图片</>}
             <ArrowRight />
-            {node.type === 'split-text' ? <><AlignLeft />文本</> : <><Image />图片</>}
+            {textAction ? <><AlignLeft />文本</> : <><Image />图片</>}
           </footer>
         </section>
         <section className="action-controls" data-action={node.type}>

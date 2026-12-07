@@ -3,27 +3,26 @@ import { createLibraryNode } from '../../../components/libraryCatalog.ts';
 import { canvasImageBaseSize } from '../../canvasImageGeometry.ts';
 import { completeTextResult } from '../../textGeneration.ts';
 import { isCanvasTextNode, isNodeLocked, type AppNode, type TextGenerationResult } from '../../types.ts';
-import { isSplitResultWire, splitHandles } from '../shared/result.ts';
-import { splitControls } from './settings.ts';
+import { resultColumnGap, resultRowGap as gap } from './geometry.ts';
+import { isTextResultWire, textResultHandles } from './result.ts';
+import { splitControls } from '../splitText/settings.ts';
 
 // Keep the slot on the wire. Removing a middle wire must not renumber later outputs.
-export function splitTargets(id: string, edges: Edge[]) {
+export function textTargets(id: string, edges: Edge[]) {
   const targets = new Map<number, string>();
   for (const edge of edges) {
     const index = edge.data?.partIndex;
-    if (edge.source === id && isSplitResultWire(edge) && typeof index === 'number' && !targets.has(index))
+    if (edge.source === id && isTextResultWire(edge) && typeof index === 'number' && !targets.has(index))
       targets.set(index, edge.target);
   }
   return targets;
 }
 
-export function splitResult(text: string): TextGenerationResult {
-  return { id: crypto.randomUUID(), text, prompt: '', model: 'split-text', responseId: '', createdAt: Date.now() };
+export function localTextResult(text: string, source: 'split' | 'concat'): TextGenerationResult {
+  return { id: crypto.randomUUID(), text, prompt: '', model: source + '-text', responseId: '', createdAt: Date.now() };
 }
 
 const side = canvasImageBaseSize;
-const horizontalGap = 256;
-const gap = 64;
 const stride = side + gap;
 type Occupied = (rect: Rect, moving: ReadonlySet<string>) => boolean;
 
@@ -41,7 +40,7 @@ function automaticColumn(targets: Map<number, string>, getNode: (id: string) => 
     const node = getNode(id);
     if (!node || !isCanvasTextNode(node) || node.data.textSource !== 'split' || node.parentId
       || isNodeLocked(node) || node.deletable === false || (node.width ?? side) !== side || (node.height ?? side) !== side
-      || !near(node.position.x, bounds.x + bounds.width + horizontalGap + side / 2)) return;
+      || !near(node.position.x, bounds.x + bounds.width + resultColumnGap + side / 2)) return;
     const offset = node.data.splitAutoOffsetY;
     if (offset === undefined) tracked = false;
     else if (!near(node.position.y, bounds.y + offset)) return;
@@ -77,7 +76,7 @@ function outputRows(targets: Map<number, string>, parts: string[]) {
 }
 
 function columnLayout(bounds: Rect, rows: number[], targets: Map<number, string>, occupied: Occupied) {
-  const x = bounds.x + bounds.width + horizontalGap;
+  const x = bounds.x + bounds.width + resultColumnGap;
   const moving = new Set(targets.values());
   let top = columnTop(bounds, rows.length);
   while (occupied({ x, y: top - gap, width: side, height: rows.length * stride + gap }, moving)) top += stride;
@@ -104,9 +103,9 @@ export function upgradeTightColumn(targets: Map<number, string>, getNode: (id: s
   return (nodes: AppNode[]) => nodes.map(node => moveResult(node, positions, bounds));
 }
 
-export function planSplit(id: string, label: string, parts: string[], edges: Edge[],
-  getNode: (id: string) => AppNode | undefined, bounds: Rect, occupied: Occupied) {
-  const targets = splitTargets(id, edges);
+export function planTextResults(id: string, label: string, parts: string[], edges: Edge[],
+  getNode: (id: string) => AppNode | undefined, bounds: Rect, occupied: Occupied, source: 'split' | 'concat' = 'split') {
+  const targets = textTargets(id, edges);
   const added: AppNode[] = [];
   const wires: Edge[] = [];
   if (!parts.some(Boolean)) return { wires, apply: (nodes: AppNode[]) => nodes };
@@ -116,7 +115,7 @@ export function planSplit(id: string, label: string, parts: string[], edges: Edg
   const layout = !targets.size || automatic
     ? columnLayout(bounds, rows, targets, occupied)
     : undefined;
-  const x = bounds.x + bounds.width + horizontalGap;
+  const x = bounds.x + bounds.width + resultColumnGap;
   const positions = layout?.positions ?? new Map<string, number>();
   const noMovingNodes = new Set<string>();
   let nextY = layout?.top ?? columnTop(bounds, rows.filter(index => index < parts.length).length);
@@ -135,14 +134,14 @@ export function planSplit(id: string, label: string, parts: string[], edges: Edg
       nextY = y + stride;
       target = createLibraryNode('text', { x, y });
       target.selected = false;
-      target.data.textSource = 'split';
-      if (layout) target.data.splitAutoOffsetY = y - bounds.y;
+      target.data.textSource = source;
+      if (layout && source === 'split') target.data.splitAutoOffsetY = y - bounds.y;
       target.data.label = (partIndex ? 'Text ' + partIndex : 'Text') + ': ' + label;
       added.push(target);
-      wires.push({ id: crypto.randomUUID(), source: id, target: target.id, ...splitHandles,
+      wires.push({ id: crypto.randomUUID(), source: id, target: target.id, ...textResultHandles,
         reconnectable: false, data: { partIndex } });
     }
-    results.set(target.id, splitResult(text));
+    results.set(target.id, localTextResult(text, source));
   }
   return {
     wires,

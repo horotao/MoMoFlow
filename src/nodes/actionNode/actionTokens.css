@@ -93,6 +93,7 @@
   --action-input-empty-border-style: dashed;
   --action-input-empty-line-height: 13.5px;
   --action-thumb-radius: 8px;
+  --action-input-drag-opacity: .5;
   --action-input-wait-padding: 8px;
   --action-input-check-margin: 4px;
   --action-input-check-size: 14px;
@@ -141,6 +142,39 @@
   --action-close-key-padding: 1px 6px;
   --action-close-key-radius: 4px;
   --action-close-hover: var(--card);
+}
+
+/* 文本动作。预览缩放只影响排版，双击聚焦沿用同一份内容。 */
+:where(.action-node) {
+  --action-text-preview-scale: .5;
+  --action-text-preview-padding: 16px;
+  --action-text-preview-size: 13px;
+  --action-text-preview-line: 1.5;
+  --action-text-close-gap: 20px;
+  --action-text-boundary: #78e0ad;
+  --action-text-boundary-width: 1px;
+  --action-text-boundary-offset: -.12em;
+
+  --action-part-bg: #090908;
+  --action-part-caption-size: 11px;
+  --action-part-count-spacing: .04em;
+  --action-part-number-width: 14px;
+  --action-part-gap: 8px;
+  --action-part-label-gap: 10px;
+  --action-part-padding-block: 8px;
+  --action-part-padding-inline: 10px;
+  --action-part-border-width: 1px;
+  --action-part-radius: 6px;
+}
+
+/* 结果是独立的 Text 节点，变量需同时覆盖外部标题和内部编辑器。 */
+:where(.image-node:has(.split-text-result)) {
+  --action-text-result-inset: 16px;
+  --action-text-result-gutter: 4px;
+  --action-text-result-heading-max: 2.5px;
+  --action-text-result-fade-size: 32px;
+  --action-text-result-fade-duration: 150ms;
+  --action-text-result-fade-ease: ease-in-out;
 }
 
 :where(.react-flow[data-action-focus]) {
@@ -225,15 +259,22 @@
   --action-first-label-center: 30px;
   --action-control-gap: 8px;
   --action-single-row-height: 52px;
+  --action-compact-toggle-height: 28px;
+  --action-compact-toggle-gap: 6px;
   --action-disclosure-divider: 0 1px var(--border);
   --action-disclosure-label-icon: 12px;
   --action-label-size: 14px;
+  --action-stacked-label-height: 20px;
   --action-label-weight: 500;
   --action-controls-disabled-opacity: .6;
 
+  /* 文本输入 */
+  --action-string-height: 36px;
+  --action-string-radius: 8px;
+
   /* 滑块、数值和颜色 */
   --action-range-height: 45px;
-  --action-range-label-height: 20px;
+  --action-range-label-height: var(--action-stacked-label-height);
   --action-range-input-height: 24px;
   --action-value-size: 12px;
   --action-value-weight: 400;

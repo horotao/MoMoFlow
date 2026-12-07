@@ -3,7 +3,7 @@ import type { Connection, Edge, XYPosition } from '@xyflow/react';
 import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
 import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
-import { actionInputs, isActionType, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
+import { actionInputs, isActionType, isTextActionType, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
 import { canvasOutputHandle, relayHandles, routedEdges, routerSize, routerTypes } from './router.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { expectedSourceHandle } from './router.ts';
@@ -79,14 +79,14 @@ function outputChoice(handle: typeof relayHandles[number]): ConnectionChoice {
 function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'>, node: AppNode): ConnectionChoice[] {
   const output = canvasOutputHandle(node);
   if (pending.direction === 'source') return output && output === pending.handleId ? downstreamChoices(output, node) : [];
-  if (isCanvasTextNode(node) && node.data.textSource === 'split') return [];
+  if (isCanvasTextNode(node) && node.data.textSource) return [];
   if (isCanvasImageNode(node) && (node.data.inpaint || isImportedCanvasImage(node))) return [];
   if (isVideoComposerNode(node)) {
     if (videoInputHandles.includes(pending.handleId ?? '')) return [outputChoice('video')];
     if (acceptsVideoAudio(node.data.videoComposer) && videoAudioHandles.includes(pending.handleId ?? '')) return [outputChoice('audio')];
   }
   if ((isCanvasImageNode(node) || isVideoComposerNode(node) || node.type === 'audio') && pending.handleId === 'prompt'
-    || (isCanvasTextNode(node) || node.type === 'split-text') && pending.handleId === 'text') return [outputChoice('text')];
+    || (isCanvasTextNode(node) || isTextActionType(node.type)) && pending.handleId === 'text') return [outputChoice('text')];
   if (isImageActionType(node.type)) return actionInputs(node.type).includes(pending.handleId ?? '') ? [outputChoice('result')] : [];
   if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
     || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
@@ -107,7 +107,8 @@ function downstreamChoices(handle: typeof relayHandles[number], node?: AppNode):
     return [{ id: 'image:prompt', itemId: 'image', handleId: 'prompt', portX: -24, portY: 192 },
       { id: 'text:text', itemId: 'text', handleId: 'text', portX: -24, portY: 192 }, videoTarget('prompt', -60),
       { id: 'audio:prompt', itemId: 'audio', handleId: 'prompt', portX: -24, portY: 192 },
-      { id: 'split-text:text', itemId: 'split-text', handleId: 'text', portX: -24, portY: actionPortY }];
+      { id: 'split-text:text', itemId: 'split-text', handleId: 'text', portX: -24, portY: actionPortY },
+      { id: 'concat-text:text', itemId: 'concat-text', handleId: 'text', portX: -24, portY: actionPortY }];
   }
   const { width, height } = canvasImageSize('auto', undefined, node && isCanvasImageNode(node) ? selectedImageResult(node) : undefined);
   return [{ id: 'image:image-0', itemId: 'image', handleId: 'image-0',

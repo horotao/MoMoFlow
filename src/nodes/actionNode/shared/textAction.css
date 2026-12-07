@@ -1,0 +1,112 @@
+/* The preview keeps the same layout as the camera zooms in to interact. */
+:is(.split-text-preview, .concat-text-preview) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--action-text-preview-scale));
+  height: calc(100% / var(--action-text-preview-scale));
+  transform: scale(var(--action-text-preview-scale));
+  transform-origin: top left;
+  padding: var(--action-text-preview-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--action-text);
+  font-size: var(--action-text-preview-size);
+  line-height: var(--action-text-preview-line);
+  pointer-events: none;
+  user-select: none;
+}
+:is(.split-text-preview, .concat-text-preview)[data-action-interactive] {
+  pointer-events: auto;
+  user-select: text;
+  cursor: text;
+}
+.split-text-preview {
+  --part-inset: calc(var(--action-part-padding-block) + var(--action-part-border-width));
+  background: var(--action-part-bg);
+}
+.split-text-count {
+  margin-bottom: var(--action-part-label-gap);
+  color: var(--action-muted);
+  font-size: var(--action-part-caption-size);
+  letter-spacing: var(--action-part-count-spacing);
+}
+.split-text-preview ol {
+  display: grid;
+  gap: var(--action-part-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.split-text-preview li {
+  display: grid;
+  grid-template-columns: var(--action-part-number-width) minmax(0, 1fr);
+  gap: var(--action-part-label-gap);
+}
+.split-text-preview li > span {
+  padding-top: var(--part-inset);
+  color: var(--action-muted);
+  font-size: var(--action-part-caption-size);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.split-text-preview li > div {
+  min-height: calc(1lh + 2 * var(--part-inset));
+  padding: var(--action-part-padding-block) var(--action-part-padding-inline);
+  border: var(--action-part-border-width) solid var(--action-outline);
+  border-radius: var(--action-part-radius);
+  background: var(--action-row-highlight);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the viewport, fades and scrollbar inside the text composer's bounds. */
+.image-node-card > .split-result-area {
+  position: absolute;
+  inset: var(--action-text-result-inset);
+  right: var(--action-text-result-gutter);
+}
+.split-result-viewport {
+  --scroll-fade-size: var(--action-text-result-fade-size);
+  scroll-padding-block: var(--scroll-fade-size);
+  mask-image: linear-gradient(to bottom,
+    rgb(0 0 0 / var(--fluid-scroll-start)) 0,
+    #000 var(--scroll-fade-size),
+    #000 calc(100% - var(--scroll-fade-size)),
+    rgb(0 0 0 / var(--fluid-scroll-end)) 100%);
+}
+.split-result-viewport[data-scroll-fade-top] { --fluid-scroll-start: 0; }
+.split-result-viewport[data-scroll-fade-bottom] { --fluid-scroll-end: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .split-result-viewport {
+    transition-property: --fluid-scroll-start, --fluid-scroll-end;
+    transition-duration: var(--action-text-result-fade-duration);
+    transition-timing-function: var(--action-text-result-fade-ease);
+  }
+}
+
+.split-text-result {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  min-height: 100%;
+  resize: none;
+  padding: 0 var(--action-text-result-inset) 0 var(--action-text-result-gutter);
+  outline: none;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: var(--type-body-size);
+  line-height: var(--type-doc-body-line);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.action-node:has(.split-text-preview, .concat-text-preview) .action-close { --action-close-gap: var(--action-text-close-gap); }
+
+/* Keep the external title inside the 64px gap even at overview zoom. */
+.canvas-image-node .image-node:has(.split-text-result) > .image-node-heading {
+  --heading-px: min(var(--action-text-result-heading-max), calc(1px / var(--canvas-zoom, 1)));
+}

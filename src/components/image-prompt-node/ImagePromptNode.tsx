@@ -24,6 +24,7 @@ import { useMagneticPorts } from './useMagneticPorts';
 import { useControllableValue } from './useControllableValue';
 import { InputPortRing } from './InputPortRing';
 import { ImageNodeTitle } from './ImageNodeTitle';
+import { syncScrollFade } from '../ui/useScrollFade';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-prompt-node.css';
 
@@ -228,7 +229,7 @@ export function ImagePromptNode({
 
     function syncTopFade() {
       if (disposed || !scroller) return;
-      scroller.toggleAttribute('data-scroll-fade-top', scroller.scrollTop > 1);
+      syncScrollFade(scroller);
     }
 
     function measure() {

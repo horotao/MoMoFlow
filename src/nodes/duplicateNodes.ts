@@ -1,4 +1,4 @@
-import { isSplitResultWire } from './actionNode/shared/result.ts';
+import { isTextResultWire } from './actionNode/shared/result.ts';
 import type { Edge, NodeChange } from '@xyflow/react';
 import { isCanvasGroup, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from './types.ts';
 
@@ -18,9 +18,9 @@ export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: stri
     for (const node of nodes) if (node.parentId && included.has(node.parentId)) included.add(node.id);
   }
   const ids = new Map(nodes.filter(node => included.has(node.id)).map(node => [node.id, newId()]));
-  // Each split slot owns one result. Copy its wire only when copying the action too.
+  // Each text action slot owns one result. Copy its wire only when copying the action too.
   const incoming = edges.filter(edge => ids.has(edge.target)
-    && (ids.has(edge.source) || (mode === 'drag' && !isSplitResultWire(edge))));
+    && (ids.has(edge.source) || (mode === 'drag' && !isTextResultWire(edge))));
   const copies = nodes.filter(node => ids.has(node.id)).map(node => {
     const data = structuredClone(node.data);
     const copy = { ...node, id: ids.get(node.id)!, data, position: { ...node.position },

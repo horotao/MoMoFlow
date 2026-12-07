@@ -1,5 +1,5 @@
 import { isActionResultWire } from './actionNode/shared/result.ts';
-import { actionInputs, isActionType, isImageActionType, isCanvasBatch } from './types.ts';
+import { actionInputs, isTextActionType, isActionType, isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
@@ -23,7 +23,8 @@ export function isCanvasWire(connection: Pick<Edge, 'sourceHandle' | 'targetHand
     || connection.sourceHandle === 'video' && videoInputHandles.includes(connection.targetHandle ?? '') || connection.sourceHandle === 'result' && isVideoFrameHandle(connection.targetHandle) || isImageWire(connection) || connection.sourceHandle === 'text' && (connection.targetHandle === 'text' || connection.targetHandle === 'prompt');
 }
 
-export function withoutReplacedInput(connection: Pick<Edge, 'target' | 'targetHandle'>, edges: Edge[]) {
+export function withoutReplacedInput(connection: Pick<Edge, 'target' | 'targetHandle'>, edges: Edge[], targetType?: AppNode['type']) {
+  if (targetType === 'concat-text' && connection.targetHandle === 'text') return edges;
   return edges.filter(edge => edge.target !== connection.target || edge.targetHandle !== connection.targetHandle);
 }
 
@@ -67,7 +68,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   const batch = source.type === 'batch';
   const handle = batch ? batchKind(source, edges) ?? expectedSourceHandle(connection.targetHandle) : canvasOutputHandle(source);
   if (batch && (!isBatchKind(handle) || target.type === 'router' || isActionType(target.type) || target.type === 'export'
-    || withoutReplacedInput(connection, edges).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
+    || withoutReplacedInput(connection, edges, target.type).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
   if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== (batch ? 'batch' : handle)) return false;
   const input = connection.targetHandle;
   if (target.type === 'router') {
@@ -75,7 +76,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   } else if (!acceptsInput(target, input)) return false;
 
   if (source.type === 'router' || target.type === 'router') {
-    const remaining = withoutReplacedInput(connection, edges);
+    const remaining = withoutReplacedInput(connection, edges, target.type);
     const types = source.type === 'router' ? routerTypes(source.id, remaining) : new Set<string>([handle!]);
     if (target.type === 'router') routerTypes(target.id, remaining).forEach(type => types.add(type));
     else types.add(expectedSourceHandle(input)!);
@@ -90,14 +91,14 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
       && edge.targetHandle !== input).length >= videoCapabilities[videoModelId(composer)].imageMax) return false;
   }
   if (edges.some(edge => edge.source === source.id && edge.target === target.id)) return false;
-  return !createsImageCycle(connection, withoutReplacedInput(connection, edges));
+  return !createsImageCycle(connection, withoutReplacedInput(connection, edges, target.type));
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
-  if (target.type === 'split-text') return input === 'text';
+  if (isTextActionType(target.type)) return input === 'text';
   if (isImageActionType(target.type)) return actionInputs(target.type).includes(input ?? '');
   if (target.type === 'export') return isImageInputHandle(input);
-  if (isCanvasTextNode(target)) return target.data.textSource !== 'split' && (input === 'text' || isImageInputHandle(input));
+  if (isCanvasTextNode(target)) return !target.data.textSource && (input === 'text' || isImageInputHandle(input));
   if (isCanvasImageNode(target)) return input === 'prompt' || isImageInputHandle(input);
   if (target.type === 'audio') return input === 'prompt';
   if (!isVideoComposerNode(target)) return false;

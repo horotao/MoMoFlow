@@ -1,5 +1,5 @@
-import { isActionType } from '../../nodes/types';
-import { Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
+import { isActionType, isTextActionType } from '../../nodes/types';
+import { Combine, Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ToolIcon, ToolTile, type Tool } from './ToolTile';
@@ -38,6 +38,7 @@ const icons = {
 };
 
 function Icon({ name }: { name: keyof typeof icons | 'import' | AddNodeType }) {
+  if (name === 'concat-text') return <Combine size={14} aria-hidden="true" />;
   if (name === 'split-text') return <Scissors size={14} aria-hidden="true" />;
   if (name === 'overlay-image') return <Layers size={14} aria-hidden="true" />;
   if (name === 'image-filter' || name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
@@ -57,7 +58,7 @@ const canvasEntries = [
 function normalizeQuantity(value: string) { return Math.max(1, Math.min(20, Math.trunc(Number(value)) || 1)); }
 
 function ActionRoute({ type }: { type: AddNodeType }) {
-  if (type === 'split-text') return <span className="flora-action-route" role="img" aria-label="文本转文本">
+  if (isTextActionType(type)) return <span className="flora-action-route" role="img" aria-label="文本转文本">
     <AlignLeft size={10} aria-hidden="true" />→<AlignLeft size={10} aria-hidden="true" />
   </span>;
   const dual = type === 'overlay-image';
@@ -97,7 +98,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     if (allowedTypes && !allowedTypes.includes(entry.type)) return false;
     const effect = isActionType(entry.type);
     if (inActions && !effect) return false;
-    const aliases = effect ? `动作 action ${entry.type.replace('-', ' ')} ${entry.type === 'split-text' ? '文本分离 分割文本' : 'image'}` : '';
+    const aliases = effect ? `动作 action ${entry.type.replace('-', ' ')} ${entry.type === 'split-text' ? '文本分离 分割文本' : entry.type === 'concat-text' ? '文本拼接 合并文本 join' : 'image'}` : '';
     return `${entry.type} ${entry.label} ${entry.description} ${aliases}`.toLowerCase().includes(term);
   });
   const exportInActions = Boolean(canvasActions);

@@ -12,7 +12,7 @@ export function requestCanvasRun(ids?: string[]) {
 }
 
 export function generationNodes(nodes: AppNode[]) {
-  return nodes.filter(node => !node.hidden && !isNodeLocked(node) && (isModelNode(node) || (isCanvasTextNode(node) && node.data.textSource !== 'split') || isVideoComposerNode(node) || node.type === 'audio'));
+  return nodes.filter(node => !node.hidden && !isNodeLocked(node) && (isModelNode(node) || (isCanvasTextNode(node) && !node.data.textSource) || isVideoComposerNode(node) || node.type === 'audio'));
 }
 
 export function selectedGenerationNodes(nodes: AppNode[]) {

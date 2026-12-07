@@ -124,7 +124,7 @@ test('selection creation gives every source a distinct compatible input or omits
   const [all] = choices(...mixed, video, audio);
   assert.equal(all.itemId, 'video');
   assert.deepEqual(all.links.slice(-2).map(link => link.targetHandle), ['video-0', 'audio-0']);
-  assert.deepEqual(choices(prompt, make('text')).map(plan => plan.itemId), ['batch']);
+  assert.deepEqual(choices(prompt, make('text')).map(plan => plan.itemId), ['concat-text', 'batch']);
   assert.deepEqual(choices(...images.slice(0, 16)).map(plan => plan.itemId), ['image', 'text', 'export', 'batch']);
   assert.deepEqual(choices(...images).map(plan => plan.itemId), ['batch']);
   assert.deepEqual(choices({ ...prompt, data: { ...prompt.data, locked: true } } as AppNode, video), []);

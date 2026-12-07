@@ -53,6 +53,7 @@ export function navigatePreview(
     (e) => {
       if (
         e.code !== 'Space' ||
+        (e.target instanceof Element && e.target.closest('[data-action-sortable]')) ||
         e.target instanceof HTMLInputElement ||
         (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) ||
         document.querySelector('.action-menu')

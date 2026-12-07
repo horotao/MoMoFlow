@@ -1,13 +1,14 @@
 import type { Connection, Edge } from '@xyflow/react';
 import { selectedImageResult } from './annotationGraph.ts';
-import { overlayHeight } from './actionNode/shared/geometry.ts';
+import { textOutputValue } from './textGeneration.ts';
+import { actionHeight, overlayHeight } from './actionNode/shared/geometry.ts';
 import { canvasImageBaseSize, canvasImageSize, hasImageDimensions } from './canvasImageGeometry.ts';
 import { composerAspectRatio } from './imageComposerSettings.ts';
 import { imageInputHandles } from './connectionRules.ts';
 import { batchSlots } from './batch.ts';
 import { portChoices, type ConnectionChoice } from './connectionRecommendations.ts';
-import { canvasOutputHandle } from './router.ts';
-import { actionInputs, isImageActionType, isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
+import { canvasOutputHandle, routedEdges } from './router.ts';
+import { actionInputs, isCanvasTextNode, isImageActionType, isCanvasImageNode, isCanvasVideo, isVideoComposerNode, type AppNode } from './types.ts';
 import { videoAudioHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { videoCapabilities } from './apimartVideo.ts';
 
@@ -25,7 +26,7 @@ function targetSlots(choice: ConnectionChoice) {
   }
 }
 
-/** Each offered destination must have a distinct input for every selected output. */
+/** Only Concat Text accepts multiple selected outputs at the same input. */
 export function selectionConnectionChoices(nodes: AppNode[], sourceIds: string[], edges: Edge[] = []): SelectionChoice[] {
   if (sourceIds.length < 2) return [];
   const byId = new Map(nodes.map(node => [node.id, node]));
@@ -42,7 +43,7 @@ export function selectionConnectionChoices(nodes: AppNode[], sourceIds: string[]
     const links: SourceLink[] = [];
     for (const source of sources) {
       const choice = source.choices.find(item => item.itemId === first.itemId);
-      const slot = choice && targetSlots(choice).find(handle => !occupied.has(handle));
+      const slot = choice && targetSlots(choice).find(handle => choice.itemId === 'concat-text' || !occupied.has(handle));
       if (!slot) break;
       occupied.add(slot);
       links.push({ source: source.id, sourceHandle: source.handleId, targetHandle: slot });
@@ -54,7 +55,16 @@ export function selectionConnectionChoices(nodes: AppNode[], sourceIds: string[]
 
 /** New nodes use a top-center origin. Place their left midpoint on the loose wire
  * endpoint after the first usable reference has determined the rendered size. */
-export function selectionTargetSize(node: AppNode, sources: AppNode[]) {
+export function selectionTargetSize(node: AppNode, sources: AppNode[], nodes: AppNode[], edges: Edge[]) {
+  if (node.type === 'concat-text') {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const count = routedEdges(edges).filter(edge => {
+      if (edge.target !== node.id) return false;
+      const source = byId.get(edge.source);
+      return source && isCanvasTextNode(source) && textOutputValue(source.data).trim();
+    }).length;
+    return { width: canvasImageBaseSize, height: actionHeight(count) };
+  }
   if (node.type === 'overlay-image') return { width: canvasImageBaseSize, height: overlayHeight };
   if (isCanvasImageNode(node)) return canvasImageSize(composerAspectRatio(node.data));
   if (isVideoComposerNode(node)) {

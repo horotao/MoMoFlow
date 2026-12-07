@@ -10,7 +10,7 @@ import { routedEdges } from '../../router.ts';
 import { selectTextResult, textGenerationInput, textOutputValue } from '../../textGeneration.ts';
 import { isCanvasTextNode, type AppNode } from '../../types.ts';
 import { generationNodes } from '../../selectionGeneration.ts';
-import { planSplit, splitTargets, upgradeTightColumn } from './results.ts';
+import { planTextResults, textTargets, upgradeTightColumn } from '../shared/textResults.ts';
 import { splitCharacterCount, splitControls, splitDefaults, splitSettings, splitText, visibleSplitKeys } from './settings.ts';
 
 test('Split Text exposes only the active mode field and keeps the FLORA defaults and limits', () => {
@@ -92,7 +92,7 @@ test('text and routed text connect, image and batch do not, and result wires sur
   const incoming = { ...input, source: router.id, sourceHandle: 'out' };
   assert.ok(canConnect(incoming, nodes, [relay]));
   assert.equal(routedEdges([relay, incoming])[1].source, text.id);
-  const plan = planSplit(action.id, 'Split Text', ['A', 'B'], [], () => undefined, box, () => false)!;
+  const plan = planTextResults(action.id, 'Split Text', ['A', 'B'], [], () => undefined, box, () => false)!;
   const graph = workflowSnapshot({ nodes: plan.apply(nodes), edges: [input, ...plan.wires], colorMode: 'dark', viewport: { x: 0, y: 0, zoom: 1 } });
   for (const extra of [[], [{ id: 'old', type: 'text', position: box, data: { text: '' } } as AppNode]]) {
     const restored = migrateLegacyImageGraph([...graph.nodes, ...extra], graph.edges);
@@ -102,7 +102,7 @@ test('text and routed text connect, image and batch do not, and result wires sur
 });
 
 test('reruns preserve independent editable results, history and downstream wires across missing slots and shorter output', () => {
-  const first = planSplit('s', 'Split Text', ['A', 'B', 'C'], [], () => undefined, box, rect => rect.y < 400)!;
+  const first = planTextResults('s', 'Split Text', ['A', 'B', 'C'], [], () => undefined, box, rect => rect.y < 400)!;
   const nodes = first.apply([]).filter(isCanvasTextNode);
   assert.equal(new Set(nodes.map(n => n.position.y)).size, 3);
   assert.ok(nodes.every(n => n.position.y >= 400));
@@ -111,7 +111,7 @@ test('reruns preserve independent editable results, history and downstream wires
   a.data.textComposer.prompt = '保留提示词';
   const get = (id: string) => nodes.find(n => n.id === id);
   const edges = [first.wires[0], first.wires[2]];
-  const second = planSplit('s', 'Split Text', ['新', ''], edges, get, box, () => false)!;
+  const second = planTextResults('s', 'Split Text', ['新', ''], edges, get, box, () => false)!;
   const next = second.apply(nodes).filter(isCanvasTextNode);
   assert.deepEqual(second.wires, []);
   assert.deepEqual(next.map(n => textOutputValue(n.data)), ['新', 'B', 'C']);
@@ -123,25 +123,25 @@ test('reruns preserve independent editable results, history and downstream wires
   const consumer = createLibraryNode('text', box);
   assert.equal(textGenerationInput(consumer.id, [...next, consumer], [{ id: 'feed', source: a.id, sourceHandle: 'text', target: consumer.id, targetHandle: 'text' }]).prompt, '新');
   c.data.locked = true;
-  assert.equal(planSplit('s', 'Split Text', ['x', 'y', 'z'], edges, get, box, () => false), undefined);
+  assert.equal(planTextResults('s', 'Split Text', ['x', 'y', 'z'], edges, get, box, () => false), undefined);
 });
 
 test('empty preview slots preserve indices without creating blank cards or gaps', () => {
   const parts = splitText(',A,  ,,C,', { skipEmpty: false });
   assert.deepEqual(parts, ['', 'A', '', '', 'C', '']);
-  const plan = planSplit('s', 'Split Text', parts, [], () => undefined, box, () => false)!;
+  const plan = planTextResults('s', 'Split Text', parts, [], () => undefined, box, () => false)!;
   assert.deepEqual(plan.wires.map(w => w.data?.partIndex), [1, 4]);
   assert.deepEqual(plan.apply([]).filter(isCanvasTextNode).map(n => [n.data.text, n.position.y]),
     [['A', -240.5], ['C', 207.5]]);
-  const compact = planSplit('s', 'Split Text', splitText('A,,C', {}), [], () => undefined, box, () => false)!;
+  const compact = planTextResults('s', 'Split Text', splitText('A,,C', {}), [], () => undefined, box, () => false)!;
   assert.deepEqual(compact.wires.map(w => w.data?.partIndex), [0, 1]);
 });
 
 test('filling then clearing a slot preserves its result, history, wire and downstream value', () => {
-  const first = planSplit('s', 'Split Text', ['A', '', 'C'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', 'Split Text', ['A', '', 'C'], [], () => undefined, box, () => false)!;
   const pair = first.apply([]);
   assert.deepEqual(first.wires.map(w => w.data?.partIndex), [0, 2]);
-  const fill = planSplit('s', 'Split Text', ['A', 'B', 'C'], first.wires, id => pair.find(n => n.id === id), box, () => false)!;
+  const fill = planTextResults('s', 'Split Text', ['A', 'B', 'C'], first.wires, id => pair.find(n => n.id === id), box, () => false)!;
   assert.deepEqual(fill.wires.map(w => w.data?.partIndex), [1]);
   const three = fill.apply(pair).filter(isCanvasTextNode).sort((a, b) => a.position.y - b.position.y);
   assert.deepEqual(three.map(n => n.data.text), ['A', 'B', 'C']);
@@ -149,7 +149,7 @@ test('filling then clearing a slot preserves its result, history, wire and downs
   const consumer = createLibraryNode('text', box);
   const edges = [...first.wires, ...fill.wires, { id: 'feed', source: middle.id, sourceHandle: 'text', target: consumer.id, targetHandle: 'text' }];
   const get = (id: string) => three.find(n => n.id === id);
-  const clear = planSplit('s', 'Split Text', ['X', '', 'Z'], edges, get, box, () => false)!;
+  const clear = planTextResults('s', 'Split Text', ['X', '', 'Z'], edges, get, box, () => false)!;
   const next = clear.apply(three).filter(isCanvasTextNode);
   assert.deepEqual(clear.wires, []);
   assert.deepEqual(next.map(n => n.data.text), ['X', 'B', 'Z']);
@@ -158,9 +158,9 @@ test('filling then clearing a slot preserves its result, history, wire and downs
 });
 
 test('all-empty runs leave the graph untouched, including existing results', () => {
-  const first = planSplit('s', 'Split Text', ['A'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', 'Split Text', ['A'], [], () => undefined, box, () => false)!;
   for (const nodes of [[], first.apply([])]) {
-    const empty = planSplit('s', 'Split Text', ['', '', ''], nodes.length ? first.wires : [],
+    const empty = planTextResults('s', 'Split Text', ['', '', ''], nodes.length ? first.wires : [],
       id => nodes.find(n => n.id === id), box, () => false)!;
     assert.deepEqual(empty.wires, []);
     assert.deepEqual(empty.apply(nodes), nodes);
@@ -169,7 +169,7 @@ test('all-empty runs leave the graph untouched, including existing results', () 
 
 test('a copied result is independent unless its Split Text action is copied with it', () => {
   const action = createLibraryNode('split-text', box);
-  const plan = planSplit(action.id, 'Split Text', ['正文'], [], () => undefined, box, () => false)!;
+  const plan = planTextResults(action.id, 'Split Text', ['正文'], [], () => undefined, box, () => false)!;
   const nodes = plan.apply([action]);
   const target = plan.wires[0].target;
   assert.deepEqual(duplicateNodes(nodes, plan.wires, [target]).edges, []);
@@ -180,7 +180,7 @@ test('a copied result is independent unless its Split Text action is copied with
 });
 
 test('split outputs form a centred column, expose only text output and never run a model', () => {
-  const first = planSplit('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
   const results = first.apply([]).filter(isCanvasTextNode);
   assert.deepEqual(results.map(node => node.data.label), ['Text: 故事', 'Text 1: 故事']);
   assert.deepEqual(results.map(node => node.position), [{ x: 832, y: -240.5 }, { x: 832, y: 207.5 }]);
@@ -194,10 +194,10 @@ test('split outputs form a centred column, expose only text output and never run
 });
 
 test('rerunning an empty slot keeps its edited value and recentres the expanded column', () => {
-  const first = planSplit('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
   const nodes = first.apply([]).filter(isCanvasTextNode);
   const get = (id: string) => nodes.find(node => node.id === id);
-  const next = planSplit('s', '故事', ['', '更新', '三'], first.wires, get, box, () => false)!;
+  const next = planTextResults('s', '故事', ['', '更新', '三'], first.wires, get, box, () => false)!;
   const updated = next.apply(nodes).filter(isCanvasTextNode);
   assert.equal(updated[0].data.textHistory, nodes[0].data.textHistory);
   assert.deepEqual(updated.map(node => node.position.y), [-464.5, -16.5, 431.5]);
@@ -207,7 +207,7 @@ test('rerunning an empty slot keeps its edited value and recentres the expanded 
 });
 
 test('restore plain legacy split results without hiding existing composer work', () => {
-  const first = planSplit('s', '故事', ['一', '二', '三'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['一', '二', '三'], [], () => undefined, box, () => false)!;
   const nodes = first.apply([]).filter(isCanvasTextNode);
   for (const node of nodes) delete node.data.textSource;
   nodes[1].data.textComposer.prompt = '保留';
@@ -218,7 +218,7 @@ test('restore plain legacy split results without hiding existing composer work',
 
 test('single, odd and even columns centre their full height including the 64px gaps', () => {
   for (const count of [1, 2, 3, 12]) {
-    const plan = planSplit('s', '故事', Array(count).fill('段'), [], () => undefined, box, () => false)!;
+    const plan = planTextResults('s', '故事', Array(count).fill('段'), [], () => undefined, box, () => false)!;
     const nodes = plan.apply([]);
     assert.equal((nodes[0].position.y + nodes[count - 1].position.y + 384) / 2, box.height / 2);
     for (let i = 1; i < count; i++) assert.equal(nodes[i].position.y - nodes[i - 1].position.y - 384, 64);
@@ -226,10 +226,10 @@ test('single, odd and even columns centre their full height including the 64px g
 });
 
 test('only untouched tight legacy columns are spaced on opening, without rewriting their text', () => {
-  const first = planSplit('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
   const nodes = first.apply([]);
   const get = (id: string) => nodes.find(node => node.id === id);
-  const targets = splitTargets('s', first.wires);
+  const targets = textTargets('s', first.wires);
   for (const node of nodes.filter(isCanvasTextNode)) delete node.data.splitAutoOffsetY;
   nodes[0].position.y = -176.5;
   nodes[1].position.y = 207.5;
@@ -243,12 +243,12 @@ test('only untouched tight legacy columns are spaced on opening, without rewriti
 });
 
 test('adding to a manually arranged column preserves positions and clears the last card and title', () => {
-  const first = planSplit('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['一', '二'], [], () => undefined, box, () => false)!;
   const nodes = first.apply([]);
   nodes[1].position.y += 100;
   const get = (id: string) => nodes.find(node => node.id === id);
   const bottom = nodes[1].position.y + 384;
-  const plan = planSplit('s', '故事', ['甲', '乙', '丙'], first.wires, get, box, rect => rect.y < bottom)!;
+  const plan = planTextResults('s', '故事', ['甲', '乙', '丙'], first.wires, get, box, rect => rect.y < bottom)!;
   const next = plan.apply(nodes);
   assert.deepEqual(next.slice(0, 2).map(n => n.position), nodes.map(n => n.position));
   assert.equal(next[2].position.y, bottom + 64);
@@ -257,32 +257,32 @@ test('adding to a manually arranged column preserves positions and clears the la
 test('missing first or middle outputs refill in order, centred with retained slots and stable wires', () => {
   for (const legacy of [false, true]) {
     for (const removed of [0, 1]) {
-      const first = planSplit('s', '故事', ['A', 'B', 'C'], [], () => undefined, box, () => false)!;
+      const first = planTextResults('s', '故事', ['A', 'B', 'C'], [], () => undefined, box, () => false)!;
       const nodes = first.apply([]).filter(isCanvasTextNode).filter((_, i) => i !== removed);
       if (legacy) for (const node of nodes) delete node.data.splitAutoOffsetY;
       const wires = first.wires.filter((_, i) => i !== removed);
       const parts = removed === 0 ? ['甲', '乙'] : ['甲', '乙', '丙', '丁'];
-      const next = planSplit('s', '故事', parts, wires, id => nodes.find(n => n.id === id), box,
+      const next = planTextResults('s', '故事', parts, wires, id => nodes.find(n => n.id === id), box,
         (rect, moving) => nodes.some(n => !moving.has(n.id) && rect.y < n.position.y + 384 && rect.y + rect.height > n.position.y))!;
       assert.deepEqual(next.wires.map(w => w.data?.partIndex), removed === 0 ? [0] : [1, 3]);
       const ordered = next.apply(nodes).filter(isCanvasTextNode).sort((a, b) => a.position.y - b.position.y);
       assert.deepEqual(ordered.map(n => n.data.text), removed === 0 ? ['甲', '乙', 'C'] : parts);
       assert.deepEqual(ordered.map(n => n.position.y), removed === 0
         ? [-464.5, -16.5, 431.5] : [-688.5, -240.5, 207.5, 655.5]);
-      const slots = splitTargets('s', [...wires, ...next.wires]);
+      const slots = textTargets('s', [...wires, ...next.wires]);
       ordered.forEach((node, i) => assert.equal(slots.get(i), node.id));
     }
   }
 });
 
 test('sparse retained slots compact without renumbering and expand again after obstacle avoidance', () => {
-  const first = planSplit('s', '故事', ['A', 'B', 'C', 'D'], [], () => undefined, box, () => false)!;
+  const first = planTextResults('s', '故事', ['A', 'B', 'C', 'D'], [], () => undefined, box, () => false)!;
   const nodes = first.apply([]).filter((_, i) => i !== 1);
   const wires = first.wires.filter((_, i) => i !== 1);
-  const next = planSplit('s', '故事', ['甲'], wires, id => nodes.find(n => n.id === id), box, rect => rect.y < 0)!;
+  const next = planTextResults('s', '故事', ['甲'], wires, id => nodes.find(n => n.id === id), box, rect => rect.y < 0)!;
   const compact = next.apply(nodes);
   assert.deepEqual(compact.map(n => n.position.y), [431.5, 879.5, 1327.5]);
-  const expanded = planSplit('s', '故事', ['一', '二', '三'], wires, id => compact.find(n => n.id === id), box, () => false)!;
+  const expanded = planTextResults('s', '故事', ['一', '二', '三'], wires, id => compact.find(n => n.id === id), box, () => false)!;
   const ordered = expanded.apply(compact).filter(isCanvasTextNode).sort((a, b) => a.position.y - b.position.y);
   assert.deepEqual(ordered.map(n => n.data.text), ['一', '二', '三', 'D']);
   assert.deepEqual(ordered.map(n => n.position.y), [-688.5, -240.5, 207.5, 655.5]);

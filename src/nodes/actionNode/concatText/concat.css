@@ -1,0 +1,21 @@
+.action-preview .concat-text-preview {
+  background: var(--action-preview-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.concat-text-preview i {
+  display: inline-block;
+  height: 1em;
+  vertical-align: var(--action-text-boundary-offset);
+  box-shadow: 0 0 0 var(--action-text-boundary-width) var(--action-text-boundary);
+}
+.concat-input[aria-disabled=false] { cursor: grab; touch-action: none; user-select: none; }
+.concat-input[data-dragging] {
+  position: relative;
+  z-index: 1;
+  cursor: grabbing;
+  opacity: var(--action-input-drag-opacity);
+}
+@media (prefers-reduced-motion: reduce) {
+  .concat-input { transition: none !important; }
+}

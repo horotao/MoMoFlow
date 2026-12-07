@@ -1,6 +1,6 @@
-import { actionInputs, isImageActionType, isCanvasBatch } from '../nodes/types.ts';
+import { actionInputs, isTextActionType, isImageActionType, isCanvasBatch } from '../nodes/types.ts';
 import type { Edge } from '@xyflow/react';
-import { isActionResultWire, isSplitResultWire } from '../nodes/actionNode/shared/result.ts';
+import { isActionResultWire, isTextResultWire } from '../nodes/actionNode/shared/result.ts';
 import { createsImageCycle, isAudioInputWire, isVideoInputWire, isImageWire, isCanvasWire } from '../nodes/connectionRules.ts';
 import { migrateFileAnnotations } from '../nodes/annotationMigration.ts';
 import { activeFileAsset, orderedAssets } from '../nodes/fileCollection.ts';
@@ -13,7 +13,7 @@ import { isCanvasAction, type CanvasAction, isCanvasExport, isCanvasGroup, isCan
 
 function validResult(edge: Edge, source?: AppNode, target?: AppNode) {
   if (!source || !target) return false;
-  return isSplitResultWire(edge) ? source.type === 'split-text' && isCanvasTextNode(target)
+  return isTextResultWire(edge) ? isTextActionType(source.type) && isCanvasTextNode(target)
     : isActionResultWire(edge) && isImageActionType(source.type) && isImportedCanvasImage(target);
 }
 
@@ -74,7 +74,7 @@ function modelData(node: ImageGeneratorNode, prompt: string): CanvasImage['data'
 // authored prompts, model results or incoming references of their own.
 function restoreSplitResults(nodes: AppNode[], edges: Edge[]) {
   if (!nodes.some(node => isCanvasTextNode(node) && !node.data.textSource && node.data.textHistory?.[0]?.model === 'split-text')) return nodes;
-  const inputs = new Set(edges.filter(edge => !isSplitResultWire(edge)).map(edge => edge.target));
+  const inputs = new Set(edges.filter(edge => !isTextResultWire(edge)).map(edge => edge.target));
   return nodes.map(node => {
     if (!isCanvasTextNode(node) || node.data.textSource || node.data.textComposer.prompt || inputs.has(node.id)
       || !node.data.textHistory?.length || !node.data.textHistory.every(item => item.model === 'split-text')) return node;
@@ -158,8 +158,8 @@ export function migrateLegacyImageGraph(savedNodes: AppNode[], edges: Edge[], ha
       && (validResult(edge, source, target)
         || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && actionInputs(target.type).includes(edge.targetHandle ?? '') || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)
         || isCanvasTextNode(source) && edge.sourceHandle === 'text'
-          && ((isCanvasTextNode(target) || target.type === 'split-text') && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
-      if (!wires.some(item => item.target === edge.target && (item.source === edge.source || item.targetHandle === edge.targetHandle)) && !createsImageCycle(edge, wires)) wires.push(edge);
+          && ((isCanvasTextNode(target) || isTextActionType(target.type)) && edge.targetHandle === 'text' || isCanvasImageNode(target) && !isImportedCanvasImage(target) && edge.targetHandle === 'prompt'))) {
+      if (!wires.some(item => item.target === edge.target && (item.source === edge.source || (target.type !== 'concat-text' && item.targetHandle === edge.targetHandle))) && !createsImageCycle(edge, wires)) wires.push(edge);
       continue;
     }
     if (!source || !target || !converted.has(source.id) || !converted.has(target.id) || !isImageGeneratorNode(target)) continue;

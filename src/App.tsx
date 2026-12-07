@@ -279,7 +279,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const style = document.createElement('style');
     const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
     style.textContent = `${scope} :is(
-      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .action-close, .grade-toolbar,
+      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .action-close, .concat-input, .grade-toolbar,
       .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
     ) {}
     ${scope} .canvas-image-node .image-node-toolbar-bridge {}`;
@@ -332,9 +332,11 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     if (!canvasRef.current?.dataset.actionFocus) setViewport(next);
   }, []);
   const onConnect: OnConnect = useCallback(connection => {
-    if (connectionCancelled.current || !withinConnectionRadius(connection) || !canConnect(connection, getNodes(), getEdges())) return;
-    const previous = getEdges();
-    const next = addEdge(connection, withoutReplacedInput(connection, previous));
+    if (connectionCancelled.current || !withinConnectionRadius(connection)) return;
+    const nodes = getNodes(), previous = getEdges();
+    if (!canConnect(connection, nodes, previous)) return;
+    const target = nodes.find(node => node.id === connection.target);
+    const next = addEdge(connection, withoutReplacedInput(connection, previous, target?.type));
     setNodes(current => connectImageReferenceRatio(pruneChangedInputMentions(current, previous, next), previous, next, connection.target));
     setEdges(next);
   }, [connectionCancelled, withinConnectionRadius, getNodes, getEdges, setNodes, setEdges]);
@@ -394,7 +396,9 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       }
       created.push(node);
     }
-    const retainedEdges = pending?.direction === 'target' ? withoutReplacedInput(connections[0], currentEdges) : currentEdges;
+    const retainedEdges = pending?.direction === 'target'
+      ? withoutReplacedInput(connections[0], currentEdges, currentNodes.find(node => node.id === pending.nodeId)?.type)
+      : currentEdges;
     const nextEdges = [...retainedEdges, ...connections];
     setNodes(current => {
       let next = [...pruneChangedInputMentions(current, currentEdges, nextEdges).map(node => ({ ...node, selected: false })), ...created];
@@ -404,7 +408,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         next = next.map(node => {
           const drop = dropPoints.get(node.id);
           if (!drop) return node;
-          const size = selectionTargetSize(node, sources);
+          const size = selectionTargetSize(node, sources, next, nextEdges);
           return { ...node, position: { x: drop.x + size.width / 2, y: drop.y - size.height / 2 } };
         });
       }

@@ -1,4 +1,4 @@
-import { SplitTextResult } from './actionNode/splitText/SplitTextResult';
+import { TextActionResult } from './actionNode/shared/TextActionResult';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
 import { assetResources } from './assetResources';
@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 import { Handle, NodeResizer, Position, useEdges, useNodesData, useReactFlow, useStore, useStoreApi, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { canvasTextMaxSize, canvasTextMinSize, canvasTextSize } from './canvasImageGeometry';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
+import { syncScrollFade, useScrollFade } from '../components/ui/useScrollFade';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { ImagePromptToolbar } from '../components/image-prompt-node/ImagePromptToolbar';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
@@ -21,7 +22,7 @@ import { TextModelPicker } from '../components/image-prompt-node/TextModelPicker
 import { usePublishNodeGeneration, usePublishVisibleText } from './visibleCanvasText';
 import { textInputReferences, textReferenceEdges } from './textReferences';
 import { prepareTextRequest, runTextBatch, type TextBatchItem } from './textGenerationClient';
-import { splitHandles } from './actionNode/shared/result';
+import { textResultHandles } from './actionNode/shared/result';
 import { deepSeekFlashModel, completeTextBatchResult, editTextResult, selectTextResult, textGenerationInput, textHistory, textModelSelection } from './textGeneration';
 import { textModelDisplay } from '../components/image-prompt-node/textModels';
 import { imageInputHandles, isImageInputHandle } from './connectionRules';
@@ -49,8 +50,8 @@ export function CanvasTextNode(props: NodeProps<CanvasText>) {
     domNode?.focus({ preventScroll: true });
   }, [id, store]);
   return <div className="canvas-image-mount canvas-text-mount" style={canvasTextSize(width, height)}>
-    <Handle type="target" position={Position.Left} id={splitHandles.targetHandle} isConnectable={false} className="action-result-anchor" />
-    {data.textSource === 'split' ? <SplitTextResult {...props} /> : <TextComposerNode {...props} resizing={resizing} />}
+    <Handle type="target" position={Position.Left} id={textResultHandles.targetHandle} isConnectable={false} className="action-result-anchor" />
+    {data.textSource ? <TextActionResult {...props} /> : <TextComposerNode {...props} resizing={resizing} />}
     {!data.locked && (resizing || (canResize && !dragging)) && <div className="canvas-text-resize-frame nopan nokey" aria-hidden="true">
       <NodeResizer nodeId={id} minWidth={canvasTextMinSize} minHeight={canvasTextMinSize}
         maxWidth={canvasTextMaxSize} maxHeight={canvasTextMaxSize} autoScale={false} onResizeStart={startResize}
@@ -101,20 +102,18 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
   const connectable = isConnectable && !data.locked;
   useLayoutEffect(() => { internals(id); }, [id, internals, connectedText, references.length, available, size.width, size.height]);
   useEffect(() => () => { request.current?.abort(); clearTimeout(revealTimer.current); }, []);
-  const syncOutputTopFade = (el: HTMLDivElement | null) => {
-    el?.toggleAttribute('data-scroll-fade-top', el.scrollTop > 1);
-  };
+  useScrollFade(scroller, item || active ? 'top' : false);
   useLayoutEffect(() => {
     if (showingRun && follow.current && scroller.current) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
-      syncOutputTopFade(scroller.current);
+      syncScrollFade(scroller.current);
     }
   }, [item?.text, showingRun]);
   useLayoutEffect(() => {
     if (showingRun) follow.current = true;
     if (scroller.current) {
       scroller.current.scrollTop = showingRun ? scroller.current.scrollHeight : 0;
-      syncOutputTopFade(scroller.current);
+      syncScrollFade(scroller.current);
     }
   }, [outputId, showingRun]);
   useLayoutEffect(() => {
@@ -306,7 +305,6 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
         viewportProps={{ onScroll: event => {
           const el = event.currentTarget;
           follow.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
-          syncOutputTopFade(el);
         } }}>
         {item?.error ? <div className="text-node-output-source">{item.error}</div>
           : !batch && !data.locked && active

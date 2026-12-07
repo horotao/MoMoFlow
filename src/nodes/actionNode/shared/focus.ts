@@ -1,12 +1,31 @@
-import { useReactFlow, useStoreApi, type Viewport } from '@xyflow/react';
-import { useLayoutEffect, type RefObject } from 'react';
+import { useReactFlow, useStore, useStoreApi, type Viewport } from '@xyflow/react';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { focusMaxZoom, navigatePreview } from './navigation';
 import { hasOpenCanvasOverlay } from '../../../components/modalGuards';
 
 // Reopening during the return animation must preserve the original camera.
 const previous = new WeakMap<HTMLElement, { saved: Viewport; maxZoom: number }>();
 
-export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>, close: () => void) {
+export function useActionPreview({ id, selected, locked, ready, isConnectable }: {
+  id: string; selected: boolean; locked: boolean; ready: boolean; isConnectable: boolean;
+}) {
+  const { setNodes } = useReactFlow();
+  const single = useStore(state => selected && !state.nodes.some(n => n.selected && n.id !== id));
+  const preview = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState(false);
+  const active = editing && single && ready && !locked;
+  const close = useCallback(() => setEditing(false), []);
+  usePreviewFocus(active, preview, close);
+  useLayoutEffect(() => { if (!active) close(); }, [active, close]);
+  function open() {
+    if (!ready || locked || !isConnectable) return;
+    if (!single) setNodes(nodes => nodes.map(n => ({ ...n, selected: n.id === id })));
+    setEditing(true);
+  }
+  return { id, selected, locked, single, ready, active, preview, open, close };
+}
+
+function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>, close: () => void) {
   const store = useStoreApi();
   const { getViewport, setViewport } = useReactFlow();
   useLayoutEffect(() => {
@@ -63,6 +82,7 @@ export function usePreviewFocus(active: boolean, preview: RefObject<HTMLElement>
       if (
         hasOpenCanvasOverlay() ||
         event.isComposing ||
+        (event.key === 'Escape' && event.target instanceof Element && event.target.closest('[data-action-sortable][data-dragging]')) ||
         (event.target instanceof HTMLInputElement && event.target.type === 'number')
       )
         return;

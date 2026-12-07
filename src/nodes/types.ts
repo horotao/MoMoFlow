@@ -20,7 +20,7 @@ export interface TextCitation { url: string; title: string; startIndex: number; 
 export interface TextGenerationResult {
   id: string; text: string; prompt: string; model: string; responseId: string; createdAt: number; reasoningEffort?: TextReasoningEffort; webSearch?: boolean; citations?: TextCitation[]; usage?: TextUsage; billing?: TextBilling;
 }
-export type TextNode = Node<{ text: string; textSource?: 'split'; splitAutoOffsetY?: number; colorTags?: ColorTag[]; textComposer?: TextComposerData; textGeneration?: { model: string; responseId: string; createdAt: number }; textHistory?: TextGenerationResult[]; activeTextResultId?: string; label?: string; locked?: boolean; content?: JSONContent; variableCount?: number; displayMode?: TextDisplayMode }, 'text'>;
+export type TextNode = Node<{ text: string; textSource?: 'split' | 'concat'; splitAutoOffsetY?: number; colorTags?: ColorTag[]; textComposer?: TextComposerData; textGeneration?: { model: string; responseId: string; createdAt: number }; textHistory?: TextGenerationResult[]; activeTextResultId?: string; label?: string; locked?: boolean; content?: JSONContent; variableCount?: number; displayMode?: TextDisplayMode }, 'text'>;
 export type CanvasText = TextNode & { data: { textComposer: TextComposerData } };
 export const isCanvasTextNode = (node: AppNode): node is CanvasText => node.type === 'text' && 'textComposer' in node.data && Boolean(node.data.textComposer);
 export type FileAsset = {
@@ -84,10 +84,13 @@ export type CanvasBatch = Node<{ label: string; locked?: boolean; uploads?: Batc
 export const isCanvasBatch = (node?: AppNode): node is CanvasBatch => node?.type === 'batch';
 
 export type CanvasSplitText = Node<import('./actionNode/splitText/settings').SplitData, 'split-text'>;
-export type CanvasAction = CanvasImageAction | CanvasSplitText;
-export const isActionType = (type?: string): type is CanvasAction['type'] => type === 'split-text' || isImageActionType(type);
+export type CanvasConcatText = Node<import('./actionNode/concatText/settings').ConcatData, 'concat-text'>;
+export type CanvasTextAction = CanvasSplitText | CanvasConcatText;
+export const isTextActionType = (type?: string): type is CanvasTextAction['type'] => type === 'split-text' || type === 'concat-text';
+export type CanvasAction = CanvasImageAction | CanvasTextAction;
+export const isActionType = (type?: string): type is CanvasAction['type'] => isTextActionType(type) || isImageActionType(type);
 export const isCanvasAction = (node?: AppNode): node is CanvasAction =>
-  (node?.type === 'split-text' && 'settings' in node.data) || isCanvasImageAction(node);
+  (!!node && isTextActionType(node.type) && 'settings' in node.data) || isCanvasImageAction(node);
 export type CanvasImageAction = CanvasBlur | CanvasGrade | CanvasTint | CanvasShader | CanvasFilter | CanvasOverlay;
 export type CanvasOverlay = Node<import('./actionNode/overlayImage/settings').OverlayData, 'overlay-image'>;
 export const actionInputs = (type?: string) => type === 'overlay-image' ? ['image-0', 'image-1'] : ['image-0'];

@@ -2,13 +2,14 @@ import { Handle, Position, useReactFlow, useStore, type NodeProps } from '@xyflo
 import { useLayoutEffect, useRef } from 'react';
 import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
 import { ImagePromptNode } from '../../../components/image-prompt-node/ImagePromptNode';
+import { useScrollFade } from '../../../components/ui/useScrollFade';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { completeTextResult, editTextResult, selectTextResult } from '../../textGeneration';
 import { isCanvasTextNode, type AppNode, type CanvasText } from '../../types';
 import { usePublishVisibleText } from '../../visibleCanvasText';
-import { splitResult } from './results';
+import { localTextResult } from './textResults';
 
-export function SplitTextResult({ id, data, selected, isConnectable, deletable }: NodeProps<CanvasText>) {
+export function TextActionResult({ id, data, selected, isConnectable, deletable }: NodeProps<CanvasText>) {
   const { setNodes, updateNodeData } = useReactFlow<AppNode>();
   const connected = useStore(state => state.edges.some(edge => edge.source === id));
   const locked = !!data.locked || !deletable;
@@ -20,24 +21,7 @@ export function SplitTextResult({ id, data, selected, isConnectable, deletable }
   useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [data.activeTextResultId]);
-  useLayoutEffect(() => {
-    const area = viewport.current;
-    if (!area) return;
-    const syncEdges = () => {
-      const { scrollTop, scrollHeight, clientHeight } = area;
-      area.toggleAttribute('data-scroll-fade-top', scrollTop > 1);
-      area.toggleAttribute('data-scroll-fade-bottom', scrollHeight - clientHeight - scrollTop > 1);
-    };
-    syncEdges();
-    const observer = new ResizeObserver(syncEdges);
-    observer.observe(area);
-    if (area.firstElementChild) observer.observe(area.firstElementChild);
-    area.addEventListener('scroll', syncEdges, { passive: true });
-    return () => {
-      observer.disconnect();
-      area.removeEventListener('scroll', syncEdges);
-    };
-  }, []);
+  useScrollFade(viewport, 'both');
 
   return <ImagePromptNode kind="text" assetKind="text" toolbar={null}
     title={data.label || 'Text'} locked={locked} selected={selected}
@@ -53,13 +37,13 @@ export function SplitTextResult({ id, data, selected, isConnectable, deletable }
     textResult={<ScrollArea className="split-result-area nodrag nopan nowheel" viewportRef={viewport}
       viewportClassName="split-result-viewport" onWheel={event => event.stopPropagation()}>
       <textarea className="split-text-result nokey"
-        aria-label="分离结果" placeholder="输入文本…" readOnly={locked} value={data.text}
+        aria-label={data.textSource === 'concat' ? '拼接结果' : '分离结果'} placeholder="输入文本…" readOnly={locked} value={data.text}
         onChange={event => {
           const text = event.target.value;
           updateNodeData(id, node => {
             if (!isCanvasTextNode(node) || node.data.locked) return {};
             const active = node.data.activeTextResultId;
-            return active ? editTextResult(node.data, active, text) : completeTextResult(node.data, splitResult(text));
+            return active ? editTextResult(node.data, active, text) : completeTextResult(node.data, localTextResult(text, node.data.textSource ?? 'split'));
           });
         }} />
     </ScrollArea>}

@@ -34,7 +34,7 @@ export function TextInspector() {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') event.stopPropagation();
     }}>
     <TextInformation key={selectedId} nodeId={selectedId} data={data} result={result} />
-    {data.textSource !== 'split' && <TextGenerationOptions key={`options-${selectedId}`} nodeId={selectedId} data={data} />}
+    {!data.textSource && <TextGenerationOptions key={`options-${selectedId}`} nodeId={selectedId} data={data} />}
   </aside>;
 }
 
@@ -47,10 +47,10 @@ function TextInformation({ nodeId, data, result }: { nodeId: string; data: Canva
   const billing = snapshot?.model === result?.model ? snapshot : undefined;
   const billDescription = textBillingDescription(billing);
   const text = result?.text ?? '';
-  const count = useMemo(() => data.textSource === 'split' ? splitCharacterCount(text) : text.length, [data.textSource, text]);
+  const count = useMemo(() => data.textSource ? splitCharacterCount(text) : text.length, [data.textSource, text]);
   const details = result ? [['字符数', String(count)],
     ['创建时间', result.createdAt > 0 ? imageDateLabel(result.createdAt) : '—']] : [];
-  const rows = result && data.textSource !== 'split' ? [
+  const rows = result && !data.textSource ? [
     ['模型', textModels.find(model => model.id === result.model)?.name ?? result.model],
     ...details,
     ['本次花费', textCostLabel(billing?.totalUsd)], ['创建者', '—'],

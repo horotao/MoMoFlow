@@ -308,9 +308,17 @@
 .action-controls fieldset > :first-child {
   margin-top: max(0px, calc(var(--action-first-label-center) - var(--action-label-box-height) / 2));
 }
-.action-choice, .action-color, .action-toggle {
+.action-choice, .action-color {
   --action-label-box-height: var(--action-single-row-height);
-  min-height: var(--action-single-row-height);
+  min-height: var(--action-label-box-height);
+}
+.action-toggle {
+  --action-label-box-height: var(--action-compact-toggle-height);
+  min-height: var(--action-label-box-height);
+}
+.action-controls :is(.action-string-field, .action-range) + .action-toggle,
+.action-controls .action-toggle + .action-range {
+  margin-top: var(--action-compact-toggle-gap);
 }
 .action-choice, .action-color, .action-toggle, .action-range label {
   display: flex; justify-content: space-between; align-items: center; gap: var(--action-control-gap);
@@ -502,15 +510,24 @@
 .action-point label { flex: 1; min-width: 0; }
 .action-point .action-number { flex: 1; }
 
-.action-choice .action-string {
+.action-string-field {
+  --action-label-box-height: var(--action-stacked-label-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--action-control-gap);
+  line-height: var(--action-label-box-height);
+}
+.action-string-field + .action-string-field { margin-top: var(--action-panel-padding); }
+.action-string {
   min-width: 0;
-  width: 50%;
-  padding: var(--action-control-gap);
-  background: transparent;
-  border: 1px solid var(--action-outline);
-  border-radius: var(--action-value-focus-radius);
-  color: var(--action-select-text);
-  font: inherit;
-  text-align: right;
+  width: 100%;
+  height: var(--action-string-height);
+  padding: 0 var(--action-panel-padding);
+  border: 0;
+  border-radius: var(--action-string-radius);
+  background: var(--action-row-highlight);
+  color: var(--action-text);
+  font-size: var(--action-value-size);
+  font-weight: var(--action-value-weight);
 }
 .action-string:focus { outline: var(--action-value-focus-width) solid var(--action-value-focus-color); }

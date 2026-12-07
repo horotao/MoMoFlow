@@ -1,3 +1,6 @@
+import { graphemes } from '../shared/graphemes.ts';
+import { decodeTextEscapes } from '../shared/textEscapes.ts';
+
 const modes = {
   separator: '按分隔符', paragraph: '按段落', bullets: '按列表项', lines: '按行数', charCount: '按字符数',
 };
@@ -42,12 +45,6 @@ export function splitSettings(raw: Partial<Settings>): Settings {
 }
 
 const normalizeLines = (text: string) => text.replace(/\r\n?/g, '\n');
-let segmenter: Intl.Segmenter | undefined;
-function graphemes(text: string) {
-  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  return segmenter.segment(text);
-}
-
 export function splitCharacterCount(text: string) {
   let count = 0;
   const segments = graphemes(text)[Symbol.iterator]();
@@ -59,8 +56,7 @@ export function splitCharacterCount(text: string) {
 function* segments(text: string, settings: Settings) {
   switch (settings.splitMode) {
     case 'separator': {
-      const delimiter = normalizeLines(settings.separator.replace(/\\([nrt\\])/g, (_, c: string) =>
-        c === 'n' ? '\n' : c === 'r' ? '\r' : c === 't' ? '\t' : '\\'));
+      const delimiter = normalizeLines(decodeTextEscapes(settings.separator));
       if (!delimiter) { yield text; return; }
       let start = 0;
       for (let end = text.indexOf(delimiter); end >= 0; end = text.indexOf(delimiter, start)) {

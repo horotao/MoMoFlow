@@ -1,11 +1,47 @@
-import { useReactFlow } from '@xyflow/react';
-import { ArrowRight, LoaderCircle, type LucideIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { Handle, Position, useReactFlow } from '@xyflow/react';
+import { ArrowRight, LoaderCircle, MousePointerClick, X, type LucideIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { ImageNodeTitle } from '../../../components/image-prompt-node/ImageNodeTitle';
 import { canvasRunSelectionEvent } from '../../selectionGeneration';
 import type { AppNode } from '../../types';
+import type { useActionPreview } from './focus';
+import { cardGeometry } from './geometry';
 
-export function ActionHeading({ id, icon: Icon, label, single, locked, count }: {
+export function ActionCard({
+  node, interaction, icon, label, count, connected, previewLabel, showHint = true,
+  inputs, run, ports, sourceHandle, children, extras,
+}: {
+  node: RefObject<HTMLElement>; interaction: ReturnType<typeof useActionPreview>;
+  icon: LucideIcon; label: string; count: number; connected: boolean; previewLabel?: string; showHint?: boolean;
+  inputs: ReactNode; run: ReactNode; ports: ReactNode;
+  sourceHandle: string; children: ReactNode; extras?: ReactNode;
+}) {
+  const { id, selected, locked, single, active, ready, preview, open, close } = interaction;
+  return <section style={cardGeometry} ref={node}
+    className={'image-node action-node' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '')}
+    data-editing={active || undefined}>
+    <ActionHeading id={id} icon={icon} label={label} count={count} single={single} locked={locked} />
+    {active && <button className="action-close nodrag nopan" type="button" onClick={close}><X />关闭<kbd>esc</kbd></button>}
+    <div className="action-card" data-unconnected={!connected || undefined}>
+      <div className={'action-preview' + (active ? ' nodrag nopan nowheel' : '')} ref={preview}
+        tabIndex={ready && !locked ? 0 : -1} aria-label={previewLabel}
+        onDoubleClick={event => { event.stopPropagation(); open(); }}
+        onKeyDown={event => { if (event.key === 'Enter' && !active) { event.stopPropagation(); open(); } }}>
+        {children}
+        {ready && showHint && !active && !locked && <div className="action-hint">
+          <span><MousePointerClick /></span><span>双击进行交互</span>
+        </div>}
+      </div>
+      <div className="action-inputs">输入{inputs}</div>
+      {run}
+    </div>
+    <div className="image-node-ports"><div className="image-node-inputs">{ports}</div></div>
+    <Handle type="source" position={Position.Right} id={sourceHandle} isConnectable={false} className="action-result-anchor" />
+    {extras}
+  </section>;
+}
+
+function ActionHeading({ id, icon: Icon, label, single, locked, count }: {
   id: string; icon: LucideIcon; label: string; single: boolean; locked: boolean; count: number;
 }) {
   const { updateNodeData } = useReactFlow<AppNode>();

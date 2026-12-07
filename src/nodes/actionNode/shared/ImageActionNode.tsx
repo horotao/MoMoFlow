@@ -1,14 +1,12 @@
-import { ActionHeading, ActionRun } from './ActionCard';
+import { ActionCard, ActionRun } from './ActionCard';
+import { useActionPreview } from './focus';
 import { createPortal } from 'react-dom';
 import { wireCurve } from '../../../edges/wireGeometry';
 import { useModelTaskStore } from '../../../components/useModelTasks';
 import { syncImageReferenceRatios } from '../../imageReferenceRatio';
 import { isActiveTask } from '../../taskQueue';
 import { connectedResult, appendResult, resultBounds, resultHandles } from './result';
-import { cardGeometry } from './geometry';
 import {
-  Handle,
-  Position,
   useEdges,
   useNodesData,
   useReactFlow,
@@ -16,19 +14,16 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import {
-  Check,
   Blend,
   PaintBucket,
   Palette,
   Droplet,
   Image,
   Layers,
-  MousePointerClick,
-  X,
 } from 'lucide-react';
-import { useCallback, useMemo, useLayoutEffect, useRef, useState } from 'react';
+import { useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
-import { InputPortRing } from '../../../components/image-prompt-node/InputPortRing';
+import { ActionInputPort, ActionInputRow } from './ActionInput';
 import { useMagneticPorts } from '../../../components/image-prompt-node/useMagneticPorts';
 import { selectedImageResult } from '../../annotationGraph';
 import { assetResources } from '../../assetResources';
@@ -61,7 +56,6 @@ import { drawOverlay } from '../overlayImage/render';
 import { OverlayPreview } from '../overlayImage/OverlayPreview';
 import { readImage, renderPng } from './image';
 import { BlurPreview } from '../blur/BlurPreview';
-import { usePreviewFocus } from './focus';
 import { startSendMotion, waitForStage } from './sendMotion';
 import { renderResult } from '../blur/render';
 import { defaults, visibleKeys, type Stroke } from '../blur/settings';
@@ -100,7 +94,6 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
   const ports = useMagneticPorts();
   const { updateNodeData, setNodes, setEdges, getEdges, getNode, getNodesBounds, getIntersectingNodes } =
     useReactFlow<AppNode>();
-  const single = useStore((state) => selected && !state.nodes.some((n) => n.selected && n.id !== id));
   const locked = !!data.locked || !deletable;
   const blur = type === 'blur' ? data : undefined;
   const grade = type === 'color-grade' ? data : undefined;
@@ -121,8 +114,8 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
         .map((k) => gradeSettings[k])
         .join(',')
     : filterValues ? filterRenderKey(filterValues) : data.settings;
-  const preview = useRef<HTMLDivElement>(null);
-  const [editing, setEditing] = useState(false);
+  const interaction = useActionPreview({ id, selected, locked, ready, isConnectable });
+  const { active, preview } = interaction;
   const [renderError, report] = useState('');
   // Older assets can lack dimensions. Prefer the decoded input when available.
   const [decoded, setDecoded] = useState<{ url: string; width: number; height: number }>();
@@ -150,12 +143,6 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
   }>();
   const resultLabel = '图片 · ' + data.label;
   const operation = useRef<AbortController>();
-  const close = useCallback(() => setEditing(false), []);
-  const active = editing && ready && single && !locked;
-  usePreviewFocus(active, preview, close);
-  useLayoutEffect(() => {
-    if (!active) close();
-  }, [active, close]);
   useLayoutEffect(() => {
     report('');
     setBusy(false);
@@ -170,11 +157,6 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
     // Browsing a saved version leaves the pending export intact. Editing the images cancels it.
     operation.current?.abort();
   }, [wire?.id, wire?.target, outputLocked, output?.data.results]);
-  function open() {
-    if (!ready || locked || !isConnectable) return;
-    if (!single) setNodes((nodes) => nodes.map((n) => ({ ...n, selected: n.id === id })));
-    setEditing(true);
-  }
   async function run() {
     if (!asset || !ready || locked || sizeError || operation.current) return;
     if (outputLocked) return;
@@ -299,170 +281,32 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
       }
     }
   }
-  return (
-    <section
-      style={cardGeometry}
-      ref={ports.node}
-      className={'image-node action-node' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '')}
-      data-editing={active || undefined}
-    >
-      <ActionHeading id={id} icon={Icon} label={data.label} single={single} locked={locked}
-        count={overlay ? overlayKeys.length : filterValues ? visibleFilterKeys(filterValues.filter).length
-          : shader ? visibleShaderKeys(shaderValues.effect).length : tint ? tintKeys.length
-          : grade ? gradeKeys.length : visibleKeys(settings).length} />
-      {active && (
-        <button className="action-close nodrag nopan" type="button" onClick={close}>
-          <X />
-          关闭<kbd>esc</kbd>
-        </button>
-      )}
-      <div className="action-card" data-unconnected={!incoming || undefined}>
-        <div
-          className={'action-preview' + (active ? ' nodrag nopan nowheel' : '')}
-          ref={preview}
-          tabIndex={ready && !locked ? 0 : -1}
-          aria-label={ready ? action + (overlay ? '，双击或按 Enter 编辑叠加图' : '图片，双击或按 Enter 交互') : undefined}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            open();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !active) {
-              e.stopPropagation();
-              open();
-            }
-          }}
-        >
-          {overlay ? (
-            asset && layer ? (
-              <OverlayPreview
-                key={JSON.stringify([asset.id, asset.url, layer.id, layer.url])}
-                base={asset} layer={layer} settings={overlay} active={active} report={report}
-                change={(next) => updateNodeData(id, { settings: next })}
-              />
-            ) : <p className="action-preview-empty">连接底图和叠加图后即可预览</p>
-          ) : sizeError ? null : asset && filterValues ? (
-            <ImagePreview
-              key={asset.id + asset.url}
-              label={action}
-              asset={asset}
-              settings={filterValues}
-              draw={drawFilter}
-              report={report}
-            />
-          ) : asset && shader ? (
-            <ImagePreview
-              key={asset.id + asset.url}
-              label={action}
-              asset={asset}
-              settings={shaderValues}
-              draw={drawShader}
-              report={report}
-            />
-          ) : asset && tint ? (
-            <ImagePreview
-              key={asset.id + asset.url}
-              label={action}
-              asset={asset}
-              settings={tintSettings}
-              draw={drawTint}
-              report={report}
-              readPixels
-            />
-          ) : asset && grade ? (
-            <GradePreview
-              key={asset.id + asset.url}
-              asset={asset}
-              settings={gradeSettings}
-              scope={grade.scope}
-              locked={locked}
-              report={report}
-              onScope={(scope) => updateNodeData(id, { scope })}
-              hide={() => updateNodeData(id, { settings: { ...grade.settings, showScope: false } })}
-            />
-          ) : asset ? (
-            <BlurPreview
-              key={asset.id + asset.url}
-              asset={asset}
-              settings={settings}
-              strokes={strokes}
-              active={active}
-              report={report}
-              commit={(stroke) =>
-                updateNodeData(id, { paintedAsset: asset.id, strokes: [...strokes, stroke] })
-              }
-            />
-          ) : incoming ? (
-            <Image />
-          ) : (
-            <p className="action-preview-empty">连接图片后即可预览</p>
-          )}
-          {ready && !active && !locked && (
-            <div className="action-hint">
-              <span>
-                <MousePointerClick />
-              </span>
-              <span>双击进行交互</span>
-            </div>
-          )}
-        </div>
-        <div className="action-inputs">
-          输入
-          {inputs.map(({ label, edge, file }) => (
-            <div key={label} className="action-file" data-empty={!edge || undefined}>
-              {file ? (
-                <>
-                  <img src={file.url} alt="" draggable={false}
-                    onLoad={filterValues ? ({ currentTarget: image }) => {
-                      setDecoded({ url: file.url, width: image.naturalWidth, height: image.naturalHeight });
-                    } : undefined}
-                  />
-                  <span title={file.name}>{overlay && label + ' · '}{file.name}</span>
-                  <Check />
-                </>
-              ) : edge ? (
-                <span>{overlay && label + ' · '}等待上游图片</span>
-              ) : (
-                <>
-                  <div className="action-source-icon" aria-hidden="true"><Image /></div>
-                  <span>{label}</span>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-        <ActionRun id={id} action={action} media="图片" busy={busy} fill={fill} run={run}
-          title={outputLocked ? '请先解锁已连接的结果图片' : sizeError}
-          disabled={locked || outputLocked || !ready || !!sizeError} />
-      </div>
-      <div className="image-node-ports">
-        <div className="image-node-inputs">
-          {inputs.map(({ label, edge }, index) => (
-            <button
-              key={label}
-              type="button"
-              ref={index ? ports.secondInput : ports.input}
-              className="image-node-input"
-              data-connection-port="image"
-              data-connected={!!edge}
-              aria-label={action + (overlay ? label : '图片') + '输入'}
-              disabled={!isConnectable || locked}
-            >
-              <span className="image-node-port-label"><Image />{label}</span>
-              <InputPortRing />
-              <Handle type="target" position={Position.Left} id={'image-' + index}
-                isConnectable={isConnectable && !locked} />
-            </button>
-          ))}
-        </div>
-      </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        id={resultHandles.sourceHandle}
-        isConnectable={false}
-        className="action-result-anchor"
-      />
+  const count = overlay ? overlayKeys.length : filterValues ? visibleFilterKeys(filterValues.filter).length
+    : shader ? visibleShaderKeys(shaderValues.effect).length : tint ? tintKeys.length
+    : grade ? gradeKeys.length : visibleKeys(settings).length;
+  const rows = inputs.map(({ label, edge, file }) => (
+    <ActionInputRow key={label} media="image" empty={!edge} waiting={!!edge && !file} checked={!!file} labelTitle={file?.name}
+      thumbnail={file && <img src={file.url} alt="" draggable={false}
+        onLoad={filterValues ? ({ currentTarget: image }) => {
+          setDecoded({ url: file.url, width: image.naturalWidth, height: image.naturalHeight });
+        } : undefined} />}>
+      {edge && overlay && label + ' · '}{file ? file.name : edge ? '等待上游图片' : label}
+    </ActionInputRow>
+  ));
+  return <ActionCard node={ports.node} interaction={interaction} label={data.label} count={count}
+    icon={Icon} connected={!!incoming}
+    previewLabel={ready ? action + (overlay ? '，双击或按 Enter 编辑叠加图' : '图片，双击或按 Enter 交互') : undefined}
+    inputs={rows}
+    run={<ActionRun id={id} action={action} media="图片" busy={busy} fill={fill} run={run}
+      title={outputLocked ? '请先解锁已连接的结果图片' : sizeError}
+      disabled={locked || outputLocked || !ready || !!sizeError} />}
+    ports={inputs.map(({ label, edge }, index) => (
+      <ActionInputPort key={label} media="image" portRef={index ? ports.secondInput : ports.input}
+        label={label} name={action + (overlay ? label : '图片') + '输入'} handle={'image-' + index}
+        connected={!!edge} enabled={isConnectable && !locked} />
+    ))}
+    sourceHandle={resultHandles.sourceHandle}
+    extras={<>
       {refresh &&
         card &&
         wire?.target === refresh &&
@@ -503,6 +347,70 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
           {error}
         </div>
       )}
-    </section>
-  );
+    </>}>
+    {overlay ? (
+      asset && layer ? (
+        <OverlayPreview
+          key={JSON.stringify([asset.id, asset.url, layer.id, layer.url])}
+          base={asset} layer={layer} settings={overlay} active={active} report={report}
+          change={(next) => updateNodeData(id, { settings: next })}
+        />
+      ) : <p className="action-preview-empty">连接底图和叠加图后即可预览</p>
+    ) : sizeError ? null : asset && filterValues ? (
+      <ImagePreview
+        key={asset.id + asset.url}
+        label={action}
+        asset={asset}
+        settings={filterValues}
+        draw={drawFilter}
+        report={report}
+      />
+    ) : asset && shader ? (
+      <ImagePreview
+        key={asset.id + asset.url}
+        label={action}
+        asset={asset}
+        settings={shaderValues}
+        draw={drawShader}
+        report={report}
+      />
+    ) : asset && tint ? (
+      <ImagePreview
+        key={asset.id + asset.url}
+        label={action}
+        asset={asset}
+        settings={tintSettings}
+        draw={drawTint}
+        report={report}
+        readPixels
+      />
+    ) : asset && grade ? (
+      <GradePreview
+        key={asset.id + asset.url}
+        asset={asset}
+        settings={gradeSettings}
+        scope={grade.scope}
+        locked={locked}
+        report={report}
+        onScope={(scope) => updateNodeData(id, { scope })}
+        hide={() => updateNodeData(id, { settings: { ...grade.settings, showScope: false } })}
+      />
+    ) : asset ? (
+      <BlurPreview
+        key={asset.id + asset.url}
+        asset={asset}
+        settings={settings}
+        strokes={strokes}
+        active={active}
+        report={report}
+        commit={(stroke) =>
+          updateNodeData(id, { paintedAsset: asset.id, strokes: [...strokes, stroke] })
+        }
+      />
+    ) : incoming ? (
+      <Image />
+    ) : (
+      <p className="action-preview-empty">连接图片后即可预览</p>
+    )}
+  </ActionCard>;
 }

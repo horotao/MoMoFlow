@@ -12,10 +12,13 @@ const inset = 12,
 const row = 40,
   run = 32,
   footerInset = 16;
+export const resultColumnGap = 256;
+export const resultRowGap = 64;
 export const previewWidth = canvasImageBaseSize - 2 * (inset + border);
 export const previewHeight = previewWidth / aspect;
 export const actionPortY = (2 * border + 3 * inset + previewHeight + label + rowGap + row + run + footerInset) / 2;
-export const overlayHeight = 2 * actionPortY + row + rowGap;
+export const actionHeight = (inputs: number) => 2 * actionPortY + Math.max(0, inputs - 1) * (row + rowGap);
+export const overlayHeight = actionHeight(2);
 export const overlayPortY = (overlayHeight - inputPortSpacing) / 2;
 export const cardGeometry = {
   '--action-port-spacing': inputPortSpacing + 'px',
