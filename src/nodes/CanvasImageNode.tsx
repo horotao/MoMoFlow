@@ -34,6 +34,7 @@ import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
+import { useCanvasImageQuickAction } from './useCanvasImageQuickAction';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import { enhanceImagePrompt } from './imagePromptEnhance';
@@ -162,6 +163,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active);
   const gridSplit = useCanvasImageGridSplit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
+  const addQuickAction = useCanvasImageQuickAction(id, !active || Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
   usePublishVisibleImage(id, active);
@@ -299,6 +301,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !active || replacing || activeTasks.length > 0,
         onDraw: draw.open, drawActive: draw.active,
         onSplitGrid: gridSplit.onSplit,
+        onAddAction: addQuickAction,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting || Boolean(inpaintInput),

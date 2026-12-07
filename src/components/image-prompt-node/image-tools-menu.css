@@ -19,6 +19,7 @@
 .image-node-tools-menu [role=menuitem] { display: flex; align-items: center; gap: 8px; min-height: var(--control-xl); padding: 8px; box-sizing: border-box; border-radius: var(--radius-md); outline: none; cursor: pointer; user-select: none; }
 .image-node-tools-menu [data-highlighted] { background: var(--accent); }
 .image-node-tools-menu [data-disabled] { opacity: .5; cursor: not-allowed; }
+.image-node-tools-menu [role=separator] { height: 1px; margin: 4px; background: var(--border); }
 .image-tools-icon { display: flex; flex: none; align-items: center; justify-content: center; width: var(--control-xs); height: var(--control-xs); border-radius: var(--radius-xs); background: var(--surface-subtle); }
 .image-tools-icon .image-node-icon { width: 14px; height: 14px; }
 .image-tools-sub-chevron { display: flex; margin-left: auto; color: var(--icon-sub); rotate: -90deg; }
@@ -101,3 +102,121 @@
 }
 .image-grid-cells button[aria-disabled=true]:focus-visible { outline-color: var(--muted-foreground); }
 .image-grid-caption { padding-top: 6px; color: var(--muted-foreground); text-align: center; }
+
+[data-radix-popper-content-wrapper]:has(> .image-tools-more-menu) { border-radius: var(--radius-lg); backdrop-filter: blur(var(--blur-md)); }
+.image-tools-more-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, var(--radix-dropdown-menu-content-available-width));
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
+  overflow: hidden;
+  z-index: var(--image-menu-layer, 10000);
+  box-sizing: border-box;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(var(--blur-md));
+  box-shadow: var(--shadow-overlay);
+  color: var(--foreground);
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  font-weight: var(--font-weight-regular);
+}
+.image-tools-more-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 44px;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+.image-tools-more-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+}
+.image-tools-more-search input::placeholder { color: var(--foreground-subtle); opacity: 1; }
+.image-tools-more-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-xs);
+  height: var(--control-xs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.image-tools-more-clear:hover { background: var(--accent); color: var(--foreground); }
+.image-tools-more-scroll-area { flex: 1; min-height: 0; }
+.image-tools-more-scroll { --scroll-fade-size: 24px; padding: 4px; }
+.image-tools-more-scroll:has(~ [data-slot='scroll-area-scrollbar'][data-orientation='vertical'][data-overflow]) { padding-right: 14px; }
+.image-tools-more-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+.image-tools-more-item[data-highlighted] { background: var(--accent); }
+.image-tools-more-item[data-disabled] { opacity: .5; cursor: not-allowed; }
+.image-tools-more-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.image-tools-more-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.image-tools-action-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--muted-foreground);
+  font-size: 8px;
+}
+.image-tools-more-description {
+  overflow: hidden;
+  color: var(--foreground-subtle);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  white-space: nowrap;
+}
+.image-tools-more-description-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.image-tools-more-item:hover .image-tools-more-description-text { overflow: visible; }
+.image-tools-more-empty {
+  padding: 20px 12px;
+  color: var(--foreground-subtle);
+  text-align: center;
+}

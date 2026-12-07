@@ -7,6 +7,7 @@ import { downloadAsset } from './fileMedia';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
+import { useCanvasImageQuickAction } from './useCanvasImageQuickAction';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
 import { useReactFlow } from '@xyflow/react';
@@ -33,6 +34,7 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
   const maskedEdit = useCanvasMaskedImageEdit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active);
   const gridSplit = useCanvasImageGridSplit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
+  const addQuickAction = useCanvasImageQuickAction(id, !asset || Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
 
@@ -65,6 +67,7 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !asset || replacing,
         onDraw: draw.open, drawActive: draw.active,
         onSplitGrid: gridSplit.onSplit,
+        onAddAction: addQuickAction,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting,
