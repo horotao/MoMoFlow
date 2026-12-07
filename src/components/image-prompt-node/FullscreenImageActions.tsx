@@ -1,5 +1,6 @@
 import { cloneElement, createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { useToolbarSurface } from '../toolbarSurface';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Check, ChevronRight, Copy, Download } from 'lucide-react';
@@ -10,8 +11,9 @@ export function FullscreenTooltipScope({ portal, children }: { portal: HTMLEleme
   return <FullscreenPortal.Provider value={portal}><Tooltip.Provider delayDuration={80} skipDelayDuration={100}>{children}</Tooltip.Provider></FullscreenPortal.Provider>;
 }
 export function FullscreenTip({ label, children }: { label: string; children: ReactElement<{ title?: string }> }) {
+  const surface = useToolbarSurface();
   const portal = useContext(FullscreenPortal);
-  return <Tooltip.Root><Tooltip.Trigger asChild>{cloneElement(children, { title: undefined })}</Tooltip.Trigger><Tooltip.Portal container={portal}><Tooltip.Content side="top" sideOffset={4} collisionPadding={8} className="image-fullscreen-tooltip">{label}</Tooltip.Content></Tooltip.Portal></Tooltip.Root>;
+  return <Tooltip.Root><Tooltip.Trigger asChild>{cloneElement(children, { title: undefined })}</Tooltip.Trigger><Tooltip.Portal container={portal}><Tooltip.Content data-toolbar-surface={surface} side="top" sideOffset={4} collisionPadding={8} className="image-fullscreen-tooltip">{label}</Tooltip.Content></Tooltip.Portal></Tooltip.Root>;
 }
 
 export function FullscreenCopyButton({ value, label }: { value: string; label: string }) {
@@ -32,13 +34,14 @@ export function FullscreenCopyButton({ value, label }: { value: string; label: s
 export function FullscreenDownloadMenu({ portal, onDownload, onDownloadAll, downloading = false, batch = false, label }: {
   portal: HTMLElement | null; onDownload: (format: ImageDownloadFormat) => void; onDownloadAll?: () => void; downloading?: boolean; batch?: boolean; label?: string;
 }) {
+  const surface = useToolbarSurface();
   const formats = <>{(['PNG', 'JPG', 'WEBP'] as const).map((format, index) => <DropdownMenu.Item key={format} onSelect={() => onDownload(format)}><span>{format}</span><span>{index + 1}</span></DropdownMenu.Item>)}<DropdownMenu.Item><span>SVG</span><span>4</span></DropdownMenu.Item></>;
   return <DropdownMenu.Root modal={false}>
     <FullscreenTip label={label ?? 'Download'}><DropdownMenu.Trigger asChild><button type="button" aria-label={label ?? (batch ? 'Batch download actions' : 'Download')}><Download /></button></DropdownMenu.Trigger></FullscreenTip>
-    <DropdownMenu.Portal container={portal}><DropdownMenu.Content className={`image-fullscreen-menu${batch ? '' : ' image-fullscreen-format-menu'}`} sideOffset={3} align="center"
+    <DropdownMenu.Portal container={portal}><DropdownMenu.Content data-toolbar-surface={surface} className={`image-fullscreen-menu${batch ? '' : ' image-fullscreen-format-menu'}`} sideOffset={3} align="center"
       onEscapeKeyDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       {batch ? <><DropdownMenu.Sub><DropdownMenu.SubTrigger><span>Download</span><ChevronRight /></DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal container={portal}><DropdownMenu.SubContent className="image-fullscreen-menu image-fullscreen-format-menu" sideOffset={3} alignOffset={0} onKeyDown={event => event.stopPropagation()}>{formats}</DropdownMenu.SubContent></DropdownMenu.Portal>
+        <DropdownMenu.Portal container={portal}><DropdownMenu.SubContent data-toolbar-surface={surface} className="image-fullscreen-menu image-fullscreen-format-menu" sideOffset={3} alignOffset={0} onKeyDown={event => event.stopPropagation()}>{formats}</DropdownMenu.SubContent></DropdownMenu.Portal>
       </DropdownMenu.Sub><DropdownMenu.Item disabled={downloading || !onDownloadAll} onSelect={onDownloadAll}><span>Download all</span></DropdownMenu.Item></> : formats}
     </DropdownMenu.Content></DropdownMenu.Portal>
   </DropdownMenu.Root>;

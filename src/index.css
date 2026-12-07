@@ -194,6 +194,27 @@
   --card: var(--raw-neutral-850);
   --popover: var(--raw-neutral-850);
   --surface-overlay: rgb(25 25 24 / 90%);
+  /* Floating node toolbar. The border, dividers and button highlight share one tint. */
+  --node-toolbar-background: var(--raw-black-30);
+  --node-toolbar-tint: rgb(250 250 242 / 13.7%);
+  --node-toolbar-blur: var(--blur-md);
+  --node-toolbar-radius: var(--radius-lg);
+
+  /* Toolbar menus share one surface, including nested menus and color tags. */
+  --node-menu-background: var(--node-toolbar-background);
+  --node-tooltip-background: var(--node-toolbar-background);
+  --node-menu-border: var(--node-toolbar-tint);
+  --node-menu-highlight: var(--node-toolbar-tint);
+  --node-menu-blur: var(--node-toolbar-blur);
+  --node-menu-shadow: var(--shadow-overlay);
+  --node-menu-radius: var(--node-toolbar-radius);
+  --node-menu-item-radius: var(--radius-md);
+  --node-tooltip-radius: var(--radius-md);
+  --node-tooltip-padding: 4px 8px;
+  --node-menu-enter: 250ms cubic-bezier(.22, 1, .36, 1);
+  --node-model-menu-width: 397px;
+  --node-tools-menu-width: 238px;
+
   --surface-subtle: var(--raw-sand-5);
   --surface-hover: var(--raw-sand-17);
   --overlay-backdrop: var(--raw-black-50);

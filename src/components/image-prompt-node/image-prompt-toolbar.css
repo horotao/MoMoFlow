@@ -1,4 +1,4 @@
-.image-node-toolbar { display: flex; align-items: center; gap: 1px; width: max-content; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-overlay); backdrop-filter: blur(var(--blur-md)); }
+.image-node-toolbar { display: flex; align-items: center; gap: 1px; width: max-content; padding: 4px; }
 .image-node-toolbar button { display: flex; align-items: center; justify-content: center; flex: none; gap: 4px; height: var(--control-md); min-width: var(--control-md); padding: 6px; border-radius: var(--radius-md); font-size: var(--type-caption-size); line-height: var(--type-caption-line); white-space: nowrap; }
 .image-node-toolbar button:hover:enabled, .image-node-toolbar button[aria-pressed=true] { background: var(--accent); }
 .image-node-toolbar button:disabled { opacity: .5; }

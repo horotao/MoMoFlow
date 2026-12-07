@@ -1,0 +1,82 @@
+.image-node-toolbar,
+.canvas-selection-toolbar,
+.export-bar,
+.export-settings,
+.image-fullscreen-toolbar {
+  --border: var(--node-toolbar-tint);
+  --accent: var(--node-toolbar-tint);
+  border: 1px solid var(--border);
+  border-radius: var(--node-toolbar-radius);
+  background: var(--node-toolbar-background);
+  backdrop-filter: blur(var(--node-toolbar-blur));
+}
+
+/* Portals opt in at their root. Keep the blur on one surface, including in Radix. */
+[data-radix-popper-content-wrapper]:has(> [data-toolbar-surface=glass][data-side]) {
+  backdrop-filter: none;
+}
+
+[data-toolbar-surface=glass]:is([role], .node-toolbar-tooltip, .image-model-info-tip-content, .image-fullscreen-tooltip) {
+  --border: var(--node-menu-border);
+  --accent: var(--node-menu-highlight);
+  border: 1px solid var(--node-menu-border);
+  border-radius: var(--node-menu-radius);
+  background: var(--node-menu-background);
+  backdrop-filter: blur(var(--node-menu-blur));
+  box-shadow: var(--node-menu-shadow);
+}
+
+[data-toolbar-surface=glass]:is(.node-toolbar-tooltip, .image-model-info-tip-content, .image-fullscreen-tooltip) {
+  background: var(--node-tooltip-background);
+  border-radius: var(--node-tooltip-radius);
+  padding: var(--node-tooltip-padding);
+  line-height: 1.125;
+}
+
+.image-model-menu[data-toolbar-surface=glass]:not(.model-provider-panel) {
+  width: min(var(--node-model-menu-width), calc(100vw - 16px));
+}
+
+.image-node-tools-menu[data-toolbar-surface=glass] {
+  width: min(var(--node-tools-menu-width), calc(100vw - 16px));
+}
+
+[data-toolbar-surface=glass] :is(.image-model-row, .image-model-option, .image-aspect-option, .model-provider-trigger, .color-tag-choice, .canvas-alignment-item, .generation-option-item, .export-option, [role=menuitem]) {
+  border-radius: var(--node-menu-item-radius);
+}
+
+[data-toolbar-surface=glass] .image-model-row:focus-within,
+[data-toolbar-surface=glass] .color-tag-choice:is([data-highlighted], [data-state=checked]),
+[data-toolbar-surface=glass] .color-tag-none[data-highlighted],
+[data-toolbar-surface=glass] [role=menuitem][data-state=open] {
+  background: var(--node-menu-highlight);
+}
+
+[data-toolbar-surface=glass] .color-tag-picker-row {
+  gap: 0;
+}
+
+[data-toolbar-surface=glass] .color-tag-choice {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+[data-toolbar-surface=glass] .color-tag-none {
+  padding: 0 8px;
+  line-height: var(--control-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-toolbar-surface=glass]:is([role=menu], [role=dialog], [role=listbox]):not([data-state=closed], [data-keyboard=true], [data-input=keyboard]) {
+    animation: toolbar-menu-in var(--node-menu-enter) backwards;
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin, top left);
+  }
+
+  [data-toolbar-surface=glass]:is(.image-model-menu, .image-aspect-menu)[data-side=top] {
+    transform-origin: bottom left;
+  }
+}
+
+@keyframes toolbar-menu-in {
+  from { opacity: 0; scale: .97; }
+}

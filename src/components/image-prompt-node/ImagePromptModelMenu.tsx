@@ -1,3 +1,4 @@
+import { useToolbarSurface } from '../toolbarSurface';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import * as Menu from '@radix-ui/react-dropdown-menu';
@@ -49,6 +50,7 @@ interface ModelMenuProps<Id extends string> {
 
 export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, label = '选择图像模型', selection, onChange, pinned, onPinnedChange, onClose, groups, singleSelection = false,
   multipleHelp = '第一个选中的模型在当前节点生成，其余模型分别新建节点。' }: ModelMenuProps<Id>) {
+  const surface = useToolbarSurface();
   const panel = useRef<HTMLDivElement>(null);
   const providerPanel = useRef<HTMLDivElement>(null);
   const [provider, setProvider] = useState<string>();
@@ -76,7 +78,8 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
         onClose();
         return;
       }
-      const width = Math.min(384, window.innerWidth - 16);
+      if (!panel.current) return;
+      const width = panel.current.offsetWidth;
       const below = window.innerHeight - rect.bottom - 12;
       const above = below < Math.min(280, window.innerHeight / 2) && rect.top > below;
       const maxHeight = Math.max(0, Math.min(window.innerHeight / 2, above ? rect.top - 12 : below));
@@ -171,7 +174,7 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
     </section>;
   }
 
-  return <Tooltip.Provider delayDuration={80} skipDelayDuration={100}>{createPortal(<div ref={panel} id={id} role="dialog" aria-labelledby={titleId} className="image-model-menu nodrag nopan nowheel"
+  return <Tooltip.Provider delayDuration={80} skipDelayDuration={100}>{createPortal(<div ref={panel} id={id} role="dialog" aria-labelledby={titleId} data-toolbar-surface={surface} className="image-model-menu nodrag nopan nowheel"
     data-side={position.above ? 'top' : 'bottom'} style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, visibility: position.maxHeight ? 'visible' : 'hidden' }}
     onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
     onKeyDown={event => {
@@ -212,7 +215,7 @@ export function ImagePromptModelMenu<Id extends string>({ id, anchor, models, la
             onPointerEnter={e => { if (e.pointerType === 'mouse') setProvider(brand); }}
             onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); setProvider(brand); } }}>
             <ImagePromptModelBrand brand={brand} />{name}<ImagePromptIcon name="chevron" /></button></Menu.Trigger>
-          <Menu.Portal><Menu.Content ref={providerPanel} className="image-model-menu model-provider-panel nodrag nopan nowheel" side="right" align="start"
+          <Menu.Portal><Menu.Content ref={providerPanel} data-toolbar-surface={surface} className="image-model-menu model-provider-panel nodrag nopan nowheel" side="right" align="start"
             sideOffset={2} collisionPadding={8} updatePositionStrategy="always" aria-label={name} onWheel={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}
             onCloseAutoFocus={e => e.preventDefault()} onKeyDown={e => { e.stopPropagation(); if (e.key === 'ArrowLeft') setProvider(undefined); }}>
             <ScrollArea className="model-provider-scroll-area" viewportClassName="model-provider-scroll fluid-scroll-fade">

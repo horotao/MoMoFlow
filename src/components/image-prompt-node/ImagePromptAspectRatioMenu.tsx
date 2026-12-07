@@ -1,3 +1,4 @@
+import { useToolbarSurface } from '../toolbarSurface';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
@@ -18,6 +19,7 @@ interface ImagePromptAspectRatioMenuProps {
 }
 
 export function ImagePromptAspectRatioMenu({ id, labelledBy, anchor, value, choices, autoLabel = '自动', onChange, onClose }: ImagePromptAspectRatioMenuProps) {
+  const surface = useToolbarSurface();
   const panel = useRef<HTMLDivElement>(null);
   const [focusedValue, setFocusedValue] = useState(value);
   const [position, setPosition] = useState({ left: 0, top: 0, maxHeight: 0, above: false });
@@ -76,7 +78,7 @@ export function ImagePromptAspectRatioMenu({ id, labelledBy, anchor, value, choi
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); };
   }, [anchor, onClose]);
 
-  return createPortal(<div ref={panel} id={id} role="menu" aria-labelledby={labelledBy} aria-orientation="vertical" className="image-aspect-menu nodrag nopan nowheel"
+  return createPortal(<div ref={panel} id={id} role="menu" aria-labelledby={labelledBy} aria-orientation="vertical" data-toolbar-surface={surface} className="image-aspect-menu nodrag nopan nowheel"
     data-side={position.above ? 'top' : 'bottom'} style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, visibility: positioned ? 'visible' : 'hidden' }}
     onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
     onKeyDown={event => {

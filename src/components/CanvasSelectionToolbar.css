@@ -19,10 +19,6 @@
   align-items: center;
   width: 100%;
   padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-overlay);
-  backdrop-filter: blur(var(--blur-md));
   color: var(--foreground);
   pointer-events: auto;
   overflow-x: auto;

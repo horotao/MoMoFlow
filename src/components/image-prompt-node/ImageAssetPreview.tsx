@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ToolbarScope } from '../toolbarSurface';
 import { createPortal } from 'react-dom';
 import { GalleryThumbnails, LayoutDashboard, Download, SquarePen, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { FileAsset } from '../../nodes/types';
@@ -144,7 +145,7 @@ export function ImageAssetPreview({ asset, assets, onClose }: { asset: FileAsset
         </div>}
       </aside>
       <div className="image-fullscreen-main">
-        <div className="image-fullscreen-toolbar-position">
+        <div className="image-fullscreen-toolbar-position"><ToolbarScope.Provider value={true}>
           <div role="toolbar" aria-label="Fullscreen controls" className="image-fullscreen-toolbar">
             <div role="radiogroup" aria-label="Fullscreen layout" className="image-fullscreen-layout" onKeyDown={event => {
               if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
@@ -166,7 +167,7 @@ export function ImageAssetPreview({ asset, assets, onClose }: { asset: FileAsset
               </div></>}
             </>}
           </div>
-        </div>
+        </ToolbarScope.Provider></div>
         <div className="image-fullscreen-content">
         <ScrollArea className="image-fullscreen-masonry image-fullscreen-layout-panel" viewportRef={gallery} viewportClassName="image-fullscreen-masonry-viewport fluid-scroll-fade" data-hidden={!masonry || undefined} aria-hidden={!masonry || undefined} aria-label="Generation gallery" {...(!masonry ? { inert: '' } : {})}><div className="image-fullscreen-masonry-columns">
           {Array.from({ length: columns }, (_, column) => <div className="image-fullscreen-masonry-column" key={column}>{variants.map((item, i) => i % columns !== column ? null : <div className="image-fullscreen-masonry-item" key={item.id}

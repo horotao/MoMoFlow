@@ -39,7 +39,7 @@ export function CanvasAlignmentMenu({ disabled, count, onAlign, onArrange, open,
       </button>
     </Menu.Trigger></NodeToolbarTooltip>
     <Menu.Portal>
-      <Menu.Content aria-label="对齐与分布" className="canvas-alignment-menu nodrag nopan nowheel nokey"
+      <Menu.Content data-toolbar-surface="glass" aria-label="对齐与分布" className="canvas-alignment-menu nodrag nopan nowheel nokey"
         sideOffset={9} align="start" collisionPadding={8} updatePositionStrategy="always"
         onPointerDown={event => event.stopPropagation()}
         onWheel={event => event.stopPropagation()}

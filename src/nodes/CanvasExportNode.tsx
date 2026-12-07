@@ -144,7 +144,7 @@ function NamingField({ part, rule, change }: { part: NamePart; rule: ExportNamin
           : token !== 'custom' && <span className="export-field-value">{namingLabels[token]}</span>}
         <ChevronDown size={12} className="export-chevron" aria-hidden="true" />
       </Menu.Trigger>
-      <Menu.Portal><Menu.Content className="canvas-node-actions export-dropdown nodrag nopan nowheel" sideOffset={8} collisionPadding={8}>
+      <Menu.Portal><Menu.Content data-toolbar-surface="glass" className="canvas-node-actions export-dropdown nodrag nopan nowheel" sideOffset={8} collisionPadding={8}>
         <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll fluid-scroll-fade">
           {tokenGroups.map((group, index) => <Menu.Group key={group[0]}>
             {index > 0 && <Menu.Separator />}
@@ -177,7 +177,7 @@ function SeparatorField({ value, onChange }: { value: string; onChange: (value: 
           : <span className="export-field-value">{current.label}</span>}
         <ChevronDown size={12} className="export-chevron" aria-hidden="true" />
       </Menu.Trigger>
-      <Menu.Portal><Menu.Content className="canvas-node-actions export-dropdown export-separator-menu nodrag nopan nowheel" sideOffset={8} collisionPadding={8}>
+      <Menu.Portal><Menu.Content data-toolbar-surface="glass" className="canvas-node-actions export-dropdown export-separator-menu nodrag nopan nowheel" sideOffset={8} collisionPadding={8}>
         <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll fluid-scroll-fade">
           {separatorOptions.map(option => <Menu.CheckboxItem key={option.value || 'empty'} checked={option.value === value}
             className="canvas-node-action export-option" onSelect={() => onChange(option.value)}>

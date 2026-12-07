@@ -146,7 +146,7 @@ function GroupActions({ id, name, color, menu, onFocusChange, onMenuChange, onCo
         </button>
       </Menu.Trigger></NodeToolbarTooltip>
       <Menu.Portal>
-        <Menu.Content className="canvas-group-color-menu canvas-alignment-menu nodrag nopan nowheel nokey"
+        <Menu.Content data-toolbar-surface="glass" className="canvas-group-color-menu canvas-alignment-menu nodrag nopan nowheel nokey"
           aria-label="群组颜色" sideOffset={9} align="start" collisionPadding={8}
           onKeyDown={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
           onWheel={event => event.stopPropagation()}>

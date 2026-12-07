@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useToolbarSurface } from '../toolbarSurface';
 import * as Select from '@radix-ui/react-select';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { OverlayScrollbars } from '../ui/scroll-area';
@@ -8,6 +9,7 @@ export function GenerationOptionSelect({ label, value, choices, labels, disabled
   label: string; value: string; choices: readonly string[]; labels?: readonly string[];
   disabled?: boolean; disabledChoices?: readonly string[]; onChange: (value: string) => void;
 }) {
+  const surface = useToolbarSurface();
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -22,7 +24,7 @@ export function GenerationOptionSelect({ label, value, choices, labels, disabled
       <Select.Value>{text(value)}</Select.Value><Select.Icon className="generation-option-chevron"><ImagePromptIcon name="chevron" /></Select.Icon>
     </Select.Trigger>
     <Select.Portal>
-      <Select.Content ref={contentRef} className="generation-option-menu nodrag nopan nowheel" aria-label={label}
+      <Select.Content data-toolbar-surface={surface} ref={contentRef} className="generation-option-menu nodrag nopan nowheel" aria-label={label}
         position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={10}
         data-input={keyboard ? 'keyboard' : 'pointer'}
         onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}

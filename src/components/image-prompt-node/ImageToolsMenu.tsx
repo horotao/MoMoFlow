@@ -1,3 +1,4 @@
+import { useToolbarSurface } from '../toolbarSurface';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { GridViewIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -34,6 +35,7 @@ export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, 
   active?: 'outpaint' | 'crop' | 'draw' | 'inpaint' | 'remove-background';
   disabled?: boolean;
 }) {
+  const surface = useToolbarSurface();
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -57,7 +59,7 @@ export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, 
       onPointerDown={() => setKeyboard(false)} onKeyDown={() => setKeyboard(true)}>
       <ToolIcon icon={mode.icon} size={16} />{mode.label}<ImagePromptIcon name="chevron" />
     </button></DropdownMenu.Trigger></NodeToolbarTooltip>
-    <DropdownMenu.Portal><DropdownMenu.Content className="image-node-tools-menu nodrag nopan nowheel" align="start" sideOffset={9} updatePositionStrategy="always"
+    <DropdownMenu.Portal><DropdownMenu.Content data-toolbar-surface={surface} className="image-node-tools-menu nodrag nopan nowheel" align="start" sideOffset={9} updatePositionStrategy="always"
       data-keyboard={keyboard} onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => { setKeyboard(true); event.stopPropagation(); }}
       onEscapeKeyDown={event => event.stopPropagation()} onCloseAutoFocus={event => { if (active || skipTriggerFocus.current) event.preventDefault(); skipTriggerFocus.current = false; }}>
       <ScrollArea className="image-tools-menu-scroll-area" viewportClassName="image-tools-menu-scroll fluid-scroll-fade">
@@ -74,7 +76,7 @@ export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, 
             切分网格<span className="image-tools-sub-chevron"><ImagePromptIcon name="chevron" /></span>
           </DropdownMenu.SubTrigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.SubContent className="image-grid-menu nodrag nopan nowheel" sideOffset={8} collisionPadding={8}
+            <DropdownMenu.SubContent data-toolbar-surface={surface} className="image-grid-menu nodrag nopan nowheel" sideOffset={8} collisionPadding={8}
               onFocus={event => {
                 if (event.target === event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus();
               }}>
