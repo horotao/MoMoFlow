@@ -397,7 +397,7 @@ test('SVG requests use generations with n=1 and preserve actual vector XML bytes
       const body = JSON.parse(options!.body as string);
       assert.equal(body.n, 1); assert.equal(body.output_format, 'svg');
       assert.equal(body.moderation, 'low');
-      assert.deepEqual(body.svg, { model: 'gpt-6.1-terra' });
+      assert.deepEqual(body.svg, { model: 'gpt-6.2-sol' });
       assert.equal(body.model, `gpt-image-2.6-${variant.toLowerCase()}`);
       return Response.json({ data: [{ b64_json: Buffer.from(xml).toString('base64') }], output_format: 'svg' });
     } });
@@ -407,8 +407,8 @@ test('SVG requests use generations with n=1 and preserve actual vector XML bytes
   }
 });
 
-test('SVG rejects image editing before provider submission and rejects disguised raster responses', async () => {
-  for (const extra of [{ images: [png] }, { mask: png }]) {
+test('SVG rejects masks before provider submission and rejects disguised raster responses', async () => {
+  for (const extra of [{ images: [png], mask: png }, { mask: png }]) {
     assert.equal((await invoke({ body: { ...input, outputFormat: 'svg', ...extra }, provider: async () => { assert.fail('must not submit'); } })).status, 400);
   }
   for (const [xml, format] of [['PNG bytes', 'svg'], ['<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/png;base64,aGVsbG8="/></svg>', 'svg'], ['hello', 'png']]) {
@@ -421,17 +421,23 @@ test('SVG rejects image editing before provider submission and rejects disguised
 });
 
 
-test('SVG author is added only to official SVG generations', () => {
-  for (const outputFormat of ['png', 'jpeg', 'webp', 'svg']) {
-    const request = buildSunburstRequest({ ...input, outputFormat });
-    const payload = buildSunburstPayload(request);
-    assert.equal(typeof payload.body, 'string');
-    const wire = JSON.parse(payload.body as string);
-    assert.deepEqual(wire.svg, outputFormat === 'svg' ? { model: 'gpt-6.1-terra' } : undefined);
-    if (outputFormat !== 'svg') {
-      const edit = buildSunburstPayload(buildSunburstRequest({ ...input, outputFormat, images: [png] }));
-      assert.ok(edit.body instanceof FormData);
-      assert.equal(edit.body.has('svg'), false);
+test('official SVG edits accept raster references as multipart uploads or JSON file IDs', () => {
+  for (const variant of ['Sunburst', 'Flare']) {
+    for (const image of [png, 'file-abc123']) {
+      const request = buildSunburstRequest({ ...input, variant, outputFormat: 'svg', images: [image] });
+      assert.equal(request.endpoint, 'edits');
+      const { body } = buildSunburstPayload(request);
+      if (image === png) {
+        assert.ok(body instanceof FormData);
+        assert.equal(body.get('output_format'), 'svg');
+        assert.equal(body.get('svg[model]'), 'gpt-6.2-sol');
+        assert.equal(body.has('svg'), false);
+      } else {
+        assert.equal(typeof body, 'string');
+        const payload = JSON.parse(body as string);
+        assert.deepEqual(payload.images, [{ file_id: image }]);
+        assert.deepEqual(payload.svg, { model: 'gpt-6.2-sol' });
+      }
     }
   }
 });

@@ -41,7 +41,7 @@ export async function requestKlingImage(input: KlingImageRequest, signal: AbortS
         bitmap.close();
         signal.throwIfAborted();
         const createdAt = Date.now();
-        assets.push({ id: crypto.randomUUID(), name: `Kling-V4-Image-${index + 1}-${createdAt}.${blob.type.slice(6)}`, kind: 'image',
+        assets.push({ taskCredits: result.taskCredits, id: crypto.randomUUID(), name: `Kling-V4-Image-${index + 1}-${createdAt}.${blob.type.slice(6)}`, kind: 'image',
           url: assetResources.create(blob), size: blob.size, mimeType: blob.type, width, height, createdAt });
       }
       return assets;

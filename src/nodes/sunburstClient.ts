@@ -165,7 +165,7 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
       dimensions = { width: bitmap.width, height: bitmap.height }; bitmap.close();
     }
     signal.throwIfAborted();
-    return { id: crypto.randomUUID(), name: `${input.variant ?? 'Sunburst'}-${Date.now()}.${result.format}`, kind: 'image', url: assetResources.create(blob), size: blob.size, ...dimensions };
+    return { id: crypto.randomUUID(), name: `${input.variant ?? 'Sunburst'}-${Date.now()}.${result.format}`, kind: 'image', url: assetResources.create(blob), size: blob.size, ...(apimart && typeof result.taskCredits === 'number' ? { taskCredits: result.taskCredits } : {}), ...dimensions };
   } catch (error) {
     if (!apimartTaskId || signal.aborted) throw error;
     throw new Error(`${error instanceof Error ? error.message : 'APIMart 结果读取失败。'}\n任务编号：${apimartTaskId}`);

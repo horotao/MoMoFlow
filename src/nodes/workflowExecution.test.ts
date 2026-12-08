@@ -566,13 +566,13 @@ test('multi-run cancellation or input invalidation stops remaining attempts, inc
   }
 });
 
-test('SVG reference input rejects the whole workflow before any upstream model request', async () => {
+test('official SVG generation accepts a raster reference in the workflow', async () => {
   const graph = fixture();
   graph.nodes = graph.nodes.map(node => node.id === 'g' ? { ...node, data: { ...node.data, outputFormat: 'svg' } } as AppNode : node);
-  graph.edges.push(edge('a', 'g', 'image-0', 'file'));
   const h = harness(graph);
-  assert.throws(() => h.engine.run(['g'], 1), /SVG.*文字生成/);
-  assert.equal(h.requests.length, 0);
+  await h.engine.run(['g'], 1);
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.requests[0].imageRequest?.outputFormat, 'svg');
   h.engine.dispose();
 });
 

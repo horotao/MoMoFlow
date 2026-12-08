@@ -16,7 +16,7 @@ export async function requestApimartImage<T>(
   input: { outputFormat?: string; prompt: string; images: string[] },
   credentialHeaders: Record<string, string>,
   signal: AbortSignal,
-  readResult: (result: { imageUrl?: unknown; imageUrls?: unknown; format?: unknown }) => Promise<T>,
+  readResult: (result: { taskCredits?: number; imageUrl?: unknown; imageUrls?: unknown; format?: unknown }) => Promise<T>,
   { allImages = false, midjourney = false, interval = 4000 } = {},
 ): Promise<T> {
   const call = async (endpoint: string, body: object) => {

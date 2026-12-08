@@ -30,7 +30,7 @@ export async function requestNanoBanana(input: NanoBananaRequest, signal: AbortS
     const { blob, width, height } = await encodeRasterImage(source, settings.outputFormat, signal);
     signal.throwIfAborted();
     return [{
-      id: crypto.randomUUID(), name: `${filename}-${Date.now()}.${settings.outputFormat}`,
+      taskCredits: result.taskCredits, id: crypto.randomUUID(), name: `${filename}-${Date.now()}.${settings.outputFormat}`,
       kind: 'image', url: assetResources.create(blob), size: blob.size, width, height,
     }];
   });

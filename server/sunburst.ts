@@ -9,9 +9,6 @@ import type { Plugin } from 'vite';
 import { validateSunburstImageInputs, validateSunburstMarkup, validateSunburstVariant, sunburstModelForProvider, validateSunburstProvider, validateSunburstSettings } from '../src/nodes/sunburst.ts';
 import { isOpenAIFileId } from '../src/nodes/textGeneration.ts';
 
-// The image model renders the reference; this vision/text model authors SVG XML.
-const svgAuthorModel = 'gpt-6.1-terra';
-
 const maxBody = 64 * 1024 * 1024;
 function imageData(value: unknown, pngOnly?: '蒙版' | '标注图'): string {
   if (typeof value !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new Error('输入图片需为 PNG、JPEG 或 WebP。');
@@ -49,7 +46,7 @@ export function buildSunburstRequest(value: unknown) {
       model: sunburstModelForProvider(provider, validateSunburstVariant(input.variant)), prompt: input.prompt, n: 1,
       moderation: 'low',
       quality: settings.quality, background: settings.background, size: settings.size, output_format: settings.outputFormat,
-      ...(settings.outputFormat === 'svg' ? { svg: { model: svgAuthorModel } } : {}),
+      ...(settings.outputFormat === 'svg' ? { svg: { model: 'gpt-6.2-sol' } } : {}),
       ...(images.length ? { images, ...(mask ? { mask } : {}), ...(markup ? { markup } : {}) } : {}),
     },
   };
@@ -69,8 +66,9 @@ export function buildSunburstPayload(request: ReturnType<typeof buildSunburstReq
     return { body: JSON.stringify(request.body), headers: { 'Content-Type': 'application/json' } };
   }
   const form = new FormData();
-  const { images, mask, markup, ...settings } = request.body;
+  const { images, mask, markup, svg, ...settings } = request.body;
   for (const [name, value] of Object.entries(settings)) form.append(name, String(value));
+  if (svg) form.append('svg[model]', svg.model);
   for (const [index, image] of (images ?? []).entries()) {
     if (!image.image_url) throw new Error('缺少内联参考图。');
     const { blob, extension } = imageUpload(image.image_url);

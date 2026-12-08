@@ -25,7 +25,7 @@ import { composerRunEvent, type ComposerRunRequest } from './canvasComposerRun';
 import { textOutputValue } from './textGeneration';
 import { acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, videoFrameHandles, videoImageHandles, videoInputHandles, videoModelDisplay } from './videoComposer';
 import { generateApimartVideo, videoStopNotice } from './apimartVideoClient';
-import { normalizeVideoComposer, videoCapabilities, videoOptions } from './apimartVideo';
+import { normalizeVideoComposer, videoCapabilities, videoGenerationCredits, videoOptions } from './apimartVideo';
 import { selectedImageResult } from './annotationGraph';
 import { usePublishNodeGeneration } from './visibleCanvasText';
 import { isCanvasAudio, isCanvasTextNode, isCanvasVideo, isImageGeneratorNode, isNodeLocked, type AppNode, type CanvasAudio, type CanvasImage, type CanvasText, type CanvasVideo, type FileAsset, type VideoComposer } from './types';
@@ -112,6 +112,20 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       videoImageRole = handle === 'first-frame' ? 'First' : handle === 'last-frame' ? 'Last' : 'Ref';
     }
     return [{ id: edge.id, kind, asset, url: asset?.url, name, videoImageRole }];
+  });
+  const estimatedCredits = useStore(state => {
+    if (!selected || imported) return;
+    const graph = { nodes: state.nodes as AppNode[], edges: routedEdges(state.edges) };
+    try {
+      let total = 0;
+      for (const binding of batchBindings(id, graph)) {
+        const plan = videoRunInput(id, composer, batchGraph(graph, binding));
+        const credits = videoGenerationCredits(composer, plan.images.length, plan.videos.map(asset => asset.duration));
+        if (credits === undefined) return;
+        total += credits;
+      }
+      return total;
+    } catch { return undefined; } // Connected batch or reference assets may still be loading.
   });
   const references = promptEdge ? [{ id: promptEdge.id, kind: 'text' as const, name: promptSource?.data.label || '上游 Text' }, ...mediaInputs] : mediaInputs;
   const followsInputRatio = composer.model === 'magi' ? magiFrames : mediaInputs.some(input => input.kind !== 'audio');
@@ -330,7 +344,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
         <CanvasVideoToolbar composer={composer} locked={Boolean(locked)} running={Boolean(generation) || busy} hasResult={Boolean(asset)} followsInputRatio={followsInputRatio}
           onEdit={edit} onLock={() => updateNodeData(id, { locked: !locked })} onReplace={onReplace} onDownload={onDownload} onFullscreen={onFullscreen} />}
     />
-    {selected && !hideToolbar && canvas && createPortal(<CanvasVideoInspector data={data} composer={imported ? undefined : composer} followsInputRatio={followsInputRatio} onEdit={edit} busy={Boolean(generation) || busy} />, canvas)}
+    {selected && !hideToolbar && canvas && createPortal(<CanvasVideoInspector estimatedCredits={estimatedCredits} data={data} composer={imported ? undefined : composer} followsInputRatio={followsInputRatio} onEdit={edit} busy={Boolean(generation) || busy} />, canvas)}
     <input hidden type="file" ref={input} accept="video/mp4,.mp4" aria-label="选择 MP4 文件" onChange={event => {
       const picker = event.currentTarget, file = picker.files?.[0];
       picker.value = '';

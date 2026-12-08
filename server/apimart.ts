@@ -1,3 +1,4 @@
+import { settledTaskCredits } from '../src/nodes/mediaCredits.ts';
 import { validateMidjourneyRequest } from '../src/nodes/midjourney.ts';
 import { videoReferenceAudioByteLimit } from '../src/nodes/videoReferenceAudio.ts';
 import { sunoRequest, sunoTracks } from '../src/nodes/suno.ts';
@@ -243,7 +244,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         if (task.status === 'IN_PROGRESS') return send(200, { taskId, status: 'processing' });
         if (task.status !== 'SUCCESS') throw new Error(diagnosticText(task.fail_reason, apiKey) ?? 'Midjourney 任务失败或状态异常。');
         if (!Array.isArray(task.image_urls) || !task.image_urls.length) throw new Error('Midjourney 未返回单张图片。');
-        return send(200, { taskId, status: 'completed', imageUrls: task.image_urls.map(apimartResultUrl) });
+        return send(200, { taskId, status: 'completed', ...settledTaskCredits(task), imageUrls: task.image_urls.map(apimartResultUrl) });
       }
       // The status API localizes failed task error.message with this query.
       const result = await call(`${musicTask ? '/music' : ''}/tasks/${taskId}?language=zh`);
@@ -253,17 +254,17 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
       if (task.status === 'failed') return send(502, { error: `APIMart 任务失败：${diagnosticText(task.error?.message, apiKey) ?? '请检查请求记录。'}`, taskId });
       if (task.status !== 'completed') throw new Error('APIMart 返回了未知任务状态。');
       if (musicTask) return send(200, { status: 'completed', taskId, tracks: sunoTracks(task.result ?? {}) });
-      if (videoTask) return send(200, { status: 'completed', taskId, ...parseVideoTaskResult(task.result ?? {}) });
+      if (videoTask) return send(200, { status: 'completed', taskId, ...settledTaskCredits(task), ...parseVideoTaskResult(task.result ?? {}) });
       if (input.allImages === true) {
         const imageUrls = task.result?.images?.flatMap(({ url }) => Array.isArray(url) ? url.map(apimartResultUrl) : [apimartResultUrl(url)]);
         if (!imageUrls?.length) throw new Error('APIMart 未返回图片结果。');
-        return send(200, { status: 'completed', taskId, imageUrls, format: input.outputFormat });
+        return send(200, { status: 'completed', taskId, ...settledTaskCredits(task), imageUrls, format: input.outputFormat });
       }
       const urls = task.result?.images?.[0]?.url;
       const url = Array.isArray(urls) ? urls[0] : urls;
       const imageUrl = apimartResultUrl(url);
       const expiresAt = task.result?.images?.[0]?.expires_at;
-      send(200, { status: 'completed', taskId, imageUrl, format: input.outputFormat,
+      send(200, { status: 'completed', taskId, ...settledTaskCredits(task), imageUrl, format: input.outputFormat,
         ...(typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? { expiresAt } : {}),
       });
     } catch (error) {

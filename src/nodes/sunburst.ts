@@ -213,7 +213,7 @@ export function validateSunburstMarkup(outputFormat: string, hasImages: boolean,
 }
 
 export function validateSunburstImageInputs(outputFormat: string, hasImages: boolean, hasMask: boolean, provider: SunburstProvider = 'openai', channelModel?: ApimartChannelModel) {
-  if (provider === 'apimart' && isApimartStandard(channelModel)) {
+  if ((provider === 'openai' && outputFormat === 'svg') || (provider === 'apimart' && isApimartStandard(channelModel))) {
     if (['gif', 'svg'].includes(outputFormat) && hasMask) throw new Error(`${outputFormat.toUpperCase()} 不支持 Mask 蒙版，请断开蒙版后再运行。`);
     return;
   }

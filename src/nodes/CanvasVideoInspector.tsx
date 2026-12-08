@@ -1,3 +1,4 @@
+import { creditLabel } from './mediaCredits';
 import { useState, type ComponentProps } from 'react';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
 import { ImagePromptInfoTip } from '../components/image-prompt-node/ImagePromptInfoTip';
@@ -20,10 +21,10 @@ function OptionRow(props: ComponentProps<typeof GenerationOptionSelect>) {
 }
 
 type VideoSettingsProps = {
-  composer: VideoComposer; disabled: boolean; followsInputRatio: boolean; onEdit: (change: Partial<VideoComposer>) => void;
+  estimatedCredits?: number; composer: VideoComposer; disabled: boolean; followsInputRatio: boolean; onEdit: (change: Partial<VideoComposer>) => void;
 };
 
-function VideoGenerationOptions({ composer, onEdit, disabled, followsInputRatio }: VideoSettingsProps) {
+function VideoGenerationOptions({ estimatedCredits, composer, onEdit, disabled, followsInputRatio }: VideoSettingsProps) {
   const model = composer.model;
   const cap = videoCapabilities[model];
   const options = videoOptions(composer);
@@ -53,19 +54,20 @@ function VideoGenerationOptions({ composer, onEdit, disabled, followsInputRatio 
       disabled={disabled} onChange={value => onEdit({ seconds: Number(value) })} />
     {(model === 'seedance' || model === 'magi') && toggle('生成声音', 'generateAudio', true)}
     {model === 'kling' && toggle('保留参考视频原声', 'keepAudio')}
-    <div className="generation-options-cost"><span>费用<ImagePromptInfoTip label="视频生成费用">{`生成会使用 APIMart 额度。${videoStopNotice}`}</ImagePromptInfoTip></span>
-      <span>按实际用量</span></div>
+    <div className="generation-options-cost"><span>{composer.seconds === -1 ? '预计预扣' : '预计用量'}<ImagePromptInfoTip label="视频生成费用">{`生成会使用 APIMart 额度。${videoStopNotice}`}</ImagePromptInfoTip></span>
+      <span aria-live="polite">{estimatedCredits === undefined ? '等待参考素材' : creditLabel(estimatedCredits)}</span></div>
     {model === 'seedance' && composer.seconds === -1 && <p className="video-cost-note">自动时长按 30 秒预扣，完成后按实际用量结算。</p>}
   </GenerationOptionsPanel>;
 }
 
-export function CanvasVideoInspector({ data, composer, onEdit, busy, followsInputRatio }: {
-  data: CanvasVideo['data']; composer?: VideoComposer; onEdit: VideoSettingsProps['onEdit']; busy: boolean; followsInputRatio: boolean;
+export function CanvasVideoInspector({ data, estimatedCredits, composer, onEdit, busy, followsInputRatio }: {
+  data: CanvasVideo['data']; estimatedCredits?: number; composer?: VideoComposer; onEdit: VideoSettingsProps['onEdit']; busy: boolean; followsInputRatio: boolean;
 }) {
   const [downloadError, setDownloadError] = useState('');
   const asset = data.asset;
   const disabled = busy || Boolean(data.locked);
   const rows = asset ? [
+    ...(composer && asset.taskCredits !== undefined ? [['本次任务用量', creditLabel(asset.taskCredits)]] : []),
     ['格式', asset.mimeType === 'video/quicktime' || /\.mov$/i.test(asset.name) ? 'MOV' : 'MP4'],
     ['大小', imageSizeLabel(asset.size)],
     ['分辨率', asset.width && asset.height ? `${asset.width} × ${asset.height}` : '—'],
@@ -85,6 +87,6 @@ export function CanvasVideoInspector({ data, composer, onEdit, busy, followsInpu
         if (data.lastFrame) void downloadAsset(data.lastFrame).catch(() => setDownloadError('尾帧下载失败。'));
       }}>下载尾帧</button>{downloadError && <span role="alert">{downloadError}</span>}</footer>}
     </MediaInformationCard>
-    {composer && <VideoGenerationOptions composer={composer} disabled={disabled} followsInputRatio={followsInputRatio} onEdit={onEdit} />}
+    {composer && <VideoGenerationOptions estimatedCredits={estimatedCredits} composer={composer} disabled={disabled} followsInputRatio={followsInputRatio} onEdit={onEdit} />}
   </aside>;
 }

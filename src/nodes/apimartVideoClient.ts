@@ -112,7 +112,7 @@ export async function generateApimartVideo(composer: VideoComposer, prompt: stri
       const name = `${videoCapabilities[composer.model].apiModel}-${taskId}.mp4`;
       signal.throwIfAborted();
       return { id: crypto.randomUUID(), kind: 'video', name, url: assetResources.create(clip),
-        mimeType: clip.type, size: clip.size, createdAt: Date.now() } satisfies FileAsset;
+        ...(typeof data.taskCredits === 'number' ? { taskCredits: data.taskCredits } : {}), mimeType: clip.type, size: clip.size, createdAt: Date.now() } satisfies FileAsset;
     },
   });
 }

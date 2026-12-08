@@ -85,9 +85,9 @@ test('Kling submits normal and series counts using the documented APIMart fields
 test('APIMart polling returns every Kling output in provider order when requested', async () => {
   const urls = ['https://cdn.example/kling-1.png', 'https://cdn.example/kling-2.png', 'https://cdn.example/kling-3.png'];
   const result = await invoke({ taskId: 'task_kling', outputFormat: 'png', allImages: true }, async () => Response.json({
-    data: { status: 'completed', result: { images: [{ url: urls.slice(0, 2) }, { url: urls.slice(2) }] } },
+    data: { status: 'completed', billing_status: 'settled', credits_cost: 1.75, result: { images: [{ url: urls.slice(0, 2) }, { url: urls.slice(2) }] } },
   }), { path: '/api/apimart/task' });
-  assert.deepEqual(result, { status: 200, body: { status: 'completed', taskId: 'task_kling', imageUrls: urls, format: 'png' } });
+  assert.deepEqual(result, { status: 200, body: { status: 'completed', taskId: 'task_kling', taskCredits: 1.75, imageUrls: urls, format: 'png' } });
 });
 
 test('APIMart standard submits the uploaded overlay as markup_url, including local-key uploads', async () => {
@@ -336,14 +336,14 @@ test('video middleware submits one task per click and polls the video result wit
   const upstream = (status: string) => async (url: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(url, 'https://api.apimart.ai/v1/tasks/task_video?language=zh');
     assert.equal(init?.method, 'GET');
-    return Response.json({ data: { status, error: { message: 'Reference rejected' }, result: {
+    return Response.json({ data: { status, cost: 0.4, error: { message: 'Reference rejected' }, result: {
       videos: [{ url: ['https://cdn.example/video.mp4'], last_frame_url: 'https://cdn.example/last.png' }],
     } } });
   };
   const path = '/api/apimart/video-task', taskId = 'task_video';
   assert.deepEqual(await invoke({ taskId }, upstream('processing'), { path }), { status: 200, body: { status: 'processing', taskId } });
   assert.deepEqual(await invoke({ taskId }, upstream('completed'), { path }), { status: 200, body: {
-    status: 'completed', taskId, videoUrl: 'https://cdn.example/video.mp4', lastFrameUrl: 'https://cdn.example/last.png',
+    status: 'completed', taskId, taskCredits: 4, videoUrl: 'https://cdn.example/video.mp4', lastFrameUrl: 'https://cdn.example/last.png',
   } });
   assert.match((await invoke({ taskId }, upstream('failed'), { path })).body.error, /Reference rejected/);
   assert.equal((await invoke({ taskId: 'a/../../bad' }, async () => assert.fail('Invalid task ID cannot reach the provider'), { path })).status, 400);

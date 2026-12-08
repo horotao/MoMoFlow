@@ -5,7 +5,8 @@ import { GalleryThumbnails, LayoutDashboard, Download, SquarePen, ChevronLeft, C
 import type { FileAsset } from '../../nodes/types';
 import { assetResources } from '../../nodes/assetResources';
 import { savedImagePrompt } from '../../nodes/generationRecord';
-import { downloadAssets, downloadImageAsset } from '../../nodes/fileMedia';
+import { imageFormat } from '../../nodes/imageMetadata';
+import { downloadAsset, downloadAssets, downloadImageAsset } from '../../nodes/fileMedia';
 import type { ImageDownloadFormat } from '../../nodes/fileMedia';
 import { FullscreenImageViewport } from './FullscreenImageViewport';
 import { FullscreenImageInformation } from './FullscreenImageInformation';
@@ -104,8 +105,11 @@ export function ImageAssetPreview({ asset, assets, onClose }: { asset: FileAsset
   function select(next: number) {
     if (variants[next]) setSelectedId(variants[next].id);
   }
-  async function download(value: FileAsset, format: ImageDownloadFormat) {
-    try { await downloadImageAsset(value, format); } catch { setError('图片下载失败。'); }
+  async function download(value: FileAsset, format: ImageDownloadFormat | 'SVG') {
+    try {
+      if (format === 'SVG') await downloadAsset(value);
+      else await downloadImageAsset(value, format);
+    } catch { setError('图片下载失败。'); }
   }
   async function downloadAll() {
     if (downloadInFlight.current) return;
@@ -158,7 +162,7 @@ export function ImageAssetPreview({ asset, assets, onClose }: { asset: FileAsset
             </div>
             <span role="separator" />
             {masonry ? <button className="image-fullscreen-download-all" type="button" disabled={downloading} aria-busy={downloading} aria-label="Download all" onClick={() => void downloadAll()}><Download />Download all</button> : <>
-              <FullscreenDownloadMenu portal={portal} batch={variants.length > 1} onDownload={format => void download(current, format)} onDownloadAll={() => void downloadAll()} downloading={downloading} />
+              <FullscreenDownloadMenu portal={portal} svg={imageFormat(current) === 'SVG'} batch={variants.length > 1} onDownload={format => void download(current, format)} onDownloadAll={() => void downloadAll()} downloading={downloading} />
               <FullscreenTip label="Edit"><button type="button" aria-label="Edit" aria-disabled="true"><SquarePen className="image-fullscreen-edit-icon" /></button></FullscreenTip>
               {variants.length > 1 && <><span role="separator" /><div className="image-fullscreen-pagination">
                 <button type="button" aria-label="View previous" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft /></button>
@@ -175,7 +179,7 @@ export function ImageAssetPreview({ asset, assets, onClose }: { asset: FileAsset
             <button type="button" className="image-fullscreen-masonry-open" aria-label={`Open variant ${i + 1}`}><img src={item.url} alt="Generated media" draggable={false} /></button>
             <div className="image-fullscreen-masonry-overlay"><ScrollArea className="image-fullscreen-masonry-prompt" viewportClassName="image-fullscreen-masonry-prompt-viewport fluid-scroll-fade"><p>{savedImagePrompt(item)}</p></ScrollArea><div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
               <FullscreenCopyButton value={savedImagePrompt(item) ?? ''} label="Copy prompt" />
-              <FullscreenDownloadMenu portal={portal} label="Download media" onDownload={format => void download(item, format)} />
+              <FullscreenDownloadMenu portal={portal} svg={imageFormat(item) === 'SVG'} label="Download media" onDownload={format => void download(item, format)} />
             </div></div>
           </div>)}</div>)}
         </div></ScrollArea>

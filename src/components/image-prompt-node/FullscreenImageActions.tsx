@@ -31,11 +31,11 @@ export function FullscreenCopyButton({ value, label }: { value: string; label: s
     }}>{copied ? <Check /> : <Copy />}</button></FullscreenTip>;
 }
 
-export function FullscreenDownloadMenu({ portal, onDownload, onDownloadAll, downloading = false, batch = false, label }: {
-  portal: HTMLElement | null; onDownload: (format: ImageDownloadFormat) => void; onDownloadAll?: () => void; downloading?: boolean; batch?: boolean; label?: string;
+export function FullscreenDownloadMenu({ portal, onDownload, onDownloadAll, downloading = false, svg, batch = false, label }: {
+  portal: HTMLElement | null; svg: boolean; onDownload: (format: ImageDownloadFormat | 'SVG') => void; onDownloadAll?: () => void; downloading?: boolean; batch?: boolean; label?: string;
 }) {
   const surface = useToolbarSurface();
-  const formats = <>{(['PNG', 'JPG', 'WEBP'] as const).map((format, index) => <DropdownMenu.Item key={format} onSelect={() => onDownload(format)}><span>{format}</span><span>{index + 1}</span></DropdownMenu.Item>)}<DropdownMenu.Item><span>SVG</span><span>4</span></DropdownMenu.Item></>;
+  const formats = <>{(['PNG', 'JPG', 'WEBP'] as const).map((format, index) => <DropdownMenu.Item key={format} onSelect={() => onDownload(format)}><span>{format}</span><span>{index + 1}</span></DropdownMenu.Item>)}<DropdownMenu.Item disabled={!svg} onSelect={() => onDownload('SVG')}><span>SVG</span><span>4</span></DropdownMenu.Item></>;
   return <DropdownMenu.Root modal={false}>
     <FullscreenTip label={label ?? 'Download'}><DropdownMenu.Trigger asChild><button type="button" aria-label={label ?? (batch ? 'Batch download actions' : 'Download')}><Download /></button></DropdownMenu.Trigger></FullscreenTip>
     <DropdownMenu.Portal container={portal}><DropdownMenu.Content data-toolbar-surface={surface} className={`image-fullscreen-menu${batch ? '' : ' image-fullscreen-format-menu'}`} sideOffset={3} align="center"

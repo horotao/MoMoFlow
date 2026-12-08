@@ -154,3 +154,20 @@ export function parseVideoTaskResult(result: { videos?: { url?: unknown; last_fr
   }
   return { videoUrl: apimartResultUrl(first), ...(lastFrameUrl ? { lastFrameUrl } : {}) };
 }
+
+// Gold prices per second. Reference clips affect each model's billable duration differently.
+export function videoGenerationCredits(composer: VideoComposer, imageCount: number, videoDurations: (number | undefined)[]) {
+  const output = composer.seconds === -1 ? 30 : composer.seconds;
+  if (composer.model === 'magi') return output * 0.8;
+  let input = 0;
+  for (const duration of videoDurations) {
+    if (duration === undefined || !Number.isFinite(duration) || duration <= 0) return;
+    input += duration;
+  }
+  const resolution = videoOptions(composer).resolution ?? videoCapabilities[composer.model].resolutions[0];
+  if (composer.model === 'minimax') return (output + input) * (resolution === '2K' ? 0.9144 : 0.5712)
+    + Math.max(0, imageCount - 5) * 0.2288;
+  if (composer.model === 'kling') return input ? (output + Math.max(output, Math.ceil(input))) * 0.5714 : output * 0.8571;
+  const rate = resolution === '480p' ? { input: 0.384, output: 0.6312 } : { input: 0.864, output: 1.4192 };
+  return (input + output) * (input ? rate.input : rate.output);
+}

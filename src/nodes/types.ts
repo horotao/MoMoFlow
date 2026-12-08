@@ -24,6 +24,7 @@ export type TextNode = Node<{ lessonPreset?: boolean; text: string; textSource?:
 export type CanvasText = TextNode & { data: { textComposer: TextComposerData } };
 export const isCanvasTextNode = (node: AppNode): node is CanvasText => node.type === 'text' && 'textComposer' in node.data && Boolean(node.data.textComposer);
 export type FileAsset = {
+  taskCredits?: number;
   id: string; name: string; url: string; kind: 'image' | 'video' | 'audio' | '3d'; size?: number; width?: number; height?: number;
   mimeType?: string; duration?: number; createdAt?: number;
   // Preserve gray-mask semantics through pass-through nodes and saved snapshots.

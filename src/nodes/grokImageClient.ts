@@ -20,7 +20,7 @@ export async function requestGrokImage(input: GrokImageRequest, signal: AbortSig
     bitmap.close();
     signal.throwIfAborted();
     const createdAt = Date.now();
-    return [{ id: crypto.randomUUID(), name: `Grok-Imagine-2.0-${createdAt}.${blob.type.slice(6)}`, kind: 'image',
+    return [{ taskCredits: result.taskCredits, id: crypto.randomUUID(), name: `Grok-Imagine-2.0-${createdAt}.${blob.type.slice(6)}`, kind: 'image',
       url: assetResources.create(blob), size: blob.size, mimeType: blob.type, width, height, createdAt }];
   });
 }

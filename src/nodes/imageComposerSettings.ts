@@ -88,7 +88,7 @@ export function changeComposerSettings(data: SunburstNode['data'], change: Parti
   const selectedVariant = nextVariant ? { variant: nextVariant } : {};
   const fixedChannel = gptImage25Channel(model, data.channelModel);
   const channelPatch = fixedChannel ? { provider: 'apimart' as const, channelModel: fixedChannel,
-    ...sunburstProviderSettings(data, 'apimart', fixedChannel) }
+    ...sunburstProviderSettings(data, 'apimart', fixedChannel), ...(data.outputFormat === 'svg' ? { outputFormat: 'png' as const } : {}) }
     : change.selection && data.channelModel?.startsWith('gpt-image-2.5')
       ? { channelModel: isApimartExt(data.channelModel) ? 'gpt-image-2.6-ext' as const : 'gpt-image-2.6' as const } : {};
   const updated = { ...data, ...selectedVariant, ...channelPatch, composer };
@@ -117,6 +117,7 @@ export function changeComposerChannel(data: SunburstNode['data'], channel: Sunbu
   const provider: SunburstProvider = channel === 'openai' ? 'openai' : 'apimart';
   const channelModel = channel === 'openai' ? data.channelModel : channel;
   const converted = sunburstProviderSettings(data, provider, channelModel);
+  if (channel !== 'openai' && data.outputFormat === 'svg') converted.outputFormat = 'png';
   const next = { ...data, ...converted, provider, channelModel };
   const previousRatio = data.composer!.ratio;
   const ratio = next.outputFormat !== 'gif' && composerAspectRatios(next).includes(previousRatio) ? previousRatio : 'auto';

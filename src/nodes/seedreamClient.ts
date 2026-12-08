@@ -30,6 +30,6 @@ export async function requestSeedream(input: SeedreamRequest, signal: AbortSigna
     const source = await downloadApimartResult(result, settings.outputFormat, signal);
     const { blob, width, height } = await encodeRasterImage(source, settings.outputFormat, signal);
     signal.throwIfAborted();
-    return { id: crypto.randomUUID(), name: `Seedream-${Date.now()}.${settings.outputFormat}`, kind: 'image', url: assetResources.create(blob), size: blob.size, width, height };
+    return { taskCredits: result.taskCredits, id: crypto.randomUUID(), name: `Seedream-${Date.now()}.${settings.outputFormat}`, kind: 'image', url: assetResources.create(blob), size: blob.size, width, height };
   });
 }

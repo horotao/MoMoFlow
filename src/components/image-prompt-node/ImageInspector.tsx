@@ -6,6 +6,7 @@ import { selectedImageResult } from '../../nodes/annotationGraph';
 import { useVisibleCanvasImage } from '../../nodes/visibleCanvasImage';
 import { assetResources } from '../../nodes/assetResources';
 import { measureAsset } from '../../nodes/fileMedia';
+import { creditLabel } from '../../nodes/mediaCredits';
 import { imageCreatedAt, imageDateLabel, imageFormat, imageModel, imageSizeLabel } from '../../nodes/imageMetadata';
 import { ImageGenerationOptions } from './ImageGenerationOptions';
 import { MediaInformationCard } from './MediaInformationCard';
@@ -87,6 +88,7 @@ function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, 
   }, [asset]);
   const rows = asset && measured ? [
     ...(generated ? [['模型', imageModel(asset) ?? '—']] : []),
+    ...(generated && asset.taskCredits !== undefined ? [['本次任务用量', creditLabel(asset.taskCredits)]] : []),
     ['格式', imageFormat(measured) ?? '—'], ['大小', imageSizeLabel(measured.size)],
     ['分辨率', measured.width && measured.height ? `${measured.width} × ${measured.height}${asset.crop ? '（已裁剪）' : ''}` : '—'],
     ['创建时间', imageDateLabel(imageCreatedAt(asset))],
