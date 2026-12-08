@@ -1,4 +1,4 @@
-import { isCanvasImageNode } from '../../nodes/types.ts';
+import { isCanvasGrade, isCanvasImageNode } from '../../nodes/types.ts';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
@@ -24,6 +24,10 @@ test('每一步只引用已出现的节点，所有运行结果均有本地预�
       last = step.node;
       const node = lesson.nodes[last];
       for (const input of node.inputs ?? []) assert.ok(input >= 0 && input < last);
+      if (node.kind === 'color-grade') {
+        assert.ok(!step.run);
+        continue;
+      }
       assert.ok(node.output.trim());
       if (node.kind !== 'text') checkPhoto(node.output);
       if (step.run) {
@@ -73,7 +77,7 @@ test('课程使用正式节点和端口，保留已有节点与手动拖动的�
     ['result', 'image-0'], ['text', 'text'], ['text', 'prompt'], ['result', 'image-0'],
   ]);
   assert.deepEqual(generationNodes(nodes).map(n => n.id), [original.id, nodes[2].id, nodes[3].id, nodes[5].id]);
-  assert.equal(selectedResult(nodes[5])?.url, '/nodecademy/result.jpg');
+  assert.equal(selectedResult(nodes[5])?.url, '/nodecademy/blueclock.jpg');
   assert.equal(prepareModel({ nodes, edges: complete.edges }, nodes[5].id).length, 1);
 });
 
@@ -81,6 +85,7 @@ test('模拟运行前后图片节点尺寸一致，续学不重复插入节点',
   for (const course of lessons) {
     const session = crypto.randomUUID();
     const step = course.steps.map(s => Boolean(s.run)).lastIndexOf(true);
+    if (step < 0) continue;
     const progress = { ...initial, step, reached: step };
     const origin = { x: 0, y: 0 };
     const before = lessonGraph(course, progress, session, origin);
@@ -95,6 +100,7 @@ test('模拟运行前后图片节点尺寸一致，续学不重复插入节点',
 
 test('教学期间只运行预设，结课后所有生成节点可正常运行并保留预设结果', () => {
   for (const course of lessons) {
+    if (!course.steps.some(s => s.run)) continue;
     const session = crypto.randomUUID();
     const origin = { x: 0, y: 0 };
     const step = course.steps.length - 1;
@@ -140,7 +146,7 @@ test('风格课显示比例和再次生成尺寸一致，旧节点可继续调�
   const [restored] = restoreCompletedLessons([legacy], { style: progress });
   assert.ok(isCanvasImageNode(restored));
   assert.equal(restored.data.size, '2:3');
-  const oldPrompt = image.data.composer.prompt.replace('低机位', '竖幅低机位');
+  const oldPrompt = '保留参考图中的人物身份和服装。采用竖幅低机位仰拍，人物身后留出大面积天空。夕阳从侧后方勾勒发丝和肩部，暖橙色高光与冷色阴影形成鲜明对比。让风吹动头发，保持皮肤与织物的真实纹理，呈现自然抓拍的时装摄影质感。';
   const legacyText = graph.nodes[2];
   assert.ok('text' in legacyText.data);
   legacyText.data.text = oldPrompt;
@@ -165,4 +171,19 @@ test('风格课显示比例和再次生成尺寸一致，旧节点可继续调�
   }
   restored.data.composer.prompt = oldPrompt + '保留竖幅';
   assert.equal(restoreCompletedLessons([restored], {})[0], restored);
+});
+
+test('调色练习使用真实动作节点，换步与结课保留用户参数', () => {
+  const course = lessons.find(item => item.id === 'grade')!;
+  const session = crypto.randomUUID();
+  const graph = lessonGraph(course, { ...initial, step: 1, reached: 1 }, session, { x: 0, y: 0 });
+  const action = graph.nodes[1];
+  assert.ok(isCanvasGrade(action));
+  assert.deepEqual(graph.edges.map(e => [e.source, e.sourceHandle, e.target, e.targetHandle]),
+    [[graph.nodes[0].id, 'result', action.id, 'image-0']]);
+  action.data.settings = { warmth: .3, saturation: 1.2 };
+  const finished = lessonGraph(course, { step: 3, reached: 3, done: true, finished: true }, session, { x: 0, y: 0 });
+  const nodes = mergeLessonNodes(graph.nodes, finished.nodes);
+  assert.deepEqual(nodes[1].data, action.data);
+  assert.equal(generationNodes(nodes).length, 0);
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { GraduationCapIcon } from '@hugeicons/core-free-icons';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -91,11 +91,12 @@ export function useNodecademy() {
               <div className="nc-scroll nc-catalog" ref={observeCatalog} onScroll={event => updateCatalogEdges(event.currentTarget)}>
                 <header><span className="nc-ring" style={{ background: 'conic-gradient(#46a758 ' + completed / lessons.length * 360 + 'deg, var(--nc-line) 0)' }}><span>{cap}</span></span>
                   <div><h3>Nodecademy</h3>已完成 {completed} / {lessons.length} 节课程</div></header>
-                <p>从生成第一张图片到搭建复杂的工作流，跟着课程边做边学，逐个掌握节点的用法。</p>
+                <p>从生成第一张图片到用动作节点调色，跟着课程边做边学，逐个掌握节点的用法。</p>
                 {lessons.map(item => {
                   const state = records[item.id];
-                  return <button className="nc-card" key={item.id} data-next={item === next} onClick={() => setCourse(item)}>
-                    <span className="nc-cover"><img src={photo(item.cover)} alt="" />
+                  return <button className="nc-card" key={item.id} data-next={item === next}
+                    style={{ '--nc-cover-image': `url("${photo(item.cover)}")` } as CSSProperties} onClick={() => setCourse(item)}>
+                    <span className="nc-cover" data-cover={item.cover}><img src={photo(item.cover)} alt="" />
                       {(state.done || item === next) && <span>{state.done ? <><Check size={12} />已完成</> : '下一课'}</span>}</span>
                     <span className="nc-caption"><strong>{item.title}</strong><span className="nc-description">{item.description}</span>
                       {state.done ? bars({ count: item.steps.length, current: item.steps.length }) : <span className="nc-primary">{state.reached ? '继续' : '开始'}</span>}
@@ -117,7 +118,7 @@ export function useNodecademy() {
                 {back}
                 {!finished && <h3>{course.title}</h3>}
                 <img className="nc-poster" src={photo(course.cover)} alt={course.title} />
-                {finished ? <><h3>课程完成</h3><p>{course.summary}再次运行将使用当前模型，可能产生费用。</p><button className="nc-small" onClick={reset}>返回课程列表</button></>
+                {finished ? <><h3>课程完成</h3><p>{course.summary}{course.steps.some(step => step.run) && '再次运行将使用当前模型，可能产生费用。'}</p><button className="nc-small" onClick={reset}>返回课程列表</button></>
                   : <><p>在这节课中，你将学会</p><ul>{course.goals.map(goal => <li key={goal}>{goal}</li>)}</ul></>}
               </div>
               {!finished && <button className="nc-primary" onClick={() => {

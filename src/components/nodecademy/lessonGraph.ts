@@ -8,10 +8,11 @@ import { lessons, photo, updateLessonPrompt, type Lesson, type LessonNode, type 
 
 export const lessonId = (session: string, index: number) => 'lesson-' + session + '-' + index;
 const dimensions: Record<string, [number, number]> = {
-  bridge: [1600, 1600], field: [1194, 1600], reference: [1280, 1600], target: [1091, 1600], result: [1073, 1600],
+  citrus: [1536, 1024], canoe: [1024, 1024], traveler: [1024, 1536], lighthouse: [1536, 1024], coastwalk: [1152, 1536],
+  mokapot: [1024, 1536], alarmclock: [1024, 1536], blueclock: [1024, 1536],
 };
-function asset(item: LessonNode, id: string): FileAsset {
-  const [width, height] = dimensions[item.output] ?? dimensions.field;
+function asset(item: Exclude<LessonNode, { kind: 'color-grade' }>, id: string): FileAsset {
+  const [width, height] = dimensions[item.output];
   return { id: id + '-asset', name: item.name, kind: 'image', url: photo(item.output), width, height, mimeType: 'image/jpeg' };
 }
 
@@ -29,6 +30,10 @@ export function lessonGraph(course: Lesson, progress: Progress, session: string,
     }
     const common = { id: id(index), selected: index === course.steps[progress.step].node };
     const label = item.name;
+    if (item.kind === 'color-grade') {
+      const node = createLibraryNode('color-grade', position);
+      return { ...node, ...common, data: { ...node.data, label } };
+    }
     if (item.kind === 'text') {
       const node = createLibraryNode('text', position);
       return { ...node, ...common, data: { ...node.data, label, lessonPreset: true, text: complete ? item.output : '',
@@ -42,7 +47,7 @@ export function lessonGraph(course: Lesson, progress: Progress, session: string,
     const node = createLibraryNode('image', position);
     return { ...node, ...common, data: { ...node.data, label, lessonPreset: { width: image.width!, height: image.height! },
       ...changeComposerSettings(node.data, { prompt: item.prompt ?? '', quantity: 1,
-        ratio: item.output === 'bridge' ? '1:1' : item.output === 'field' ? '3:4' : '2:3' }),
+        ratio: item.output === 'canoe' ? '1:1' : item.output === 'coastwalk' ? '3:4' : '2:3' }),
       results: complete ? [image] : [], activeResultId: complete ? image.id : undefined } };
   });
   return { nodes: progress.finished ? nodes.map(releasePreset) : nodes, edges };
@@ -69,7 +74,10 @@ export function restoreCompletedLessons(nodes: AppNode[], records: Record<string
       if (!isCanvasImageNode(node) || !node.data.lessonPreset) continue;
       const session = sessionOf(node.id);
       if (!session || session === record.session || node.id !== lessonId(session, last)) continue;
-      if (node.data.results?.some(result => result.url === photo(course.cover))) completed.add(session);
+      if (node.data.results?.some(result => result.url === photo(course.cover)
+        || (course.id === 'first' && result.url === photo('bridge'))
+        || (course.id === 'combine' && result.url === photo('field'))
+        || (course.id === 'style' && result.url === photo('result')))) completed.add(session);
     }
   }
   return nodes.map(node => {
@@ -101,6 +109,29 @@ export function mergeLessonNodes(current: AppNode[], additions: AppNode[]): AppN
     const next = pending.get(node.id);
     pending.delete(node.id);
     const selected = Boolean(next?.selected);
+    // Upgrade bundled examples only while merging the matching lesson session.
+    if (next && isCanvasImageNode(next) && isCanvasImageNode(node)) {
+      const oldReference = node.data.results?.[0]?.url;
+      const newReference = next.data.results?.[0]?.url;
+      if (node.data.imageSource === 'imported' && node.data.results?.length === 1
+        && ((oldReference === photo('person') && newReference === photo('traveler'))
+          || (oldReference === photo('reference') && newReference === photo('mokapot'))
+          || (oldReference === photo('target') && newReference === photo('alarmclock'))
+          || (oldReference === photo('landscape') && newReference === photo('lighthouse'))))
+        return { ...node, selected, data: { ...node.data, label: next.data.label,
+          results: next.data.results, activeResultId: next.data.activeResultId } };
+      if (node.data.lessonPreset && ((node.data.label === '日落时的城市' && next.data.label === lessons[0].nodes[0].name)
+        || (node.data.label === '应用提取的风格' && next.data.label === '用硬光重拍闹钟')
+        || (node.data.label === '融合两张参考图' && next.data.label === '灯塔步道上的旅行者')))
+        return { ...node, selected, data: { ...node.data, label: next.data.label, lessonPreset: next.data.lessonPreset,
+          composer: { ...node.data.composer, prompt: next.data.composer.prompt },
+          results: next.data.results, activeResultId: next.data.activeResultId } };
+    }
+    if (next && isCanvasTextNode(next) && isCanvasTextNode(node) && node.data.lessonPreset
+      && ((node.data.label === '分析图片风格' && next.data.label === '观察静物布光')
+        || (node.data.label === '提炼风格提示词' && next.data.label === '写成静物摄影提示词')))
+      return { ...node, selected, data: { ...node.data, label: next.data.label, lessonPreset: next.data.lessonPreset,
+        text: next.data.text, textComposer: { ...node.data.textComposer, prompt: next.data.textComposer.prompt } } };
     if (next && (isCanvasTextNode(next) || isCanvasImageNode(next)) && !next.data.lessonPreset) node = releasePreset(node);
     if (next && isCanvasTextNode(next) && isCanvasTextNode(node) && next.data.text && !node.data.text)
       return { ...node, selected, data: { ...node.data, text: next.data.text } };

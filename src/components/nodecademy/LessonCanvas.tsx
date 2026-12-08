@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type React
 import { useReactFlow, useStore, ViewportPortal, type Edge } from '@xyflow/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { animateMentionWire } from '../../edges/mentionWireAnimation';
-import type { AppNode } from '../../nodes/types';
+import { isCanvasGrade, type AppNode } from '../../nodes/types';
 import { usePublishNodeGeneration } from '../../nodes/visibleCanvasText';
+import { connectedResult } from '../../nodes/actionNode/shared/result';
 import { photo, type Lesson, type Progress } from './lessons';
 import { lessonGraph, lessonId, mergeLessonNodes } from './lessonGraph';
 import { LessonRunContext } from './lessonRun';
@@ -81,6 +82,13 @@ export function LessonGuide({ session, setNodes, setEdges }: Graph & { session: 
   const x = useStore(s => s.nodeLookup.get(id)?.internals.positionAbsolute.x);
   const y = useStore(s => s.nodeLookup.get(id)?.internals.positionAbsolute.y);
   const w = useStore(s => s.nodeLookup.get(id)?.measured.width);
+  const ready = useStore(s => {
+    if (!current.requires) return true;
+    if (current.requires === 'result') return !!connectedResult(id, s.edges, key => s.nodeLookup.get(key)?.internals.userNode as AppNode | undefined);
+    const node = s.nodeLookup.get(id)?.internals.userNode as AppNode | undefined;
+    if (!isCanvasGrade(node)) return false;
+    return current.requires === 'warmth' ? (node.data.settings.warmth ?? 0) > 0 : (node.data.settings.saturation ?? 1) > 1;
+  });
   const h = useStore(s => s.nodeLookup.get(id)?.measured.height);
   useLayoutEffect(() => {
     const key = progress.session!;
@@ -124,7 +132,7 @@ export function LessonGuide({ session, setNodes, setEdges }: Graph & { session: 
       animate={{ opacity: 1, x: 0, transition: { delay: reduced ? 0 : .41, duration: reduced ? 0 : .17 } }}
       exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: reduced ? 0 : .1 } }}>
       <strong>{current.title}</strong><p>{current.body}</p>
-      {!current.run && <button className="nc-small" onClick={advance}>继续</button>}
+      {!current.run && <button className="nc-small" disabled={!ready} onClick={advance}>继续</button>}
     </motion.aside>}
   </AnimatePresence></ViewportPortal>;
 }

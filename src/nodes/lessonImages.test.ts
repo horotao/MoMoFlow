@@ -6,7 +6,7 @@ import { isLessonImage, photo } from './lessonImages.ts';
 test('only bundled lesson paths join the supported image sources', async t => {
   const signal = new AbortController().signal;
   t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected fetch'));
-  for (const name of ['bridge', 'field', 'reference', 'target', 'result', 'person', 'landscape']) {
+  for (const name of ['citrus', 'canoe', 'traveler', 'lighthouse', 'coastwalk', 'mokapot', 'alarmclock', 'blueclock', 'bridge', 'field', 'reference', 'target', 'result', 'person', 'landscape']) {
     assert.ok(isLessonImage(photo(name)));
   }
   for (const path of ['/api/settings', '//other.example/a.jpg', '/nodecademy/../secret.jpg',

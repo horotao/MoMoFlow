@@ -29,6 +29,7 @@
 .nc-page { display: flex; flex-direction: column; max-height: calc(70dvh - 2px); padding: 16px; }
 .nc-scroll { overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .nc-panel button, .nc-coach button { cursor: pointer; }
+.nc-coach .nc-small:disabled { opacity: .45; cursor: default; }
 .nc-panel button:disabled { cursor: default; }
 .nc-panel :is(h3,strong), .nc-coach strong { font-size: 14px; line-height: 17.5px; font-weight: 550; color: #eeeeec; }
 .nc-panel p, .nc-coach p { margin: 0; color: var(--nc-muted); }
@@ -53,9 +54,27 @@
 .nc-card:hover { background: rgb(250 250 242 / 19%); border-color: #ffffff40; }
 .nc-cover { display: block; position: relative; height: 144px; }
 .nc-cover img, .nc-poster { width: 100%; height: 100%; object-fit: cover; }
-.nc-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 55%, #0005); }
+.nc-cover[data-cover=coastwalk] img { object-position: center 20%; }
+.nc-cover[data-cover=blueclock] { background: var(--nc-cover-image) center top / 100% auto; }
+.nc-cover[data-cover=blueclock] img {
+  display: block; width: min(100%, 196px); margin: auto; object-position: center 82%;
+  mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
+}
 .nc-cover > span { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 2px 8px; background: #111e; border-radius: 99px; font-size: 12px; line-height: 12px; }
-.nc-caption { display: grid; gap: 4px; padding: 16px; color: var(--nc-muted); }
+.nc-caption {
+  position: relative; isolation: isolate; display: grid; gap: 4px; padding: 16px;
+  color: rgb(255 255 255 / 83%);
+}
+.nc-caption::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -46px -32px -32px;
+  /* Extend the bottom strip of each cover into its caption. */
+  background: var(--nc-cover-image) center bottom / 100% 1200%;
+  filter: blur(9px);
+  mask-image: linear-gradient(to bottom, transparent, #000 44px);
+}
+.nc-cover[data-cover=coastwalk] + .nc-caption::before { background-position: center top; }
+.nc-cover[data-cover=coastwalk] + .nc-caption { color: #203042; }
+.nc-cover[data-cover=coastwalk] + .nc-caption strong { color: #142131; }
 .nc-primary, .nc-small { display: grid; place-items: center; color: #111110; background: #eeeeec; font-weight: 600; }
 .nc-primary { margin-top: 12px; min-height: 40px; border-radius: 99px; }
 .nc-small { margin-top: 12px; padding: 0 12px; min-height: 32px; border-radius: 8px; }

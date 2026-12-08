@@ -1,5 +1,5 @@
 // Saved projects refer to these bundled files by root-relative URL.
-const photos = new Set(['bridge', 'field', 'reference', 'target', 'result']);
+const photos = new Set(['citrus', 'canoe', 'traveler', 'lighthouse', 'coastwalk', 'mokapot', 'alarmclock', 'blueclock', 'bridge', 'field', 'reference', 'target', 'result']);
 const crops = new Map([
   ['person', { x: .37, y: .34, width: .26, height: .27 }],
   ['landscape', { x: .60, y: .25, width: .40, height: .23 }],
