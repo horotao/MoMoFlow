@@ -8,6 +8,7 @@ import { useCanvasMentions } from './CanvasMentionContext';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Handle, NodeResizer, Position, useEdges, useNodesData, useReactFlow, useStore, useStoreApi, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { canvasTextMaxSize, canvasTextMinSize, canvasTextSize } from './canvasImageGeometry';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { syncScrollFade, useScrollFade } from '../components/ui/useScrollFade';
@@ -78,7 +79,8 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
   const revealTimer = useRef<ReturnType<typeof setTimeout>>();
   const request = useRef<AbortController>();
   const { feedback } = useModelTaskStore();
-  const [error, setError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
+  const textNoticeKey = `${id}:text`;
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const history = textHistory(data);
@@ -163,7 +165,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
       items: ids.map((itemId, index) => ({ id: itemId, state: 'queued', text: '', prompt: promptFor(index) })) };
     follow.current = true;
     clearTimeout(revealTimer.current); setRevealingResult(undefined);
-    setError(''); viewing.current = undefined; setViewing(undefined); setBatch(initial);
+    dismissNotice(nodeNoticeId(textNoticeKey)); viewing.current = undefined; setViewing(undefined); setBatch(initial);
     try {
       const executors = new Map<number, ReturnType<typeof prepareTextRequest>>();
       const execute = async (signal: AbortSignal, onText: (text: string) => void, index: number) => {
@@ -240,7 +242,13 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
     if (fallback) setNodes(nodes => nodes.map(node => node.id === id && isCanvasTextNode(node)
       ? { ...node, data: { ...node.data, ...selectTextResult(node.data, fallback) } } : node));
     request.current = undefined; setBatch(null);
-    setError('已停止本批生成，已完成结果已保留。已提交请求仍可能计费。');
+    showNotice({
+      kind: 'node-notice',
+      key: textNoticeKey,
+      status: 'warning',
+      title: '已停止文本生成',
+      description: '已完成结果已保留。已提交请求仍可能计费。',
+    });
   }
   const output = item ? item.text : data.text;
   const preview = <TextOutput key={outputId} text={output} citations={item ? item.result?.citations : active?.citations}
@@ -331,6 +339,5 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
         textHasOutput={Boolean(batch || active)}
         textModelPicker={<TextModelPicker selection={composer.selection} onChange={selection => edit({ selection })} locked={data.locked} pinned={toolbarPins} onPinnedChange={setToolbarPins} />} />}
     />
-    {error && <div className="text-node-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭文本生成提示" onClick={() => setError('')}>×</button></div>}
   </>;
 }

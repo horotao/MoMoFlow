@@ -116,7 +116,6 @@
   line-height: var(--type-caption-line);
 }
 .canvas-project-menu > .canvas-project-error { flex-shrink: 0; box-sizing: border-box; width: auto; margin-top: 4px; padding: 4px 8px; border: 0; background: var(--muted); }
-.react-flow__panel.canvas-save-status { margin: 56px 20px 0; z-index: 29; }
 @media (max-width: 360px) { .canvas-project-name { max-width: 72px; } .canvas-project-info { gap: 6px; } }
 
 .canvas-project-folders {

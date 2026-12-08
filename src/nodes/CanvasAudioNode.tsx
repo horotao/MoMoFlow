@@ -6,6 +6,7 @@ import { routedEdges } from './router.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Handle, Position, useEdges, useNodesData, useReactFlow, useStore, type NodeProps } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
@@ -32,7 +33,8 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState<number>();
   const { feedback } = useModelTaskStore();
-  const [error, setError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
+  const audioNoticeKey = `${id}:audio`;
   const pending = useRef<AbortController>();
   const task = useRef<string>();
   const mount = useRef<HTMLDivElement>(null);
@@ -53,8 +55,14 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
     pending.current.abort();
     pending.current = undefined;
     setStartedAt(null);
-    setError('已停止等待，已提交的云端任务可能继续计费。' + (task.current ? ' 任务编号：' + task.current : ''));
-  }, []);
+    showNotice({
+      kind: 'node-notice',
+      key: audioNoticeKey,
+      status: 'warning',
+      title: '已停止音频等待',
+      description: '已提交的云端任务可能继续计费。' + (task.current ? ' 任务编号：' + task.current : ''),
+    });
+  }, [audioNoticeKey, showNotice]);
   useLayoutEffect(() => () => { pending.current?.abort(); }, []);
   useLayoutEffect(() => { if (locked) stop(); }, [locked, stop]);
   const run = useCallback(async () => {
@@ -81,7 +89,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
     pending.current = controller;
     task.current = undefined;
     const finishTask = feedback.begin(id, 'audio', audioModel.name, controller.signal, stop);
-    setError('');
+    dismissNotice(nodeNoticeId(audioNoticeKey));
     setProgress(undefined);
     setStartedAt(Date.now());
     const originalId = node.data.activeAudioId;
@@ -122,7 +130,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
       finishTask('cancelled');
       if (pending.current === controller) { pending.current = undefined; setStartedAt(null); }
     }
-  }, [id, getNode, getNodes, getEdges, updateNodeData, feedback, stop]);
+  }, [id, audioNoticeKey, dismissNotice, getNode, getNodes, getEdges, updateNodeData, feedback, stop]);
   useEffect(() => {
     function start(event: Event) {
       const detail = (event as CustomEvent<ComposerRunRequest>).detail;
@@ -169,8 +177,6 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
           const link = document.createElement('a');
           link.href = result?.asset?.url ?? audioPreview.url; link.download = result?.asset?.name ?? data.label + '.wav'; link.click();
         }} />} />
-    {error && <div role="alert" className="text-node-error audio-node-error nodrag nopan nowheel" onPointerDown={event => event.stopPropagation()}>
-      {error}<button type="button" aria-label="关闭音频生成提示" onClick={() => setError('')}>×</button></div>}
     {selected && !hideTools && canvas && createPortal(<AudioInspector {...settings} name={data.label} result={result} />, canvas)}
   </div>;
 }

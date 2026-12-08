@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { ImagePromptNode, type ImagePromptNodeProps } from '../components/image-prompt-node/ImagePromptNode';
 import { ImageAssetPreview } from '../components/image-prompt-node/ImageAssetPreview';
 import { useNodeCommand, requestNodeCommand } from './nodeCommands';
@@ -25,15 +26,20 @@ export type CanvasImageChrome = Pick<ImagePromptNodeProps, 'title' | 'onTitleCha
 
 export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: string; asset?: FileAsset; results?: FileAsset[]; chrome: CanvasImageChrome }) {
   const { setNodes, getEdges } = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const tasks = useModelTaskStore();
-  const [error, setError] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
   const { output, toolbarHidden, replacing, ...frame } = chrome;
   const crop = useCanvasImageCrop(id, asset, Boolean(frame.locked) || replacing);
   const draw = useCanvasImageDraw(id, asset, Boolean(frame.locked) || replacing || crop.active);
   const maskedEdit = useCanvasMaskedImageEdit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active);
-  const gridSplit = useCanvasImageGridSplit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
+  const reportGridSplitError = (message: string) => {
+    const key = `${id}:grid-split`;
+    if (message) showNotice({ kind: 'node-notice', key, title: '图片切分失败', description: message });
+    else dismissNotice(nodeNoticeId(key));
+  };
+  const gridSplit = useCanvasImageGridSplit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active, reportGridSplitError);
   const addQuickAction = useCanvasImageQuickAction(id, !asset || Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
@@ -73,11 +79,16 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting,
         replaceDisabled: replacing, onReplaceImage: () => requestNodeCommand(id, 'replace'), downloadDisabled: !asset,
         onPreviewImage: asset ? () => setPreviewOpen(true) : undefined,
-        onDownload: () => { if (asset) void downloadAsset(asset).catch(() => setError('图片下载失败。')); },
+        onDownload: () => {
+          if (asset) {
+            void downloadAsset(asset).catch(() =>
+              showNotice({ kind: 'node-download', description: '图片下载失败，请重试。', isImage: true }),
+            );
+          }
+        },
       }}
     />
-    {crop.editor}{crop.error}{draw.editor}{draw.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
+    {crop.editor}{draw.editor}{maskedEdit.editor}
     {previewOpen && asset && <ImageAssetPreview asset={asset} assets={results} onClose={() => setPreviewOpen(false)} />}
-    {error && <button type="button" className="nodrag" role="alert" onClick={() => setError('')}>{error}</button>}
   </div>;
 }

@@ -99,9 +99,6 @@
   .text-node .image-node-variant-row > button:hover:enabled .image-node-icon { scale: 1.1; }
   .text-node .image-node-variant-row > button:active:enabled .image-node-icon { scale: .95; }
 }
-.text-node-error { position: absolute; top: calc(100% + 8px); left: 0; right: 0; padding: 10px 32px 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); font-family: var(--font-ui); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-align: left; white-space: pre-wrap; user-select: text; }
-.text-node-error > button { position: absolute; right: 8px; top: 8px; border: 0; background: transparent; color: var(--muted-foreground); cursor: pointer; }
-.canvas-text-mount:has(.image-node-variants) > .text-node-error { top: calc(100% + 78px); }
 .canvas-text-resize-frame {
   --text-resize-px: calc(1px / var(--canvas-zoom, 1));
   position: absolute;

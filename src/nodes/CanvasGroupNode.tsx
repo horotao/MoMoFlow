@@ -6,6 +6,7 @@ import { Download, Play, Ungroup } from 'lucide-react';
 import { AnimatePresence, useIsPresent } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { CanvasAlignmentMenu } from '../components/CanvasAlignmentMenu';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { CanvasToolbarDivider, CanvasToolbarSurface } from '../components/CanvasSelectionToolbar';
 import { canvasDownloadContents } from './canvasDownloads';
 import { arrangeGroup, ungroupNodes } from './canvasGroups';
@@ -127,13 +128,21 @@ function GroupActions({ id, name, color, menu, onFocusChange, onMenuChange, onCo
   const runnable = generationNodes(members).length;
   const editable = members.filter(node => !isNodeLocked(node)).length;
   const contents = useMemo(() => canvasDownloadContents(members), [members]);
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const noticeKey = `${id}:group-download`;
   const download = async () => {
     if (busy) return;
-    setBusy(true); setError(false);
+    setBusy(true); dismissNotice(nodeNoticeId(noticeKey));
     try { await downloadAssets(contents.assets, { extraFiles: contents.extraFiles, name: `${name}.zip` }); }
-    catch { setError(true); }
+    catch {
+      showNotice({
+        kind: 'node-notice',
+        key: noticeKey,
+        title: '群组下载失败',
+        description: '下载群组内容失败，请重试。',
+      });
+    }
     finally { setBusy(false); }
   };
   return <CanvasToolbarSurface className="canvas-group-toolbar" aria-label="群组工具栏"
@@ -174,6 +183,5 @@ function GroupActions({ id, name, color, menu, onFocusChange, onMenuChange, onCo
       disabled={!runnable || runnable > maxSelectionGenerationNodes} onClick={() => requestCanvasRun(members.map(node => node.id))}>
       <Play className="canvas-toolbar-play-icon" size={16} aria-hidden="true" />
     </button></NodeToolbarTooltip>
-    {error && <span className="canvas-group-download-error" role="alert">下载群组内容失败，请重试。</span>}
   </CanvasToolbarSurface>;
 }

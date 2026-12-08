@@ -3,6 +3,7 @@ import { useActionPreview } from './focus';
 import { createPortal } from 'react-dom';
 import { wireCurve } from '../../../edges/wireGeometry';
 import { useModelTaskStore } from '../../../components/useModelTasks';
+import { nodeNoticeId, useCanvasNotifications } from '../../../components/CanvasNotificationsContext';
 import { syncImageReferenceRatios } from '../../imageReferenceRatio';
 import { isActiveTask } from '../../taskQueue';
 import { connectedResult, appendResult, resultBounds, resultHandles } from './result';
@@ -21,7 +22,7 @@ import {
   Image,
   Layers,
 } from 'lucide-react';
-import { useMemo, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePromptIcon } from '../../../components/image-prompt-node/ImagePromptIcon';
 import { ActionInputPort, ActionInputRow } from './ActionInput';
 import { useMagneticPorts } from '../../../components/image-prompt-node/useMagneticPorts';
@@ -123,6 +124,21 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
     ? filterSizeError(filterValues, decoded?.url === asset.url ? decoded : asset)
     : '';
   const error = sizeError || renderError;
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
+  const actionNoticeKey = `${id}:action`;
+  useEffect(() => {
+    if (error) {
+      showNotice({
+        kind: 'node-notice',
+        key: actionNoticeKey,
+        title: `${action}节点提示`,
+        description: error,
+      });
+    } else {
+      dismissNotice(nodeNoticeId(actionNoticeKey));
+    }
+  }, [action, actionNoticeKey, dismissNotice, error, showNotice]);
+  useEffect(() => () => dismissNotice(nodeNoticeId(actionNoticeKey)), [actionNoticeKey, dismissNotice]);
   const root = useStore((state) => state.domNode);
   const tasks = useModelTaskStore();
   const { feedback } = tasks;
@@ -340,11 +356,6 @@ export function ImageActionNode({ id, type, data, selected, isConnectable, delet
             </header>
             {pending.url && <img src={pending.url} alt="" />}
           </div>
-        </div>
-      )}
-      {error && (
-        <div className="canvas-image-error" role="alert">
-          {error}
         </div>
       )}
     </>}>

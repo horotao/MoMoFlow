@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { finishImageAnalysisScan } from '../components/image-prompt-node/finishImageAnalysisScan';
 import { BackgroundRemovalScan } from '../components/image-prompt-node/BackgroundRemovalScan';
 import { createLibraryNode } from '../components/libraryCatalog';
@@ -18,8 +19,9 @@ export function requestImageRemoveBackground(id: string) {
 
 export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, disabled = false) {
   const flow = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'finishing'>('idle');
-  const [error, setError] = useState('');
+  const noticeKey = `${id}:remove-bg`;
   const scanCanvas = useRef<HTMLCanvasElement>(null);
   const operation = useRef<AbortController>();
   const activeAsset = useRef<{ id: string; url: string }>();
@@ -52,7 +54,7 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
     activeAsset.current = { id: asset.id, url: asset.url };
     const release = assetResources.retain([asset.url]);
     setPhase('scanning');
-    setError('');
+    dismissNotice(nodeNoticeId(noticeKey));
     try {
       const measured = hasImageDimensions(asset) ? asset : await measureAsset(asset);
       if (controller.signal.aborted || !matches(asset)) return;
@@ -88,7 +90,12 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
       window.dispatchEvent(new CustomEvent('describer-run', { detail: node.id }));
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : '移除背景分析失败，请重试。');
+        showNotice({
+          kind: 'node-notice',
+          key: noticeKey,
+          title: '移除背景失败',
+          description: cause instanceof Error ? cause.message : '移除背景分析失败，请重试。',
+        });
       }
     } finally {
       release();
@@ -98,7 +105,7 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
         setPhase('idle');
       }
     }
-  }, [asset, disabled, flow, id, matches]);
+  }, [asset, disabled, dismissNotice, flow, id, matches, noticeKey, showNotice]);
 
   useEffect(() => {
     const onRequest = (event: Event) => {
@@ -112,9 +119,5 @@ export function useCanvasImageRemoveBackground(id: string, asset?: FileAsset, di
     start,
     active: phase !== 'idle',
     overlay: phase !== 'idle' && <BackgroundRemovalScan canvasRef={scanCanvas} finishing={phase === 'finishing'} />,
-    error: error ? <div className="canvas-image-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>
-      {error}
-      <button type="button" aria-label="关闭提示" onClick={() => setError('')}>×</button>
-    </div> : null,
   };
 }

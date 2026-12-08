@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { ImageCropEditor } from '../components/image-prompt-node/ImageCropEditor';
 import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
 import { cropImageAsset, sameCrop } from './imageCrop';
@@ -13,10 +14,16 @@ export function requestImageCrop(id: string) {
 
 export function useCanvasImageCrop(id: string, asset?: FileAsset, disabled = false) {
   const { getNode, updateNodeData, setNodes } = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const internals = useUpdateNodeInternals();
   const [session, setSession] = useState<{ asset: FileAsset; source: FileAsset }>();
-  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const noticeKey = `${id}:crop`;
+  const reportError = useCallback(
+    (description: string) => showNotice({ kind: 'node-notice', key: noticeKey, title: '图片裁剪失败', description }),
+    [noticeKey, showNotice],
+  );
+  const clearError = useCallback(() => dismissNotice(nodeNoticeId(noticeKey)), [dismissNotice, noticeKey]);
   const operation = useRef(0);
   const pending = useRef<string>();
   const mounted = useRef(true);
@@ -30,14 +37,14 @@ export function useCanvasImageCrop(id: string, asset?: FileAsset, disabled = fal
   const open = useCallback(async () => {
     if (!asset || disabled) return;
     const token = ++operation.current;
-    setError('');
+    clearError();
     const source = await measureAsset(asset.crop?.source ?? asset);
     const node = getNode(id);
     if (!mounted.current || token !== operation.current || !node || isNodeLocked(node)) return;
-    if (!hasImageDimensions(source)) { setError('无法读取原图，请重试。'); return; }
+    if (!hasImageDimensions(source)) { reportError('无法读取原图，请重试。'); return; }
     setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     setSession({ asset, source });
-  }, [asset, disabled, getNode, id, setNodes]);
+  }, [asset, clearError, disabled, getNode, id, reportError, setNodes]);
   useEffect(() => {
     const request = (event: Event) => { if ((event as CustomEvent).detail === id) void open(); };
     window.addEventListener('canvas-crop-image', request);
@@ -67,7 +74,7 @@ export function useCanvasImageCrop(id: string, asset?: FileAsset, disabled = fal
     const initial = session.asset.crop?.rect ?? { x: 0, y: 0, width: session.source.width!, height: session.source.height! };
     if (sameCrop(rect, initial)) { close(); return; }
     const token = ++operation.current;
-    setSaving(true); setError('');
+    setSaving(true); clearError();
     try {
       const cropped = await cropImageAsset(session.asset, rect);
       const node = getNode(id);
@@ -80,13 +87,12 @@ export function useCanvasImageCrop(id: string, asset?: FileAsset, disabled = fal
       updateNodeData(id, { results: node.data.results.map(item => item.id === session.asset.id ? cropped : item) });
       close();
     } catch (cause) {
-      if (mounted.current && token === operation.current) { setSaving(false); setError(cause instanceof Error ? cause.message : '裁剪失败，请重试。'); }
+      if (mounted.current && token === operation.current) { setSaving(false); reportError(cause instanceof Error ? cause.message : '裁剪失败，请重试。'); }
     }
   }
   return {
     open, active: valid, size: valid ? canvasImageSize('auto', session!.source) : undefined,
     editor: valid ? <ImageCropEditor source={session!.source} initial={session!.asset.crop?.rect} saving={saving}
-      onApply={rect => void apply(rect)} onCancel={close} onError={() => { close(); setError('无法读取原图，请重试。'); }} /> : null,
-    error: error ? <button className="nodrag nopan" type="button" role="alert" onClick={() => setError('')}>{error}</button> : null,
+      onApply={rect => void apply(rect)} onCancel={close} onError={() => { close(); reportError('无法读取原图，请重试。'); }} /> : null,
   };
 }

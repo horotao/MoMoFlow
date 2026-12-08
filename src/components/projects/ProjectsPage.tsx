@@ -52,7 +52,7 @@ export function ProjectsPage({
   const reduceMotion = useReducedMotion() ?? false;
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { toasts, showToast, dismissToast } = useAnimatedToastStack();
+  const { toasts, showToast, dismissToast, pause, resume } = useAnimatedToastStack();
 
   const notify = useCallback(
     (title: string, description?: string, status: 'info' | 'error' = 'info') => {
@@ -468,6 +468,8 @@ export function ProjectsPage({
         <AnimatedToastStack
           toasts={toasts}
           onDismiss={dismissToast}
+          onPause={pause}
+          onResume={resume}
           fixed
           position="top-center"
           className="top-8"

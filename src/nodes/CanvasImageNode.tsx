@@ -7,6 +7,7 @@ import { useCanvasImageReplacement } from './useCanvasImageReplacement';
 import { useCanvasMentions } from './CanvasMentionContext';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Handle, Position, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { sameEdgeConnections } from './sameEdgeConnections';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
@@ -124,7 +125,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const [viewing, setViewing] = useState<{ batch: string; variantId: string }>();
   const chosen = batch && viewing?.batch === batch ? viewing.variantId : undefined;
   const task = chosen ? activeTasks.find(item => item.id === chosen) : activeTasks[0];
-  const [error, setError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [previewOpen, setPreviewOpen] = useState(false);
   const enhanceRequest = useRef<AbortController>();
   const [enhancing, setEnhancing] = useState(false);
@@ -162,7 +163,12 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const draw = useCanvasImageDraw(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active);
   const maskedEdit = useCanvasMaskedImageEdit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active);
   const removeBackground = useCanvasImageRemoveBackground(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active);
-  const gridSplit = useCanvasImageGridSplit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active, setError);
+  const reportGridSplitError = (message: string) => {
+    const key = `${id}:grid-split`;
+    if (message) showNotice({ kind: 'node-notice', key, title: '图片切分失败', description: message });
+    else dismissNotice(nodeNoticeId(key));
+  };
+  const gridSplit = useCanvasImageGridSplit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active, reportGridSplitError);
   const addQuickAction = useCanvasImageQuickAction(id, !active || Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
@@ -217,7 +223,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     const controller = new AbortController();
     enhanceRequest.current = controller;
     setEnhancing(true);
-    setError('');
+    dismissNotice(nodeNoticeId(`${id}:enhance`));
     try {
       const enhanced = await enhanceImagePrompt({
         prompt: composer.prompt,
@@ -230,7 +236,12 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       updateNodeData(id, changeComposerSettings(current.data, { prompt: enhanced.prompt, mentions: enhanced.mentions }));
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : '提示词优化失败，请重试。');
+        showNotice({
+          kind: 'node-notice',
+          key: `${id}:enhance`,
+          title: '提示词优化失败',
+          description: cause instanceof Error ? cause.message : '提示词优化失败，请重试。',
+        });
       }
     } finally {
       if (enhanceRequest.current === controller) {
@@ -305,11 +316,16 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,
         onInpaint: maskedEdit.openInpaint, inpaintActive: maskedEdit.inpainting, inpaintOnly: maskedEdit.inpainting || Boolean(inpaintInput),
-        onDownload: () => { if (active) void downloadAsset(active).catch(() => setError('图片下载失败。')); },
+        onDownload: () => {
+          if (active) {
+            void downloadAsset(active).catch(() =>
+              showNotice({ kind: 'node-download', description: '图片下载失败，请重试。', isImage: true }),
+            );
+          }
+        },
       }}
     />
-    {crop.editor}{crop.error}{draw.editor}{draw.error}{maskedEdit.editor}{maskedEdit.error}{removeBackground.error}
+    {crop.editor}{draw.editor}{maskedEdit.editor}
     {previewOpen && active && <ImageAssetPreview asset={active} assets={results} onClose={() => setPreviewOpen(false)} />}
-    {error && <div className="canvas-image-error nodrag nopan nowheel" role="alert" onPointerDown={event => event.stopPropagation()}>{error}<button type="button" aria-label="关闭提示" onClick={() => setError('')}>×</button></div>}
   </div>;
 }

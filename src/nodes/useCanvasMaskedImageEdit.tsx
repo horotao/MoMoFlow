@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { GenerationOptionsPanel } from '../components/image-prompt-node/GenerationOptionsPanel';
 import { GenerationOptionSelect } from '../components/image-prompt-node/GenerationOptionSelect';
 import { finishImageAnalysisScan } from '../components/image-prompt-node/finishImageAnalysisScan';
@@ -26,7 +27,9 @@ const initialSettings: CanvasImage['data'] = {
 
 export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled = false) {
   const flow = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const internals = useUpdateNodeInternals();
+  const noticeKey = `${id}:masked-edit`;
   const [session, setSession] = useState<{ source: FileAsset; mode: MaskedEdit['mode'] }>();
   const source = session?.source;
   const outpainting = session?.mode === 'outpaint';
@@ -68,9 +71,18 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
     const controller = new AbortController();
     operation.current = controller;
     setError('');
+    dismissNotice(nodeNoticeId(noticeKey));
     const measured = hasImageDimensions(asset) ? asset : await measureAsset(asset);
     if (controller.signal.aborted || !matches(asset)) return;
-    if (!hasImageDimensions(measured)) { setError('无法读取图片，请重试。'); return; }
+    if (!hasImageDimensions(measured)) {
+      showNotice({
+        kind: 'node-notice',
+        key: noticeKey,
+        title: mode === 'outpaint' ? '扩图失败' : '局部重绘失败',
+        description: '无法读取图片，请重试。',
+      });
+      return;
+    }
     flow.setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     setSettings(initialSettings);
     setSession({ source: measured, mode });
@@ -165,12 +177,11 @@ export function useCanvasMaskedImageEdit(id: string, asset?: FileAsset, disabled
           }} /></div>
       </GenerationOptionsPanel>}
       onSubmit={(prompt, margins, quantity) => void submit(prompt, { mode: 'outpaint', margins }, quantity)} onCancel={close}
-      onError={() => { close(); setError('无法显示扩图原图，请重试。'); }} /> : <ImageInpaintEditor source={source} size={size} saving={saving} error={error}
+      onError={() => { close(); showNotice({ kind: 'node-notice', key: noticeKey, title: '扩图失败', description: '无法显示扩图原图，请重试。' }); }} /> : <ImageInpaintEditor source={source} size={size} saving={saving} error={error}
       generationOptions={(prompt, quantity) => <ImageGenerationSettings className="image-inpaint-draft-options" inpaintOnly referenceCount={1}
         data={{ ...settings, composer: { ...settings.composer, prompt, quantity }, locked: saving }}
         onChange={patch => setSettings(current => ({ ...current, ...patch }))} />}
       onSubmit={(prompt, strokes, quantity) => void submit(prompt, { mode: 'inpaint', strokes }, quantity)} onCancel={close}
-      onError={() => { close(); setError('无法显示重绘图片，请重试。'); }} />),
-    error: !active && error ? <button className="nodrag nopan" type="button" role="alert" onClick={() => setError('')}>{error}</button> : null,
+      onError={() => { close(); showNotice({ kind: 'node-notice', key: noticeKey, title: '局部重绘失败', description: '无法显示重绘图片，请重试。' }); }} />),
   };
 }

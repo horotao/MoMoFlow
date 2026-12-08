@@ -6,6 +6,7 @@ import { routedEdges } from './router.ts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Handle, Position, useEdges, useNodesData, useReactFlow, useStore, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { Video } from 'lucide-react';
 import { ImagePromptNode } from '../components/image-prompt-node/ImagePromptNode';
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
@@ -79,7 +80,8 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const [generation, setGeneration] = useState<{ id: number; startedAt: number; estimatedSeconds: number; ratio: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const { feedback } = useModelTaskStore();
-  const [error, setError] = useState('');
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
+  const videoNoticeKey = `${id}:video`;
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null);
   const { asset, label, locked } = data;
   const composer = normalizeVideoComposer(data.videoComposer ?? defaultVideoComposer);
@@ -144,8 +146,14 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     const taskId = submittedTask.current;
     submittedTask.current = undefined;
     setGeneration(null);
-    setError(taskId ? `${videoStopNotice} 任务编号：${taskId}` : '已停止等待。如请求可能已发出，请先检查 APIMart 请求记录。');
-  }, []);
+    showNotice({
+      kind: 'node-notice',
+      key: videoNoticeKey,
+      status: 'warning',
+      title: '已停止视频等待',
+      description: taskId ? `${videoStopNotice} 任务编号：${taskId}` : '如请求可能已发出，请先检查 APIMart 请求记录。',
+    });
+  }, [showNotice, videoNoticeKey]);
   useLayoutEffect(() => { if (locked) cancel(); }, [locked, cancel]);
   const runner = useRef(run);
   useLayoutEffect(() => { runner.current = run; });
@@ -171,7 +179,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     job.current = controller;
     submittedTask.current = undefined;
     const finishTask = feedback.begin(id, 'video', model.label, controller.signal, cancel);
-    setError('');
+    dismissNotice(nodeNoticeId(videoNoticeKey));
     const startedAt = Date.now();
     setGeneration({ id: startedAt, startedAt, estimatedSeconds: 120, ratio: nextRatio });
     try {
@@ -214,7 +222,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   }
   async function replace(file: File, picker: HTMLInputElement) {
     setBusy(true);
-    setError('');
+    dismissNotice(nodeNoticeId(videoNoticeKey));
     try {
       const replacement = await readCanvasVideo(file);
       const node = getNode(id);
@@ -228,7 +236,14 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       updateNodeData(id, { asset: replacement, batchVideos: node.data.batchVideos?.map(item => item.id === asset?.id ? replacement : item), lastFrame: undefined, videoComposer: asImport ? undefined : node.data.videoComposer ?? composer,
         label: asImport && (!asset || node.data.label === asset.name) ? replacement.name : node.data.label });
     } catch (cause) {
-      if (input.current === picker) setError(cause instanceof Error ? cause.message : '无法读取视频。');
+      if (input.current === picker) {
+        showNotice({
+          kind: 'node-notice',
+          key: videoNoticeKey,
+          title: '读取视频失败',
+          description: cause instanceof Error ? cause.message : '无法读取视频。',
+        });
+      }
     } finally {
       if (input.current === picker) setBusy(false);
     }
@@ -241,8 +256,18 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     updateNodeData(id, { asset: { ...current, width, height, duration } });
   }
   const onReplace = () => input.current?.click();
-  const onDownload = () => { if (asset) void downloadAsset(asset).catch(() => setError('视频下载失败。')); };
-  const onFullscreen = () => { void player.current?.requestFullscreen().catch(() => setError('无法进入全屏播放。')); };
+  const onDownload = () => {
+    if (asset) {
+      void downloadAsset(asset).catch(() =>
+        showNotice({ kind: 'node-download', description: '视频下载失败，请重试。', isImage: false }),
+      );
+    }
+  };
+  const onFullscreen = () => {
+    void player.current?.requestFullscreen().catch(() =>
+      showNotice({ kind: 'node-notice', key: videoNoticeKey, title: '无法进入全屏播放', description: '当前浏览器阻止了全屏播放请求。' }),
+    );
+  };
   const edit = (change: Partial<VideoComposer>) => {
     const node = getNode(id);
     if (!isCanvasVideo(node) || node.data.locked || job.current || busy) return;
@@ -311,6 +336,5 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       picker.value = '';
       if (file && !locked && !busy && !job.current) void replace(file, picker);
     }} />
-    {error && <button type="button" role="alert" className="nodrag" onClick={() => setError('')}>{error}</button>}
   </div>;
 }

@@ -5,6 +5,7 @@ import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } fr
 import { NodeToolbarTooltip, NodeToolbarTooltipScope } from '../components/NodeToolbarTooltip';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { ProjectNameContext } from '../components/ProjectNameContext';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { CanvasNodeToolbarBridge } from '../components/image-prompt-node/CanvasNodeToolbarBridge';
 import { ImageNodeTitle } from '../components/image-prompt-node/ImageNodeTitle';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
@@ -258,8 +259,9 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
     return () => window.clearInterval(timer);
   }, [timed]);
   const names = exportNames(files, rule, project, date);
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const noticeKey = `${id}:export`;
   const [toolbarHovered, setToolbarHovered] = useState(false);
   const toolbarHideTimer = useRef<ReturnType<typeof setTimeout>>();
   const hideTools = useStore(state => state.userSelectionActive || state.nodes.filter(n => n.selected).length > 1 || (!selected && state.transform[2] <= .14));
@@ -308,12 +310,19 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
 
   async function download() {
     if (busy || !files.length || data.locked) return;
-    setBusy(true); setError('');
+    setBusy(true); dismissNotice(nodeNoticeId(noticeKey));
     const renamed = files.map((file, index) => ({ ...file, name: names[index] }));
     try {
       if (renamed.length === 1) await downloadAsset(renamed[0]);
       else await downloadAssets(renamed);
-    } catch { setError('下载失败，请重试。'); }
+    } catch {
+      showNotice({
+        kind: 'node-notice',
+        key: noticeKey,
+        title: '导出下载失败',
+        description: '下载失败，请重试。',
+      });
+    }
     finally { setBusy(false); }
   }
   return <section ref={ports.node} className={`image-node canvas-export${selected ? ' is-selected' : ''}${data.locked ? ' is-locked' : ''}`}
@@ -350,6 +359,5 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
       {handles.map(handle => <Handle key={handle} type="target" position={Position.Left} id={handle}
         isConnectable={isConnectable && !data.locked && handle === available} style={{ pointerEvents: handle === available ? undefined : 'none' }} />)}
     </button></div></div>
-    {error && <div className="canvas-image-error" role="alert">{error}</div>}
   </section>;
 }

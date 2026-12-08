@@ -17,5 +17,4 @@
 .audio-option-slider input[type=range]::-moz-range-thumb { border: 0; background: var(--foreground-subtle); }
 .audio-waveform-bars:hover::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--audio-cursor); width: 1px; background: var(--border); pointer-events: none; }
 .canvas-selection:not(:has(.canvas-color-tags)) .audio-inspector { --canvas-inspector-top: calc(var(--canvas-right-panels-top) + 16px); }
-.canvas-image-mount:has(.image-node-variants) > .audio-node-error { top: calc(100% + 78px); }
 .audio-toolbar .generation-option-value { min-height: var(--control-md); color: var(--foreground); }

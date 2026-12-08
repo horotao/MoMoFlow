@@ -127,10 +127,16 @@
   /* 01 Foundations: raw palette primitives (enforced by check-invariants; never reference directly in components). */
   --raw-neutral-950: #090908;
   --raw-neutral-900: #111110;
+  --raw-neutral-875: #151515;
   --raw-neutral-850: #191918;
+  --raw-neutral-800-90: #202020e6;
+  --raw-neutral-750: #2a2a28;
+  --raw-neutral-750-80: #2a2a28cc;
   --raw-neutral-600: #7c7b74;
   --raw-neutral-400: #b5b3ad;
+  --raw-neutral-300: #c5c5bf;
   --raw-neutral-50: #eeeeec;
+  --raw-white-7: #ffffff12;
 
   --raw-sand-5: rgb(250 250 242 / 5%);
   --raw-sand-6: rgb(250 250 242 / 6%);
@@ -183,6 +189,18 @@
   --raw-violet-400: #b79ef5;
   --raw-teal-400: #6ecfc2;
 
+  /* Raw FLORA notification status primitives (exposed semantically via --toast-*). */
+  --raw-toast-amber: #ffca16;
+  --raw-toast-amber-bg: #fdd96f0f;
+  --raw-toast-amber-border: #8f6424;
+  --raw-toast-red: #ff9592;
+  --raw-toast-red-bg: #f24f5f10;
+  --raw-toast-red-border: #b54548;
+  --raw-toast-mint: #1fd8a4;
+  --raw-toast-mint-bg: #b2fcd90f;
+  --raw-toast-mint-border: #2a7e68;
+  --raw-toast-green: #46a758;
+
   /* 02 Theme: swappable accent layer. */
   --theme-primary: var(--raw-neutral-50);
   --theme-primary-foreground: var(--raw-neutral-900);
@@ -222,6 +240,74 @@
   --node-model-menu-width: 397px;
   --node-tools-menu-width: 238px;
   --node-tools-more-menu-width: 288px;
+
+  /* Top notification / toast tokens (FLORA dark-mode spec, reusable across canvas & pages). */
+  --toast-top-offset: 84px;
+  --toast-stack-gap: 14px;
+  --toast-max-width: calc(100vw - 32px);
+  --toast-min-height: 40px;
+  --toast-radius: var(--radius-lg);
+  --toast-gap: 12px;
+  --toast-padding-x: 12px;
+  --toast-copy-padding-y: 8px;
+  --toast-compact-padding-x: 16px;
+  --toast-compact-padding-y: 4px;
+  --toast-announcement-padding: 4px 12px 4px 16px;
+  --toast-wide-width: 320px;
+  --toast-long-width: 356px;
+  --toast-stack-width: 352px;
+
+  --toast-surface: var(--raw-neutral-800-90);
+  --toast-border: var(--node-toolbar-tint);
+  --toast-divider: var(--node-toolbar-tint);
+  --toast-divider-height: 24px;
+  --toast-blur: 40px;
+  --toast-announcement-blur: 24px;
+  --toast-shadow: var(--shadow-overlay);
+
+  --toast-foreground: var(--text-strong);
+  --toast-muted: var(--text-sub);
+  --toast-action-foreground: var(--raw-neutral-300);
+  --toast-action-hover-bg: var(--raw-white-7);
+  --toast-action-primary-bg: var(--text-strong);
+  --toast-action-primary-foreground: var(--raw-neutral-875);
+  --toast-action-accent-bg: var(--raw-toast-green);
+  --toast-action-accent-foreground: var(--raw-neutral-875);
+  --toast-action-surface-bg: var(--raw-neutral-750);
+  --toast-action-surface-hover-bg: var(--raw-neutral-750-80);
+  --toast-action-surface-border: var(--node-toolbar-tint);
+  --toast-action-radius: var(--radius-sm);
+  --toast-action-compact-radius: var(--radius-md);
+  --toast-action-compact-height: var(--control-md);
+
+  --toast-icon-size: 14px;
+  --toast-icon-neutral: var(--text-strong);
+  --toast-icon-muted: var(--text-sub);
+  --toast-icon-warning: var(--raw-toast-amber);
+  --toast-icon-error: var(--raw-toast-red);
+  --toast-icon-success: var(--raw-toast-mint);
+
+  --toast-tone-success-bg: var(--raw-toast-mint-bg);
+  --toast-tone-success-border: var(--raw-toast-mint-border);
+  --toast-tone-warning-bg: var(--raw-toast-amber-bg);
+  --toast-tone-warning-border: var(--raw-toast-amber-border);
+  --toast-tone-error-bg: var(--raw-toast-red-bg);
+  --toast-tone-error-border: var(--raw-toast-red-border);
+
+  --toast-progress-height: 4px;
+  --toast-progress-radius: var(--radius-full);
+  --toast-progress-track: var(--card);
+  --toast-progress-fill: var(--raw-toast-green);
+  --toast-progress-duration: 500ms;
+
+  --toast-enter-duration: 350ms;
+  --toast-exit-duration: 150ms;
+  --toast-viewport-exit-duration: 350ms;
+  --toast-swipe-exit-duration: 200ms;
+  --toast-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-ease-viewport: cubic-bezier(0, 0, 0.58, 1);
+  --toast-task-inner-scale: 0.97;
+  --toast-task-inner-blur: 2px;
 
   --surface-subtle: var(--raw-sand-5);
   --surface-hover: var(--raw-sand-17);
@@ -555,19 +641,6 @@
   pointer-events: none !important;
 }
 
-.canvas-save-status {
-  margin-left: 72px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: min(420px, calc(100vw - 32px));
-  border-radius: 6px;
-  padding: 6px 10px;
-  background: var(--background);
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.canvas-save-status[role='alert'] { color: #db7c52; }
 .canvas-loading {
   display: grid;
   place-content: center;
@@ -576,4 +649,4 @@
   color: #eee;
   text-align: center;
 }
-.canvas-save-status button, .canvas-loading button { cursor: pointer; }
+.canvas-loading button { cursor: pointer; }

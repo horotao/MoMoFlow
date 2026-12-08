@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { ImageDrawEditor } from '../components/image-prompt-node/ImageDrawEditor';
 import { selectedImageResult } from './annotationGraph';
 import { assetResources } from './assetResources';
@@ -12,10 +13,12 @@ import { isCanvasImageNode, isNodeLocked, type AppNode, type FileAsset } from '.
 
 export function useCanvasImageDraw(id: string, asset?: FileAsset, disabled = false) {
   const flow = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const internals = useUpdateNodeInternals();
   const [source, setSource] = useState<FileAsset>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const noticeKey = `${id}:draw`;
   const operation = useRef(0);
   const mounted = useRef(true);
   const restoreFocus = useRef(false);
@@ -62,15 +65,16 @@ export function useCanvasImageDraw(id: string, asset?: FileAsset, disabled = fal
     if (!asset || disabled || active) return;
     const token = ++operation.current;
     setError('');
+    dismissNotice(nodeNoticeId(noticeKey));
     const measured = hasImageDimensions(asset) ? asset : await measureAsset(asset);
     if (!mounted.current || token !== operation.current || !matches(asset)) return;
     if (!hasImageDimensions(measured)) {
-      setError('无法读取原图，请重试。');
+      showNotice({ kind: 'node-notice', key: noticeKey, title: '图片绘制失败', description: '无法读取原图，请重试。' });
       return;
     }
     flow.setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === id })));
     setSource(measured);
-  }, [active, asset, disabled, flow, id, matches]);
+  }, [active, asset, disabled, dismissNotice, flow, id, matches, noticeKey, showNotice]);
 
   const close = useCallback((focus = true) => {
     operation.current++;
@@ -137,12 +141,9 @@ export function useCanvasImageDraw(id: string, asset?: FileAsset, disabled = fal
         onCancel={close}
         onError={() => {
           close();
-          setError('无法读取原图，请重试。');
+          showNotice({ kind: 'node-notice', key: noticeKey, title: '图片绘制失败', description: '无法读取原图，请重试。' });
         }}
       />
-    ) : null,
-    error: !active && error ? (
-      <button className="nodrag nopan" type="button" role="alert" onClick={() => setError('')}>{error}</button>
     ) : null,
   };
 }

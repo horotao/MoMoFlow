@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { CanvasHistoryContext } from '../components/useCanvasHistory';
+import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { selectedImageResult } from './annotationGraph';
 import { assetResources } from './assetResources';
@@ -12,12 +13,13 @@ import { isCanvasImageNode, isNodeLocked, type AppNode } from './types';
 
 export function useCanvasImageReplacement(id: string) {
   const { getNode, getEdges, setNodes } = useReactFlow<AppNode>();
+  const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const tasks = useModelTaskStore();
   const history = useContext(CanvasHistoryContext);
   const input = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState(false);
   const pending = useRef(false);
-  const [error, setError] = useState('');
+  const noticeKey = `${id}:replace-image`;
   const busy = () => tasks.getSnapshot().some(task => task.nodeId === id && isActiveTask(task));
   useNodeCommand(id, 'replace', () => {
     if (!isNodeLocked(getNode(id)) && !pending.current && !busy()) input.current?.click();
@@ -34,7 +36,7 @@ export function useCanvasImageReplacement(id: string) {
       const active = selectedImageResult(original);
       pending.current = true;
       setReplacing(true);
-      setError('');
+      dismissNotice(nodeNoticeId(noticeKey));
       try {
         const asset = await readCanvasImage(file);
         const node = getNode(id);
@@ -59,13 +61,19 @@ export function useCanvasImageReplacement(id: string) {
           return syncImageReferenceRatios(next, edges, id, busyNodes);
         });
       } catch (cause) {
-        if (input.current === picker) setError(cause instanceof Error ? cause.message : '无法替换图片。');
+        if (input.current === picker) {
+          showNotice({
+            kind: 'node-notice',
+            key: noticeKey,
+            title: '替换图片失败',
+            description: cause instanceof Error ? cause.message : '无法替换图片。',
+          });
+        }
       } finally {
         pending.current = false;
         if (input.current === picker) setReplacing(false);
       }
     }} />
-    {error && <button type="button" role="alert" className="nodrag" onClick={() => setError('')}>{error}</button>}
   </>;
   return { pickerElement, replacing };
 }

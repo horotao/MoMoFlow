@@ -4,7 +4,7 @@ import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
 import { CanvasPortPointerContext, useCanvasPortPointer } from './components/image-prompt-node/canvasPortPointer';
 import { CanvasColorTags } from './components/CanvasColorTags';
 import { CanvasNotificationsProvider } from './components/CanvasNotifications';
-import { useCanvasNotifications } from './components/CanvasNotificationsContext';
+import { nodeNoticeId, useCanvasNotifications } from './components/CanvasNotificationsContext';
 import './components/canvas-right-panels.css';
 import { CanvasColorTagContext } from './components/CanvasColorTagContext';
 import { changeColorTags, changeSelectedColorTags, nodeColorTags, type ColorTag } from './nodes/colorTags';
@@ -54,7 +54,6 @@ import {
   useReactFlow,
   useStore,
   useStoreApi,
-  Panel,
   addEdge,
   useNodesState,
   useEdgesState,
@@ -112,7 +111,6 @@ export function Flow(props: FlowProps) {
 function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const [imageInspector, setImageInspector] = useState<HTMLElement | null>(null);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
-  const [nodeActionError, setNodeActionError] = useState('');
   const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [gridSnap, setGridSnap] = useState(() => readGridSnap());
   const colorMode = 'dark' as const;
@@ -418,7 +416,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   }
 
   const addMediaFiles = useCallback(async (files: File[], position: XYPosition, canvas: HTMLDivElement) => {
-    setNodeActionError('');
+    dismissNotice(nodeNoticeId('node-action'));
     dismissNotice('media-import');
     const settled = await Promise.allSettled(files.map(file => isMp4File(file) ? readCanvasVideo(file) : readCanvasImage(file)));
     const assets = settled.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
@@ -737,7 +735,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
           else if (action === 'copy') showNotice({ kind: 'node-copy', description: message });
           else if (action === 'png') showNotice({ kind: 'node-copy-png', description: message });
           else if (action === 'download') showNotice({ kind: 'node-download', description: message, isImage: isCanvasImageNode(actionNode) });
-          else setNodeActionError(message);
+          else showNotice({ kind: 'node-notice', key: 'node-action', title: '节点操作失败', description: message });
         }} onPaste={screen => pasteAtMenu(screenToFlowPosition(screen))} />}
       <input ref={importPicker} type="file" accept="image/*,video/mp4,.mp4" multiple hidden aria-label="导入图片或 MP4 视频"
         onChange={event => {
@@ -769,10 +767,6 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
           dismissNodeMenu();
           if (restoreFocus) (dockMenu ? addTrigger.current : canvasRef.current)?.focus({ preventScroll: true });
         }} />}
-      {!persistence.error && nodeActionError && <Panel position="top-left" className="canvas-save-status" role="alert">
-        <span>{nodeActionError}</span>
-        <button type="button" onClick={() => setNodeActionError('')}>关闭</button>
-      </Panel>}
       <CanvasSidebar tool={tool} onToolChange={setTool} addTrigger={addTrigger}
         gridSnap={{ enabled: gridSnap, toggle: toggleGridSnap }}
         onApiSettings={() => { dismissNodeMenu(); setApiSettingsOpen(true); }}

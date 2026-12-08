@@ -14,12 +14,7 @@ import type { AppNode } from '../nodes/types';
 import { imageModelBranches } from '../nodes/imageModelBranches';
 import { startCanvasComposerRun } from '../nodes/canvasComposerRun';
 import { canvasRunSelectionEvent, generationNodes, maxSelectionGenerationNodes, runGenerationSelection, selectedGenerationNodes } from '../nodes/selectionGeneration';
-import { AnimatedToastStack } from './ui/AnimatedToastStack';
-import { useAnimatedToastStack } from './ui/useAnimatedToastStack';
 import { useCanvasNotifications } from './CanvasNotificationsContext';
-
-const executionToastLabels = { dismiss: '关闭通知' };
-const executionToastClassNames = { root: 'canvas-selection-run-toast', description: 'line-clamp-none wrap-anywhere' };
 
 function executionErrorDetails(error: unknown) {
   const reason = error instanceof ExecutionProblem ? error.reason : error instanceof Error ? error.message : undefined;
@@ -36,8 +31,8 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
   const { setNodes, setEdges, getNodes, getEdges, getNode, getNodesBounds, setCenter } = useReactFlow<AppNode>();
   const taskStore = useModelTaskStore();
   const execution = useWorkflowExecution(onImageGenerated);
-  const { toasts, showToast, dismissToast, clearToasts } = useAnimatedToastStack({ limit: 4 });
-  const { show: showNotice } = useCanvasNotifications();
+  const { show: showNotice, dismissByPrefix } = useCanvasNotifications();
+  const clearSelectionErrors = useCallback(() => dismissByPrefix('selection-run:'), [dismissByPrefix]);
   const focusNode = useCallback((id: string) => {
     if (!getNodes().some(node => node.id === id)) return;
     const { x, y, width, height } = getNodesBounds([id]);
@@ -52,10 +47,8 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     if (inline) taskStore.feedback.fail(id, 'image', node.data.label || 'Image', description);
     if (unsupportedMarkup) showNotice({ kind: 'model-markup', description });
     else if (source === 'model') showNotice({ kind: 'model-run', description });
-    else if (!inline) showToast({
-      id: `无法运行所选节点:${reason ?? ''}`, title: '无法运行所选节点', description, status: 'error',
-    });
-  }, [getNode, taskStore, showNotice, showToast]);
+    else if (!inline) showNotice({ kind: 'selection-run', key: reason ?? '', description });
+  }, [getNode, taskStore, showNotice]);
   const runImage = useCallback((ids: string[], existingImagesOnly = false) => {
     const node = ids.length === 1 ? getNode(ids[0]) : undefined;
     const quantity = (node && isSunburstNode(node) ? node.data.composer?.quantity : undefined) ?? taskStore.getRuns();
@@ -79,7 +72,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       const ids = Array.isArray(detail) ? detail : [detail];
       try {
         void runImage(ids);
-        clearToasts();
+        clearSelectionErrors();
       } catch (error) {
         reportError(ids[0], error, 'model');
         if (error instanceof ExecutionProblem) focusNode(getNode(error.nodeId) ? error.nodeId : ids[0]);
@@ -88,7 +81,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     window.addEventListener('describer-run', run);
     window.addEventListener('sunburst-run', run);
     return () => { window.removeEventListener('describer-run', run); window.removeEventListener('sunburst-run', run); };
-  }, [getNode, runImage, focusNode, reportError, clearToasts]);
+  }, [getNode, runImage, focusNode, reportError, clearSelectionErrors]);
   useEffect(() => {
     const selectedRuns = new Map<string, Promise<boolean>>();
     let disposed = false;
@@ -98,7 +91,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       const targets = ids ? generationNodes(nodes.filter(node => ids.includes(node.id))) : selectedGenerationNodes(nodes);
       if (!targets.length || targets.length > maxSelectionGenerationNodes) return;
       if (targets.every(node => selectedRuns.has(node.id))) return;
-      clearToasts();
+      clearSelectionErrors();
       void runGenerationSelection(targets.map(node => node.id), getEdges(), async id => {
         const node = getNode(id);
         if (disposed || !node || node.hidden || isNodeLocked(node)) return false;
@@ -118,7 +111,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       disposed = true;
       window.removeEventListener(canvasRunSelectionEvent, runSelection);
     };
-  }, [getNodes, getEdges, getNode, runImage, clearToasts, reportError]);
+  }, [getNodes, getEdges, getNode, runImage, clearSelectionErrors, reportError]);
   const retryTask = useCallback((task: PreviewTask) => {
     const node = getNodes().find((item) => item.id === task.nodeId);
     if (!node || !isModelNode(node) || node.data.locked) return;
@@ -126,16 +119,12 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
         ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
       void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { taskId: task.id, batchBinding: task.batchBinding } });
-      clearToasts();
+      clearSelectionErrors();
     } catch (error) {
       const { description, unsupportedMarkup } = executionErrorDetails(error);
       if (isCanvasImageNode(node)) taskStore.feedback.rejectRetry(task, description);
       showNotice({ kind: unsupportedMarkup ? 'model-markup' : 'model-retry', description });
     }
-  }, [getNodes, execution, clearToasts, taskStore, showNotice]);
-  return <>
-    <TaskManager onRetry={retryTask} onFocus={focusNode} />
-    <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="top-center" placement="fixed"
-      labels={executionToastLabels} classNames={executionToastClassNames} />
-  </>;
+  }, [getNodes, execution, clearSelectionErrors, taskStore, showNotice]);
+  return <TaskManager onRetry={retryTask} onFocus={focusNode} />;
 }

@@ -106,36 +106,6 @@
   transform: translateZ(0);
 }
 
-.canvas-image-error {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  padding: 10px 32px 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  color: var(--foreground);
-  font-family: var(--font-ui);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-  text-align: left;
-  white-space: pre-wrap;
-  user-select: text;
-}
-.canvas-image-error > button {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-.canvas-image-mount:has(.image-node-variants) > .canvas-image-error {
-  top: calc(100% + 78px);
-}
-
 /* The portalled toolbar uses screen coordinates. The original bridge below it
    still routes heading drags and hover travel through the owning node. */
 .canvas-hover-toolbar { width: max-content; pointer-events: none; }
