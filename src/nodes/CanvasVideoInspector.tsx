@@ -8,7 +8,7 @@ import { MediaInformationCard } from '../components/image-prompt-node/MediaInfor
 import { imageDateLabel, imageSizeLabel } from './imageMetadata';
 import { downloadAsset, videoTimeLabel } from './fileMedia';
 import { VideoModelPicker } from './VideoModelPicker';
-import { magiOutputRatios, videoCapabilities, videoOptions, type VideoOptions } from './apimartVideo';
+import { magiOutputRatios, videoCapabilities, videoOptions, type VideoOptions, type VideoMode } from './apimartVideo';
 import { videoStopNotice } from './apimartVideoClient';
 import type { CanvasVideo, VideoComposer } from './types';
 import './CanvasVideoInspector.css';
@@ -28,9 +28,10 @@ function VideoGenerationOptions({ estimatedCredits, composer, onEdit, disabled, 
   const model = composer.model;
   const cap = videoCapabilities[model];
   const options = videoOptions(composer);
+  const automaticEdit = model === 'happywan' && options.mode === 'edit';
   const ratios = model === 'magi' && !followsInputRatio ? magiOutputRatios : cap.ratios;
   const seconds = Array.from({ length: cap.max - cap.min + 1 }, (_, index) => String(cap.min + index));
-  if (model === 'seedance') seconds.unshift('-1');
+  if (model === 'seedance' || model === 'happywan') seconds.unshift('-1');
   function edit(change: Partial<VideoOptions>) {
     onEdit({ modelOptions: { ...composer.modelOptions, [model]: { ...options, ...change } } });
   }
@@ -41,7 +42,10 @@ function VideoGenerationOptions({ estimatedCredits, composer, onEdit, disabled, 
 
   return <GenerationOptionsPanel className="video-generation-options">
     <VideoModelPicker appearance="inspector" composer={composer} disabled={disabled} onEdit={onEdit} />
-    {cap.modes.some(mode => mode === 'first-last') && <OptionRow label="图片模式" value={options.imageMode ?? 'auto'}
+    {model === 'happywan' && <OptionRow label="生成模式" value={options.mode ?? 'auto'}
+      choices={videoCapabilities.happywan.modes} labels={['文本或参考素材', '参考生视频', '首帧', '首尾帧', '尾帧', '视频编辑', '视频延长']}
+      disabled={disabled} onChange={mode => edit({ mode: mode as VideoMode })} />}
+    {model !== 'happywan' && cap.modes.some(mode => mode === 'first-last') && <OptionRow label="图片模式" value={options.imageMode ?? 'auto'}
       choices={['auto', 'first-last']} labels={model === 'magi' ? ['参考素材', '首尾帧'] : ['Auto', '首尾帧']} disabled={disabled}
       onChange={value => edit({ imageMode: value === 'first-last' ? 'first-last' : 'auto' })} />}
     <OptionRow label="画面比例" value={followsInputRatio ? 'auto' : composer.ratio} choices={ratios}
@@ -49,13 +53,13 @@ function VideoGenerationOptions({ estimatedCredits, composer, onEdit, disabled, 
       onChange={ratio => onEdit({ ratio })} />
     <OptionRow label="分辨率" value={options.resolution ?? cap.resolutions[0]} choices={cap.resolutions}
       disabled={disabled || model === 'magi'} onChange={resolution => edit({ resolution })} />
-    <OptionRow label="时长" value={String(composer.seconds)} choices={seconds}
+    <OptionRow label="时长" value={String(automaticEdit ? -1 : composer.seconds)} choices={seconds}
       labels={seconds.map(value => value === '-1' ? '自动' : value + ' 秒')}
-      disabled={disabled} onChange={value => onEdit({ seconds: Number(value) })} />
-    {(model === 'seedance' || model === 'magi') && toggle('生成声音', 'generateAudio', true)}
+      disabled={disabled || automaticEdit} onChange={value => onEdit({ seconds: Number(value) })} />
+    {(model === 'seedance' || model === 'magi' || model === 'happywan') && toggle('生成声音', 'generateAudio', true)}
     {model === 'kling' && toggle('保留参考视频原声', 'keepAudio')}
-    <div className="generation-options-cost"><span>{composer.seconds === -1 ? '预计预扣' : '预计用量'}<ImagePromptInfoTip label="视频生成费用">{`生成会使用 APIMart 额度。${videoStopNotice}`}</ImagePromptInfoTip></span>
-      <span aria-live="polite">{estimatedCredits === undefined ? '等待参考素材' : creditLabel(estimatedCredits)}</span></div>
+    <div className="generation-options-cost"><span>{model === 'happywan' ? '费用' : composer.seconds === -1 ? '预计预扣' : '预计用量'}<ImagePromptInfoTip label="视频生成费用">{`生成会使用 APIMart 额度。${videoStopNotice}`}</ImagePromptInfoTip></span>
+      <span aria-live="polite">{model === 'happywan' ? '按实际用量结算' : estimatedCredits === undefined ? '等待参考素材' : creditLabel(estimatedCredits)}</span></div>
     {model === 'seedance' && composer.seconds === -1 && <p className="video-cost-note">自动时长按 30 秒预扣，完成后按实际用量结算。</p>}
   </GenerationOptionsPanel>;
 }

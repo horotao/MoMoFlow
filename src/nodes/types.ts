@@ -61,7 +61,7 @@ export const isImageGeneratorNode = (node: AppNode | undefined): node is ImageGe
 export type InteractiveEditNode = Node<InteractiveEditData, 'interactive-edit'>;
 export const isInteractiveEditNode = (node: AppNode | undefined): node is InteractiveEditNode => node?.type === 'interactive-edit';
 
-export type VideoModelId = 'seedance' | 'kling' | 'minimax' | 'magi';
+export type VideoModelId = 'seedance' | 'kling' | 'minimax' | 'magi' | 'happywan';
 export interface VideoComposer {
   prompt: string; mentions?: PromptMention[];
   model: VideoModelId; ratio: string; seconds: number;

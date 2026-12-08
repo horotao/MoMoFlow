@@ -36,6 +36,14 @@ async function uploadReference(kind: 'videos' | 'audios', blob: Blob, filename: 
 
 function validateMedia(composer: VideoComposer, images: FileAsset[], videos: FileAsset[], plan: ReturnType<typeof planVideoRequest>) {
   const { model } = composer;
+  if (model === 'happywan') {
+    const invalidDimensions = ({ width, height }: FileAsset, max: number) => width && height
+      && (Math.min(width, height) < 240 || Math.max(width, height) > max || Math.max(width, height) > 8 * Math.min(width, height));
+    if (images.some(asset => invalidDimensions(asset, 8000))) throw new Error('HappyWan 图片宽高须为 240–8000 px，长短边之比最多 8:1。');
+    if (videos.some(asset => invalidDimensions(asset, 4096) || asset.duration !== undefined && (asset.duration < 2 || asset.duration > 45))
+      || videos.reduce((total, asset) => total + (asset.duration ?? 0), 0) > 45) throw new Error('HappyWan 视频宽高须为 240–4096 px，长短边之比最多 8:1，每段至少 2 秒，合计最多 45 秒。');
+    return;
+  }
   const magi = model === 'magi';
   const min = model === 'minimax' ? 256 : 300;
   const max = model === 'seedance' ? 6000 : model === 'minimax' ? 5760 : Infinity;
@@ -60,14 +68,14 @@ export async function generateApimartVideo(composer: VideoComposer, prompt: stri
   const magi = composer.model === 'magi';
   const settings = videoOptions(composer);
   const options = magi && settings.imageMode === 'first-last' && images.length === 1 ? { ...settings, mode: 'first' as const } : settings;
-  const autoRatio = magi ? settings.imageMode === 'first-last' : Boolean(images.length || videos.length);
+  const autoRatio = composer.model === 'happywan' ? settings.mode === 'edit' || settings.mode === 'extend' : magi ? settings.imageMode === 'first-last' : Boolean(images.length || videos.length);
   const input = { model: composer.model, prompt, ratio: autoRatio ? 'auto' : composer.ratio, seconds: composer.seconds, options };
   const preliminary = planVideoRequest(input, images.length, videos.length, audio.length);
   const imageRefs = images.map(({ nodeId, asset }) => ({ nodeId, url: asset.url }));
   input.prompt = numberedMentionPrompt(prompt, mentions, imageRefs, imageRefs.map(ref => ref.url), index => preliminary.frames
-    ? (index === 1 ? '首帧' : '尾帧')
-    : composer.model === 'kling' ? `@Image${index}` : `@图片${index}`);
-  if (magi && input.prompt !== prompt) planVideoRequest(input, images.length, videos.length, audio.length);
+    ? (settings.mode === 'last' ? '尾帧' : index === 1 ? '首帧' : '尾帧')
+    : composer.model === 'happywan' ? `图${index}` : composer.model === 'kling' ? `@Image${index}` : `@图片${index}`);
+  if ((magi || composer.model === 'happywan') && input.prompt !== prompt) planVideoRequest(input, images.length, videos.length, audio.length);
   validateMedia(composer, images.map(ref => ref.asset), videos, preliminary);
   const headers = apiCredentialHeaders('apimart');
   // Images stay in port order, including manually connected images and mentions.
@@ -97,7 +105,7 @@ export async function generateApimartVideo(composer: VideoComposer, prompt: stri
     }
     return { ...asset, size: blob.size, duration };
   }));
-  validateVideoReferenceAudio(checkedAudio);
+  validateVideoReferenceAudio(checkedAudio, composer.model === 'happywan' ? 45 : 30);
   const imageUrls = await uploadApimartImages(imageBlobs, headers, signal);
   const videoUrls: string[] = [];
   for (const { blob, name } of videoFiles) videoUrls.push(await uploadReference('videos', blob, name, headers, signal));

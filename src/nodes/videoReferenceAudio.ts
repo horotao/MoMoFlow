@@ -12,15 +12,15 @@ export function videoReferenceAudioFormat(asset: FileAsset, magi = false) {
   }
   throw new Error(`「${asset.name}」格式不兼容。当前模型的参考音频支持 ${magi ? 'MP3、WAV 或 M4A' : 'MP3 或 WAV'}。`);
 }
-export function validateVideoReferenceAudio(assets: FileAsset[]) {
+export function validateVideoReferenceAudio(assets: FileAsset[], maxSeconds = 30) {
   let total = 0;
   for (const asset of assets) {
     if (!asset.size || asset.size > videoReferenceAudioByteLimit) throw new Error(`「${asset.name}」须为非空音频，每段最多 15 MB。`);
     const duration = asset.duration;
-    if (!duration || !Number.isFinite(duration) || duration < 2 || duration > 30) {
-      throw new Error(`「${asset.name}」须为 2–30 秒的参考音频，请使用符合时长的片段。`);
+    if (!duration || !Number.isFinite(duration) || duration < 2 || duration > maxSeconds) {
+      throw new Error(`「${asset.name}」须为 2–${maxSeconds} 秒的参考音频，请使用符合时长的片段。`);
     }
     total += duration;
   }
-  if (total > 30) throw new Error('参考音频总时长最多 30 秒。');
+  if (total > maxSeconds) throw new Error(`参考音频总时长最多 ${maxSeconds} 秒。`);
 }

@@ -15,6 +15,8 @@ export const videoCapabilities = {
     ratios: ['16:9', '1:1', '9:16', '21:9', 'auto'], modes: ['auto', 'reference', 'first', 'edit', 'extend'], imageMax: 9, videoMax: 3, audioMax: 0, videoMB: 200 },
   minimax: { apiModel: 'MiniMax-H3', resolutions: ['2K', '768P'], min: 4, max: 15, ratios: videoRatios,
     modes: ['auto', 'reference', 'first', 'first-last', 'last'], imageMax: 9, videoMax: 3, audioMax: 3, videoMB: 50 },
+  happywan: { apiModel: 'happywan', resolutions: ['1080P', '720P', '480P'], min: 2, max: 45, ratios: videoRatios,
+    modes: ['auto', 'reference', 'first', 'first-last', 'last', 'edit', 'extend'], imageMax: 50, videoMax: 10, audioMax: 10, videoMB: 200 },
   magi: { apiModel: 'magi-2', resolutions: ['1080p'], min: 4, max: 30, ratios: videoRatios,
     modes: ['auto', 'reference', 'first', 'first-last'], imageMax: 10, videoMax: 5, audioMax: 5, videoMB: 50 },
 } as const satisfies Record<VideoModelId, { apiModel: string; resolutions: readonly string[]; min: number; max: number;
@@ -29,7 +31,7 @@ export function normalizeVideoComposer(composer: VideoComposer): VideoComposer {
   const model = videoModelId(composer);
   const cap = videoCapabilities[model];
   const options = videoOptions(composer, model);
-  const seconds = composer.seconds === -1 && model === 'seedance' ? -1
+  const seconds = composer.seconds === -1 && (model === 'seedance' || model === 'happywan') ? -1
     : Math.max(cap.min, Math.min(cap.max, Number.isInteger(composer.seconds) ? composer.seconds : 5));
   return { ...composer, model, selection: { modelIds: [model], autoSelect: false, multiple: false }, seconds,
     ratio: (model === 'magi' ? magiOutputRatios : cap.ratios).find(item => item === composer.ratio) ?? '16:9',
@@ -40,6 +42,10 @@ export function normalizeVideoComposer(composer: VideoComposer): VideoComposer {
 export function videoOptions(composer: VideoComposer, model = videoModelId(composer)): VideoOptions {
   // Only forward current canvas settings, including when reopening older workflows.
   const { resolution, generateAudio, keepAudio, imageMode } = composer.modelOptions?.[model] ?? {};
+  if (model === 'happywan') {
+    const mode = videoCapabilities.happywan.modes.find(value => value === composer.modelOptions?.happywan?.mode) ?? 'auto';
+    return { mode, imageMode: ['first', 'last', 'first-last'].includes(mode) ? 'first-last' : 'auto', resolution, generateAudio };
+  }
   const mode = model !== 'kling' && imageMode === 'first-last' ? 'first-last' : 'auto';
   return { imageMode: mode, mode, resolution, generateAudio, keepAudio };
 }
@@ -74,16 +80,21 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
   }
   if (mode === 'reference' && !hasRefs) throw new Error('请先连接参考素材。');
   if (id === 'minimax' && audioCount && !imageCount && !videoCount) throw new Error('MiniMax H3 的参考音频需与图片或视频一起使用。');
+  if (id === 'happywan' && extending && audioCount) throw new Error('视频延长不支持参考音频。');
+  if (id === 'happywan' && (editing || extending) && !videoCount) throw new Error('请连接待编辑或延长的视频。');
   if ((editing || extending) && (id === 'kling' ? videoCount !== 1 : !videoCount)) throw new Error('请连接所需的源视频：可灵需要恰好一段，Seedance 至少一段。');
   if (id === 'kling' && extending && imageCount) throw new Error('可灵续写只接收一段源视频，不能添加参考图。');
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
-  if (id === 'magi') {
+  if (id === 'happywan') {
+    if (!prompt && !hasRefs) throw new Error('请输入提示词或连接素材。');
+    if (Array.from(prompt).length > 20000) throw new Error('HappyWan 提示词最多 20000 字符。');
+  } else if (id === 'magi') {
     if (!prompt || Array.from(prompt).length > 15000) throw new Error('请输入有效的提示词（MAGI-2 最多 15000 字符）。');
   } else if ((!prompt && !(id === 'kling' && firstFrame)) || prompt.length > (id === 'minimax' ? 7000 : 32000)) {
     throw new Error('请输入有效的提示词（MiniMax H3 最多 7000 字符）。');
   }
   const seconds = input.seconds ?? 5;
-  const automatic = seconds === -1 && (id === 'seedance' || id === 'kling' && editing);
+  const automatic = seconds === -1 && (id === 'happywan' || id === 'seedance' || id === 'kling' && editing);
   if (!(id === 'seedance' && editing) && !automatic && (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < cap.min || seconds > cap.max)) {
     throw new Error(`时长必须介于 ${cap.min} 和 ${cap.max} 秒之间。`);
   }
@@ -93,7 +104,12 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
     if (options[key] !== undefined && typeof options[key] !== 'boolean') throw new Error('高级开关参数无效。');
   }
   body.nsfw_check = options.moderate ?? false;
-  if (id === 'seedance') {
+  if (id === 'happywan') {
+    body.aspect_ratio = editing || extending || ratio === 'auto' ? 'adaptive' : ratio;
+    body.audio = options.generateAudio ?? true;
+    if (editing) body.duration = -1;
+    if (imageCount && !frames) body.generation_type = 'reference';
+  } else if (id === 'seedance') {
     body.size = frames || editing || extending || ratio === 'auto' ? 'adaptive' : ratio;
     body.generate_audio = options.generateAudio ?? true;
     body.watermark = options.watermark ?? false;
@@ -121,7 +137,7 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
     if (!frames && ratio !== 'auto') body.aspect_ratio = ratio;
     body.watermark = options.watermark ?? false;
   }
-  if (id !== 'minimax' && (editing || extending || mode === 'reference' || reference && (id === 'magi' || id === 'kling' && imageCount > 1))) {
+  if (id !== 'minimax' && (editing || extending || mode === 'reference' || reference && (id === 'happywan' || id === 'magi' || id === 'kling' && imageCount > 1))) {
     body.omni_reference_task_type = editing ? 'edit' : extending ? 'extend' : 'reference';
   }
   return {
@@ -157,6 +173,7 @@ export function parseVideoTaskResult(result: { videos?: { url?: unknown; last_fr
 
 // Gold prices per second. Reference clips affect each model's billable duration differently.
 export function videoGenerationCredits(composer: VideoComposer, imageCount: number, videoDurations: (number | undefined)[]) {
+  if (composer.model === 'happywan') return undefined; // APIMart publishes the final cost with the task.
   const output = composer.seconds === -1 ? 30 : composer.seconds;
   if (composer.model === 'magi') return output * 0.8;
   let input = 0;

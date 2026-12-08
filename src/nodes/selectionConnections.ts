@@ -20,7 +20,7 @@ function targetSlots(choice: ConnectionChoice) {
   switch (choice.handleId) {
     case 'item-0': return batchSlots;
     case 'image-0': return choice.itemId === 'video' ? videoImageHandles.slice(0, videoCapabilities.seedance.imageMax) : imageInputHandles;
-    case 'audio-0': return videoAudioHandles;
+    case 'audio-0': return videoAudioHandles.slice(0, videoCapabilities.seedance.audioMax);
     case 'video-0': return videoInputHandles.slice(0, videoCapabilities.seedance.videoMax);
     default: return [choice.handleId];
   }

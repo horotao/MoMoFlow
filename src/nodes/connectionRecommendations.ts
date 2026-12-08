@@ -2,7 +2,7 @@ import { actionPortY, overlayPortY } from './actionNode/shared/geometry.ts';
 import type { Connection, Edge, XYPosition } from '@xyflow/react';
 import type { AddNodeType } from '../components/add-node-menu/addNodeEntries';
 import type { AppNode } from './types';
-import { acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
+import { videoImageHandles, acceptsVideoAudio, videoAudioHandles, isVideoFrameHandle, videoInputHandles } from './videoComposer.ts';
 import { actionInputs, isActionType, isTextActionType, isImageActionType, isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked } from './types.ts';
 import { canvasOutputHandle, relayHandles, routedEdges, routerSize, routerTypes } from './router.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
@@ -89,7 +89,7 @@ function directChoices(pending: Pick<PendingConnection, 'direction' | 'handleId'
     || (isCanvasTextNode(node) || isTextActionType(node.type)) && pending.handleId === 'text') return [outputChoice('text')];
   if (isImageActionType(node.type)) return actionInputs(node.type).includes(pending.handleId ?? '') ? [outputChoice('result')] : [];
   if ((node.type === 'export' || isCanvasImageNode(node) || isCanvasTextNode(node) || isVideoComposerNode(node)) && isImageInputHandle(pending.handleId)
-    || isVideoComposerNode(node) && isVideoFrameHandle(pending.handleId)) return [outputChoice('result')];
+    || isVideoComposerNode(node) && (isVideoFrameHandle(pending.handleId) || videoImageHandles.includes(pending.handleId ?? ''))) return [outputChoice('result')];
   return [];
 }
 

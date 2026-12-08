@@ -1,6 +1,6 @@
 import { routedEdges } from './router.ts';
 import type { Edge } from '@xyflow/react';
-import { isVideoFrameHandle, videoFrameHandles, videoImageHandles, defaultVideoComposer } from './videoComposer.ts';
+import { isVideoFrameHandle, activeVideoFrameHandles, videoImageHandles, defaultVideoComposer } from './videoComposer.ts';
 import { isVideoComposerNode } from './types.ts';
 import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
 import { canConnect, imageInputHandles, isImageInputHandle } from './connectionRules.ts';
@@ -17,10 +17,10 @@ export interface MentionCandidate { id: string; name: string; url?: string; conn
 function mentionHandles(target?: AppNode): readonly string[] {
   if (!isVideoComposerNode(target)) return imageInputHandles;
   const composer = target.data.videoComposer ?? defaultVideoComposer;
-  return videoOptions(composer).imageMode === 'first-last' ? videoFrameHandles : videoImageHandles.slice(0, videoCapabilities[videoModelId(composer)].imageMax);
+  return videoOptions(composer).imageMode === 'first-last' ? activeVideoFrameHandles(composer) : videoImageHandles.slice(0, videoCapabilities[videoModelId(composer)].imageMax);
 }
 export function isMentionTargetHandle(target: AppNode | undefined, handle?: string | null): boolean {
-  return isImageInputHandle(handle) || (isVideoComposerNode(target) && isVideoFrameHandle(handle));
+  return isImageInputHandle(handle) || (isVideoComposerNode(target) && (isVideoFrameHandle(handle) || videoImageHandles.includes(handle ?? '')));
 }
 
 export function mentionCandidates(target: string, nodes: AppNode[], edges: Edge[]): MentionCandidate[] {

@@ -157,3 +157,29 @@ test('MAGI-2 distinguishes text, first and last frames, and explicit mixed or im
     assert.throws(() => planVideoRequest(input, imageCount, videoCount, audioCount));
   }
 });
+
+test('HappyWan maps canvas controls and frame roles to the APIMart request', () => {
+  const input = { model: 'happywan', prompt: 'Motion', ratio: '21:9', seconds: 45 };
+  const base = { model: 'happywan', prompt: 'Motion', aspect_ratio: '21:9', duration: 45, resolution: '1080P', audio: true, nsfw_check: false };
+  assert.deepEqual(planVideoRequest(input, 0, 0, 0).body, base);
+  for (const [mode, roles] of [['first', ['first_frame']], ['last', ['last_frame']], ['first-last', ['first_frame', 'last_frame']]] as const) {
+    const images = roles.map(role => role + '.jpg');
+    assert.deepEqual(planVideoRequest({ ...input, options: { mode } }, images.length, 0, 0).withMedia(images, [], []),
+      { ...base, image_with_roles: roles.map((role, index) => ({ role, url: images[index] })) });
+  }
+  const reference = planVideoRequest({ ...input, prompt: '', options: { generateAudio: false, resolution: '480P' } }, 1, 0, 0);
+  assert.deepEqual(reference.withMedia(['style'], [], []), { model: 'happywan', aspect_ratio: '21:9', duration: 45,
+    resolution: '480P', audio: false, nsfw_check: false, image_urls: ['style'], generation_type: 'reference', omni_reference_task_type: 'reference' });
+  for (const mode of ['edit', 'extend']) {
+    assert.deepEqual(planVideoRequest({ ...input, options: { mode } }, 0, 1, 0).withMedia([], ['clip'], []),
+      { ...base, aspect_ratio: 'adaptive', duration: mode === 'edit' ? -1 : 45, omni_reference_task_type: mode, video_urls: ['clip'] });
+    assert.throws(() => planVideoRequest({ ...input, options: { mode } }, 0, 0, 0));
+  }
+  assert.throws(() => planVideoRequest({ ...input, options: { mode: 'extend' } }, 0, 1, 1));
+  assert.throws(() => planVideoRequest({ ...input, prompt: '' }, 0, 0, 0));
+  for (const seconds of [1, 46, 2.5]) assert.throws(() => planVideoRequest({ ...input, seconds }, 0, 0, 0));
+  assert.equal(planVideoRequest({ ...input, seconds: -1 }, 50, 10, 10).body.duration, -1);
+  for (const [images, videos, audio] of [[51, 0, 0], [0, 11, 0], [0, 0, 11]]) {
+    assert.throws(() => planVideoRequest(input, images, videos, audio));
+  }
+});

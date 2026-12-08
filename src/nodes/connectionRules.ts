@@ -4,7 +4,7 @@ import type { Connection, Edge } from '@xyflow/react';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
 import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
-import { acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, videoImageHandles, videoInputHandles } from './videoComposer.ts';
+import { activeVideoFrameHandles, acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked, type AppNode } from './types.ts';
 
 export const imageInputHandles = Array.from({ length: 16 }, (_, index) => `image-${index}`);
@@ -20,7 +20,7 @@ export function isCanvasWire(connection: Pick<Edge, 'sourceHandle' | 'targetHand
   if (connection.targetHandle === 'in') return connection.sourceHandle === 'out' || relayHandles.some(handle => handle === connection.sourceHandle);
   if (connection.sourceHandle === 'out') return Boolean(expectedSourceHandle(connection.targetHandle));
   return connection.sourceHandle === 'audio' && videoAudioHandles.includes(connection.targetHandle ?? '')
-    || connection.sourceHandle === 'video' && videoInputHandles.includes(connection.targetHandle ?? '') || connection.sourceHandle === 'result' && isVideoFrameHandle(connection.targetHandle) || isImageWire(connection) || connection.sourceHandle === 'text' && (connection.targetHandle === 'text' || connection.targetHandle === 'prompt');
+    || connection.sourceHandle === 'video' && videoInputHandles.includes(connection.targetHandle ?? '') || connection.sourceHandle === 'result' && isVideoFrameHandle(connection.targetHandle) || connection.sourceHandle === 'result' && videoImageHandles.includes(connection.targetHandle ?? '') || isImageWire(connection) || connection.sourceHandle === 'text' && (connection.targetHandle === 'text' || connection.targetHandle === 'prompt');
 }
 
 export function withoutReplacedInput(connection: Pick<Edge, 'target' | 'targetHandle'>, edges: Edge[], targetType?: AppNode['type']) {
@@ -86,7 +86,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   if (isVideoComposerNode(target) && expectedSourceHandle(input) === 'result') {
     const composer = target.data.videoComposer ?? defaultVideoComposer;
     const frameMode = videoOptions(composer).imageMode === 'first-last';
-    if (isVideoFrameHandle(input) && !frameMode) return false;
+    if (isVideoFrameHandle(input) && !activeVideoFrameHandles(composer).includes(input ?? '')) return false;
     if (!frameMode && edges.filter(edge => edge.target === target.id && expectedSourceHandle(edge.targetHandle) === 'result'
       && edge.targetHandle !== input).length >= videoCapabilities[videoModelId(composer)].imageMax) return false;
   }
@@ -105,8 +105,8 @@ function acceptsInput(target: AppNode, input?: string | null) {
   if (input === 'prompt' || isVideoFrameHandle(input)) return true;
   const composer = target.data.videoComposer ?? defaultVideoComposer;
   const model = videoModelId(composer);
-  if (model === 'magi' && videoOptions(composer).imageMode === 'first-last') return false;
+  if ((model === 'magi' || model === 'happywan') && videoOptions(composer).imageMode === 'first-last') return false;
   const cap = videoCapabilities[model];
   return videoImageHandles.slice(0, cap.imageMax).includes(input ?? '') || videoInputHandles.slice(0, cap.videoMax).includes(input ?? '')
-    || acceptsVideoAudio(composer) && videoAudioHandles.includes(input ?? '');
+    || acceptsVideoAudio(composer) && videoAudioHandles.slice(0, cap.audioMax).includes(input ?? '');
 }

@@ -20,6 +20,7 @@ const modelBrandSources: Record<string, string> = {
   suno: new URL('./assets/suno.svg', import.meta.url).href,
   deepseek: new URL('./assets/deepseek.svg', import.meta.url).href,
   minimax: new URL('./assets/minimax.svg', import.meta.url).href,
+  happywan: new URL('./assets/happywan.svg', import.meta.url).href,
   sand: new URL('./assets/sand.svg', import.meta.url).href,
   bytedance: new URL('./assets/bytedance.svg', import.meta.url).href,
   google: new URL('./assets/google.svg', import.meta.url).href,

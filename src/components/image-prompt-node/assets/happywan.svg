@@ -1,0 +1,30 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="mask0_15_5" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="73" y="68" width="878" height="891">
+<path d="M491 115C482 82 506 62 534 71C561 79 605 95 632 107C660 120 673 141 669 173C663 219 650 302 642 368C639 392 642 402 655 387C690 346 728 293 753 255C769 231 790 231 805 249C819 267 839 296 849 314C861 334 856 349 839 360C808 381 741 418 707 444C686 459 687 465 713 467C771 470 845 470 899 473C931 475 952 492 950 525C949 548 944 578 939 598C933 623 917 635 890 631C839 623 732 567 676 532C653 518 648 527 660 551C694 621 727 735 736 839C739 875 730 900 704 914C675 931 629 948 597 956C563 965 542 950 544 918C548 844 580 698 590 602C593 575 585 568 574 583C523 651 436 805 357 901C338 924 313 930 287 914C249 892 190 842 166 814C145 790 151 767 176 744C242 687 399 599 498 534C527 515 530 494 495 492C399 489 233 493 131 491C88 490 65 467 76 425C88 381 109 325 131 292C151 262 181 252 216 262C303 291 470 367 558 444C581 464 595 460 580 425C543 340 511 200 491 115Z" fill="white"/>
+</mask>
+<g mask="url(#mask0_15_5)">
+<path d="M1024 0H0V1024H1024V0Z" fill="url(#paint0_linear_15_5)"/>
+<path d="M1024 0H0V1024H1024V0Z" fill="url(#paint1_radial_15_5)"/>
+<path d="M950 -17H-74V1007H950V-17Z" fill="url(#paint2_radial_15_5)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_15_5" x1="576" y1="71" x2="625" y2="958" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFD1B5"/>
+<stop offset="0.197115" stop-color="#EFB0CD"/>
+<stop offset="0.379808" stop-color="#CF7AE6"/>
+<stop offset="0.586538" stop-color="#9F36F2"/>
+<stop offset="0.802885" stop-color="#8316F3"/>
+<stop offset="1" stop-color="#490593"/>
+</linearGradient>
+<radialGradient id="paint1_radial_15_5" cx="0" cy="0" r="1" gradientTransform="matrix(307.5 54.12 -36.9 186.96 189 255.38)" gradientUnits="userSpaceOnUse">
+<stop stop-color="#F2A7DA" stop-opacity="0.62"/>
+<stop offset="0.48" stop-color="#D475F2" stop-opacity="0.28"/>
+<stop offset="1" stop-color="#C158FF" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="paint2_radial_15_5" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(707 221) scale(189)">
+<stop stop-color="#F6A7DA" stop-opacity="0.7"/>
+<stop offset="0.55" stop-color="#D57AF0" stop-opacity="0.28"/>
+<stop offset="1" stop-color="#B34CF9" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>
