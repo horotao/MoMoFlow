@@ -204,16 +204,24 @@
   --node-menu-background: var(--node-toolbar-background);
   --node-tooltip-background: var(--node-toolbar-background);
   --node-menu-border: var(--node-toolbar-tint);
+  --node-menu-separator: var(--node-menu-border);
+  --node-menu-separator-margin: 4px 8px;
   --node-menu-highlight: var(--node-toolbar-tint);
   --node-menu-blur: var(--node-toolbar-blur);
   --node-menu-shadow: var(--shadow-overlay);
   --node-menu-radius: var(--node-toolbar-radius);
   --node-menu-item-radius: var(--radius-md);
+  --node-menu-icon-background: var(--node-toolbar-tint);
+  --node-menu-icon-radius: 6px;
+  --node-menu-icon-blur: 40px;
+  --node-menu-sub-icon-background: var(--surface-overlay);
+  --node-menu-sub-icon-radius: var(--radius-sm);
   --node-tooltip-radius: var(--radius-md);
   --node-tooltip-padding: 4px 8px;
   --node-menu-enter: 250ms cubic-bezier(.22, 1, .36, 1);
   --node-model-menu-width: 397px;
   --node-tools-menu-width: 238px;
+  --node-tools-more-menu-width: 288px;
 
   --surface-subtle: var(--raw-sand-5);
   --surface-hover: var(--raw-sand-17);
