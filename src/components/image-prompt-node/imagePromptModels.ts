@@ -16,6 +16,7 @@ export const imagePromptModels = [
   { id: 'gpt-image-2-6', name: 'GPT Image 2.6 Sunburst', brand: 'openai', time: '1 分钟', description: 'OpenAI 旗舰图像模型，擅长精细创作。' },
   { id: 'gpt-image-2-6-flare', name: 'GPT Image 2.6 Flare', brand: 'openai', time: '30 秒', description: 'OpenAI 图像生成与编辑模型，适合快速迭代。' },
   { id: 'seedream-5-5', name: 'Seedream 5.5', brand: 'bytedance', time: '25 秒', isNew: true, description: '字节跳动图像模型，支持最多 10 张参考图和透明背景。' },
+  { id: 'midjourney', name: 'Midjourney', brand: 'midjourney', time: '耗时不定', channel: 'APIMart', description: '支持文生图和参考图。每次生成通常返回 4 张图片。' },
   { id: grokImageModel, name: grokImageName, brand: 'grok', time: `${imageRunEstimates[grokImageModel]} 秒`, channel: 'APIMart', description: '支持文生图和最多 5 张参考图。' },
   { id: klingImageModel, name: klingImageName, brand: 'kling', time: `${imageRunEstimates[klingImageModel]} 秒`, channel: 'APIMart', description: '可灵图像模型，支持最多 10 张参考图、8K PNG 和关联组图。' },
 ] as const;

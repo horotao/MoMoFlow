@@ -453,3 +453,26 @@ test('GPT Image 2.5 switches survive the client and middleware up to the upstrea
   }
   assert.equal(sent, 6);
 });
+
+test('Midjourney forwards only Imagine fields, validates bounds and polls individual images', async () => {
+  const path = '/api/apimart/midjourney';
+  const fields = { prompt: 'paint', version: '8.2', size: '16:9', stylize: 0, chaos: 100, weird: 3000 };
+  const images = ['https://cdn.example/ref.png'];
+  const submitted = await invoke({ ...fields, images, quality: 'high' }, async (url, init) => {
+    assert.equal(url, 'https://api.apimart.ai/v1/midjourney/generations');
+    assert.deepEqual(JSON.parse(String(init?.body)), { ...fields, image_urls: images });
+    return Response.json({ code: 200, data: [{ task_id: 'task_mj' }] });
+  }, { path });
+  assert.equal(submitted.body.taskId, 'task_mj');
+  for (const invalid of [{ version: '6' }, { size: 'auto' }, { chaos: 101 }, { stylize: -1 }, { weird: 0.5 }]) {
+    assert.equal((await invoke({ ...fields, images, ...invalid }, async () => assert.fail(), { path })).status, 400);
+  }
+  const poll = (task: object) => invoke({ taskId: 'task_mj', midjourney: true }, async url => {
+    assert.equal(url, 'https://api.apimart.ai/v1/midjourney/task_mj');
+    return Response.json(task);
+  }, { path: '/api/apimart/task' });
+  assert.equal((await poll({ status: 'IN_PROGRESS' })).body.status, 'processing');
+  const urls = [1, 2, 3, 4].map(i => `https://cdn.example/${i}.png`);
+  assert.deepEqual((await poll({ status: 'SUCCESS', image_urls: urls, grid_image_url: images[0] })).body.imageUrls, urls);
+  assert.match((await poll({ status: 'FAILURE', fail_reason: 'invalid prompt' })).body.error, /invalid prompt/);
+});

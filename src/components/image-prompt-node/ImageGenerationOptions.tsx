@@ -1,3 +1,5 @@
+import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
+import { midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions } from '../../nodes/midjourney';
 import { consumerBatch } from '../../nodes/batch';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -74,6 +76,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const settings = composerSettings(data);
   const seedream = modelId === 'seedream-5-5';
   const nano = modelId.startsWith('nano-banana');
+  const mj = modelId === midjourneyModel ? midjourneySettings(composer.modelSettings?.midjourney) : undefined;
   const grok = modelId === grokImageModel;
   const kling = modelId === klingImageModel;
   const klingResolution = kling ? klingImageResolutions.find(resolution => resolution === settings.resolution) : undefined;
@@ -104,7 +107,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const estimateTip = seedreamPrice !== undefined
     ? `APIMart 黄金价。每张输出 ${seedreamPrice} 积分，每次生成使用 ${referenceCount} 张参考图，每张参考图 ${seedreamReferenceCredits} 积分。共生成 ${count} 张。`
     : `${model?.name} 共 ${count} 张，按${rate}估算。提示词按长度估算，${referenceCount} 张参考图按每张约 1536 tokens 计入。图片输出按尺寸与画质估算。${data.size === 'auto' ? autoSize : ''}${data.quality === 'auto' ? autoQuality : ''}实际费用以账单为准。`;
-  const showBackground = !nano && !kling && !grok && (seedream || !isApimartExt(channel));
+  const showBackground = !nano && !kling && !mj && !grok && (seedream || !isApimartExt(channel));
   const transparent = showBackground && settings.background === 'transparent';
   const automaticSize = Boolean(gptImageVariants[modelId]) && channel === 'openai' && composer.ratio === 'auto';
   const supportedRatios = composerAspectRatios(data);
@@ -131,21 +134,28 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
       {!inpaintOnly && gptImageVariants[modelId] && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={channel}
         choices={gpt25 ? gptImage25Channels : sunburstChannels} labels={(gpt25 ? gptImage25Channels : sunburstChannels).map(value => sunburstChannelLabels[value])} disabled={locked}
         onChange={value => edit(changeComposerChannel(data, value as SunburstChannel))} /></div>}
+      {mj && <div className="generation-option-row"><span>版本</span>
+        <GenerationOptionSelect label="版本" value={mj.version} choices={midjourneyVersions}
+          labels={midjourneyVersions.map(version => 'v' + version)} disabled={locked} onChange={value => setSetting('version', value)} /></div>}
       <div className="generation-option-row"><span>画面比例</span><GenerationOptionSelect key={`ratio-${modelId}`} label="画面比例" value={composerAspectRatio(data)} choices={ratios}
         labels={ratios.map(value => value === 'auto' ? '自动' : value)} disabled={locked}
         onChange={ratio => edit(changeComposerSettings(data, { ratio }))} /></div>
-      {!grok && <div className="generation-option-row"><span>分辨率{automaticSize && <ImagePromptInfoTip label="自动分辨率说明">OpenAI 自动比例下，选择分辨率会将画面比例设为 1:1。也可以先选择其他画面比例。</ImagePromptInfoTip>}</span><GenerationOptionSelect key={`resolution-${modelId}`} label="分辨率" value={automaticSize ? 'auto' : settings.resolution}
+      {mj && <fieldset className="generation-ranges" disabled={locked}>
+        {midjourneyRanges.map(field => <NumberControl key={field.key} field={field} value={mj[field.key]}
+          change={value => setSetting(field.key, String(value))} />)}
+      </fieldset>}
+      {!mj && !grok && <div className="generation-option-row"><span>分辨率{automaticSize && <ImagePromptInfoTip label="自动分辨率说明">OpenAI 自动比例下，选择分辨率会将画面比例设为 1:1。也可以先选择其他画面比例。</ImagePromptInfoTip>}</span><GenerationOptionSelect key={`resolution-${modelId}`} label="分辨率" value={automaticSize ? 'auto' : settings.resolution}
         choices={automaticSize ? ['auto', '1K', '2K', '4K'] : seedream ? seedreamChoices.resolution : kling ? klingImageResolutions : ['1K', '2K', '4K']}
         labels={automaticSize ? ['自动', '1K', '2K', '4K'] : undefined} disabled={locked}
         onChange={value => { if (value !== 'auto') setSetting('resolution', value); }} /></div>}
       {showBackground && <div className="generation-option-row"><span>背景</span><GenerationOptionSelect label="背景" value={settings.background ?? 'auto'}
         choices={['auto', 'transparent', 'opaque']} labels={['自动', '透明', '不透明']} disabled={locked} onChange={value => setSetting('background', value)} /></div>}
-      {!seedream && !nano && !kling && !grok && <div className="generation-option-row"><span>画质</span><GenerationOptionSelect label="画质" value={settings.quality ?? 'medium'}
+      {!seedream && !nano && !kling && !mj && !grok && <div className="generation-option-row"><span>画质</span><GenerationOptionSelect label="画质" value={settings.quality ?? 'medium'}
         choices={imageQualities} labels={imageQualities.map(value => imageQualityLabels[value])} disabled={locked} onChange={value => setSetting('quality', value)} /></div>}
       {kling && <div className="generation-option-row"><span>生成模式<ImagePromptInfoTip label="Kling 生成模式说明">普通生成支持 1–9 张。关联组图支持 2–4 张，张数在节点生成按钮旁调整。</ImagePromptInfoTip></span>
         <GenerationOptionSelect label="生成模式" value={settings.mode ?? 'standard'} choices={klingImageModes} labels={['普通生成', '关联组图']}
           disabled={locked} onChange={value => setSetting('mode', value)} /></div>}
-      {!grok && <div className="generation-option-row"><span>输出格式</span><GenerationOptionSelect label="输出格式" value={settings.outputFormat}
+      {!mj && !grok && <div className="generation-option-row"><span>输出格式</span><GenerationOptionSelect label="输出格式" value={settings.outputFormat}
         choices={transparent || kling ? ['png'] : ['png', 'jpeg']} labels={transparent || kling ? ['PNG'] : ['PNG', 'JPEG']}
         disabled={locked} onChange={value => setSetting('outputFormat', value)} /></div>}
       {data.lessonPreset ? <div className="generation-options-cost"><span>课程预设</span><span>不消耗积分</span></div> : <div className="generation-options-cost">

@@ -183,3 +183,20 @@ test('legacy presets recover ratio, and corrupt or inaccessible storage uses fac
   assert.equal(image().data.provider, 'apimart');
   assert.doesNotThrow(() => sunburstPreset.remember(image().data));
 });
+
+test('Midjourney restores version, ratio and integer controls without carrying over prompts', t => {
+  storage(t);
+  const node = image();
+  const selection = { modelIds: ['midjourney' as const], autoSelect: false, multiple: false };
+  Object.assign(node.data, changeComposerSettings(node.data, { selection, prompt: 'paint', ratio: 'auto' }));
+  const request = (item: typeof node) => prepareModel({ nodes: [item], edges: [] }, item.id)[0].midjourneyRequest;
+  assert.deepEqual(request(node), { prompt: 'paint', images: [], size: '1:1', version: '8.2', stylize: 100, chaos: 0, weird: 0 });
+  for (const version of ['8.1', '7']) {
+    Object.assign(node.data, changeComposerSettings(node.data, { ratio: '3:4' }, { version, stylize: '700', chaos: '20', weird: '1500' }));
+    sunburstPreset.remember(node.data);
+    const next = image();
+    assert.equal(next.data.composer!.prompt, '');
+    next.data.composer!.prompt = 'new';
+    assert.deepEqual(request(next), { prompt: 'new', images: [], size: '3:4', version, stylize: 700, chaos: 20, weird: 1500 });
+  }
+});

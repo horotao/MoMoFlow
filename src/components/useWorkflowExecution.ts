@@ -1,3 +1,4 @@
+import { requestMidjourney } from '../nodes/midjourneyClient';
 import { requestGrokImage } from '../nodes/grokImageClient';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -50,6 +51,7 @@ export function useWorkflowExecution(onImageGenerated?: (prompt: string) => Prom
         } catch (error) { assetResources.discard(urls); throw error; }
       },
       request: (task, signal) => {
+        if (task.midjourneyRequest) return requestMidjourney(task.midjourneyRequest, signal);
         if (task.grokImageRequest) return requestGrokImage(task.grokImageRequest, signal);
         if (task.klingImageRequest) return requestKlingImage(task.klingImageRequest, signal);
         if (task.seedreamRequest) return requestSeedream(task.seedreamRequest, signal);

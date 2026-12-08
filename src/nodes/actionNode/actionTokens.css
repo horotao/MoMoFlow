@@ -1,7 +1,7 @@
 /* 动作节点视觉与交互。卡片几何由 shared/geometry.ts 同步给画布和 CSS。
    默认长度为画布像素。标题、检查器、关闭按钮使用屏幕像素。
    各模块可独立覆盖时长和曲线，quick 是短过渡的共同默认值。 */
-:where(.action-node, .action-refresh, .action-inspector, .action-menu, [data-wire-family=action]) {
+:where(.action-node, .action-refresh, .action-inspector, .generation-ranges, .action-menu, [data-wire-family=action]) {
   /* 共享颜色与短过渡 */
   --action-selection: #9981ffa5;
   --action-row-highlight: #fafaf223;
@@ -15,7 +15,7 @@
   --action-quick: 150ms;
 }
 
-:where(.action-node, .action-inspector) {
+:where(.action-node, .generation-ranges, .action-inspector) {
   /* 参数面板和色彩示波器共用滑块 */
   --action-track: 2px;
   --action-knob: 14px;
@@ -220,7 +220,7 @@
   @keyframes action-refresh-empty { 55% { background-color: var(--action-result-base); } }
 }
 
-:where(.action-inspector, .action-menu) {
+:where(.action-inspector, .generation-ranges, .action-menu) {
   /* 面板定位与排版 */
   --action-panel-width: 320px;
   --action-panel-radius: 16px;
@@ -301,7 +301,7 @@
 }
 
 /* 下拉浮层通过 Portal 渲染，和检查器分别接收同一组变量。 */
-:where(.action-inspector, .action-menu) {
+:where(.action-inspector, .generation-ranges, .action-menu) {
   /* 参数面板和下拉菜单共用缓动曲线。 */
   --action-controls-ease: cubic-bezier(.22, 1, .36, 1);
   --action-disclosure-duration: 250ms;

@@ -1,3 +1,4 @@
+import { validateMidjourneyRequest } from '../src/nodes/midjourney.ts';
 import { videoReferenceAudioByteLimit } from '../src/nodes/videoReferenceAudio.ts';
 import { sunoRequest, sunoTracks } from '../src/nodes/suno.ts';
 import { parseVideoTaskResult, planVideoRequest, videoReferenceUrl } from '../src/nodes/apimartVideo.ts';
@@ -120,7 +121,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
     const musicTask = path === '/api/apimart/music-task';
     const video = path === '/api/apimart/videos';
     const videoTask = path === '/api/apimart/video-task';
-    if (path !== '/api/apimart/images' && path !== '/api/apimart/seedream' && path !== '/api/apimart/grok' && path !== '/api/apimart/kling' && path !== '/api/apimart/task' && path !== '/api/nano-banana' && !video && !videoTask && !music && !musicTask && !audioUpload) return next();
+    if (path !== '/api/apimart/images' && path !== '/api/apimart/seedream' && path !== '/api/apimart/midjourney' && path !== '/api/apimart/grok' && path !== '/api/apimart/kling' && path !== '/api/apimart/task' && path !== '/api/nano-banana' && !video && !videoTask && !music && !musicTask && !audioUpload) return next();
     const send = (status: number, value: object) => {
       if (res.destroyed || res.writableEnded) return;
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value));
@@ -160,7 +161,10 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
             typeof source === 'string' && !source.startsWith('data:') ? videoReferenceUrl(source) : parseReferenceImages([source])[0]) };
         } else if (path === '/api/apimart/images') generation = buildApimartRequest(input);
         else if (path === '/api/apimart/seedream') generation = buildSeedreamRequest(input);
-        else if (path === '/api/apimart/grok') {
+        else if (path === '/api/apimart/midjourney') {
+          const { images, ...body } = validateMidjourneyRequest(input);
+          generation = { images: parseReferenceImages(images), body };
+        } else if (path === '/api/apimart/grok') {
           const { prompt, size, images } = validateGrokImageRequest(input);
           generation = { images: parseReferenceImages(images), body: { model: grokImageModel, prompt, n: 1,
             response_format: 'url', ...(!images.length ? { size, resolution: 'quality' } : {}) } };
@@ -168,7 +172,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         else if (path === '/api/nano-banana') generation = buildNanoBananaRequest(input);
         else if (!audioUpload) {
           if (!input || typeof input.taskId !== 'string' || !taskIdPattern.test(input.taskId)) throw new Error('无效的 APIMart 任务编号。');
-          if (!videoTask && !musicTask && !imageFormats.some(format => format === input.outputFormat)) throw new Error('不支持的 APIMart 输出格式。');
+          if (!videoTask && !musicTask && input.midjourney !== true && !imageFormats.some(format => format === input.outputFormat)) throw new Error('不支持的 APIMart 输出格式。');
           taskId = input.taskId;
         }
       } catch (error) { return send(400, { error: error instanceof Error ? error.message : '请求格式错误。' }); }
@@ -219,7 +223,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         if (generation.markup && !markupUrl) return;
         const result = music ? await call('/music/generations', generation.body)
           : videoPlan ? await call('/videos/generations', videoPlan.withMedia(imageUrls, videos, audio))
-          : await call('/images/generations', { ...generation.body, ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+          : await call(path === '/api/apimart/midjourney' ? '/midjourney/generations' : '/images/generations', { ...generation.body, ...(imageUrls.length ? { image_urls: imageUrls } : {}),
             ...(markupUrl ? { markup_url: markupUrl } : {}) });
         if ((video || music) && result?.code !== undefined && result.code !== 200 && result.code !== 202) {
           const failure = result.error as { message?: unknown } | undefined;
@@ -230,6 +234,16 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         const id = Array.isArray(data) ? data[0]?.task_id : (data as { id?: unknown } | null)?.id;
         if (typeof id !== 'string' || !taskIdPattern.test(id)) throw new Error('APIMart 未返回有效任务编号；结果未知，请检查请求记录后再手动重试。');
         return send(200, { taskId: id });
+      }
+      if (path === '/api/apimart/task' && input.midjourney === true) {
+        // The native task endpoint separates individual images from the contact sheet.
+        const task = await call(`/midjourney/${taskId}`);
+        if (!task) return;
+        if (task.status === 'NOT_START' || task.status === 'SUBMITTED') return send(200, { taskId, status: 'pending' });
+        if (task.status === 'IN_PROGRESS') return send(200, { taskId, status: 'processing' });
+        if (task.status !== 'SUCCESS') throw new Error(diagnosticText(task.fail_reason, apiKey) ?? 'Midjourney 任务失败或状态异常。');
+        if (!Array.isArray(task.image_urls) || !task.image_urls.length) throw new Error('Midjourney 未返回单张图片。');
+        return send(200, { taskId, status: 'completed', imageUrls: task.image_urls.map(apimartResultUrl) });
       }
       // The status API localizes failed task error.message with this query.
       const result = await call(`${musicTask ? '/music' : ''}/tasks/${taskId}?language=zh`);

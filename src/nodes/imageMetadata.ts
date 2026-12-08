@@ -15,6 +15,7 @@ const modelNames: Record<string, string> = {
   [nanoBananaModel]: 'Nano Banana 2.1',
   [nanoBananaProModel]: 'Nano Banana Pro',
   'seedream-5-5': 'Seedream 5.5',
+  midjourney: 'Midjourney',
   [grokImageModel]: grokImageName,
   [klingImageModel]: klingImageName,
 };

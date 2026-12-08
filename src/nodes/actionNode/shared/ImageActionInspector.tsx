@@ -1,7 +1,8 @@
 import { concatControls, concatDefaults, concatKeys, concatSettings } from '../concatText/settings';
 import { splitControls, splitDefaults, splitKeys, splitSettings, visibleSplitKeys } from '../splitText/settings';
 import { overlayControls, overlayDefaults, overlayKeys, overlaySettings, type Point } from '../overlayImage/settings';
-import { snap, type ActionRange } from './range';
+import { NumericInput, NumberControl } from './NumberControl';
+import type { ActionRange } from './range';
 import * as Select from '@radix-ui/react-select';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { ArrowRight, Check, ChevronDown, Image, AlignLeft, RotateCcw, SlidersHorizontal } from 'lucide-react';
@@ -14,83 +15,6 @@ import { shaderControls, shaderKeys, shaderSettings, visibleShaderKeys } from '.
 import { tintControls, tintDefaults, tintKeys } from '../colorTint/settings';
 import { isCanvasAction, isTextActionType, isActionType, type AppNode, type CanvasAction } from '../../types';
 import { canReset, resetAction, controls, defaults, visibleKeys } from '../blur/settings';
-
-type NumericProps = { field: ActionRange; value: number; change: (value: number) => void };
-function NumericInput({ field, value, change }: NumericProps) {
-  const cancel = useRef(false);
-  const [draft, setDraft] = useState<string>();
-  const history = useContext(CanvasHistoryContext);
-  const bounds = { min: field.min, max: field.max, step: field.inputStep ?? field.step };
-  return (
-    <span className="action-number">
-      <input
-        type="number"
-        aria-label={field.label}
-        {...bounds}
-        value={draft ?? value}
-        onFocus={(e) => {
-          history.endEditGroup();
-          e.target.select();
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          if (cancel.current) {
-            cancel.current = false;
-            setDraft(undefined);
-            return;
-          }
-          if (draft && Number.isFinite(Number(draft))) change(snap(Number(draft), { ...field, step: bounds.step }));
-          setDraft(undefined);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            cancel.current = true;
-            e.currentTarget.blur();
-          }
-        }}
-      />
-    </span>
-  );
-}
-
-function NumberControl({ field, value, change }: NumericProps) {
-  const history = useContext(CanvasHistoryContext);
-  const bounds = { min: field.min, max: field.max, step: field.inputStep ?? field.step };
-  return (
-    <div
-      className="action-range"
-      title={
-        field === controls.edgeThreshold
-          ? '数值越小，越能保留边缘。数值越大，相邻颜色越容易混合。'
-          : undefined
-      }
-    >
-      <label>
-        {field.label}
-        <NumericInput field={field} value={value} change={change} />
-      </label>
-      <input
-        type="range"
-        aria-label={field.label}
-        {...bounds}
-        value={value}
-        onPointerDown={history.endEditGroup}
-        onKeyDown={field.inputStep ? e => {
-          const direction = ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : 0;
-          if (!direction) return;
-          e.preventDefault();
-          change(Math.max(field.min, Math.min(field.max, value + direction * field.step)));
-        } : undefined}
-        onChange={(e) => {
-          const n = e.target.valueAsNumber;
-          change(field.inputStep ? Math.max(field.min, Math.min(field.max, Math.round(n / field.step) * field.step)) : snap(n, field));
-        }}
-      />
-    </div>
-  );
-}
 
 type Field =
   | (ActionRange & { kind: 'range' | 'point' })
@@ -196,7 +120,7 @@ function Control({
       </div>
     );
   }
-  if (field.kind === 'range') return <NumberControl field={field} value={Number(value)} change={set} />;
+  if (field.kind === 'range') return <NumberControl title={field === controls.edgeThreshold ? '数值越小，越能保留边缘。数值越大，相邻颜色越容易混合。' : undefined} field={field} value={Number(value)} change={set} />;
   if (field.kind === 'select')
     return <SelectControl field={field} value={String(value)} change={set} locked={locked} />;
   if (field.kind === 'color')

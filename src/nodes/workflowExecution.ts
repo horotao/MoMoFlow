@@ -213,7 +213,7 @@ export class WorkflowExecution {
     const selected = composerExecutionNode(node);
     let model: string;
     let imageVariant: PreviewTask['imageVariant'];
-    if (selected.type === 'sunburst' && [klingImageModel, grokImageModel].includes(composerModelId(selected.data))) {
+    if (selected.type === 'sunburst' && [klingImageModel, grokImageModel, 'midjourney'].includes(composerModelId(selected.data))) {
       model = composerModelId(selected.data);
     } else if (selected.type === 'sunburst') {
       const settings = effectiveSunburstSettings(selected);
@@ -386,7 +386,7 @@ export class WorkflowExecution {
       releaseSlot = await this.acquireModelSlot(controller.signal);
       aborted(controller.signal);
       // APIMart owns its polling deadline.
-      if (prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.grokImageRequest) {
+      if (prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.midjourneyRequest && !prepared.grokImageRequest) {
         const deadline = 310000;
         timeout = setTimeout(() => controller.abort(new ModelRequestTimeout('请求超时；不会自动重试。')), deadline);
       }

@@ -43,6 +43,15 @@
 .generation-options-model img { width: 14px; height: 14px; }
 .generation-options-model > .image-node-icon:last-child { width: 10px; height: 10px; }
 .generation-option-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; color: var(--muted-foreground); }
+.generation-ranges {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  color: var(--muted-foreground);
+}
 .generation-option-row > span { display: flex; align-items: center; gap: 6px; font-weight: var(--font-weight-medium); }
 .image-generation-options .generation-option-value {
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;

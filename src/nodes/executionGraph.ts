@@ -1,3 +1,4 @@
+import { midjourneyModel, midjourneySettings, validateMidjourneyRequest } from './midjourney.ts';
 import { grokImageModel, grokImageMaxReferences, validateGrokImageRequest } from './grokImage.ts';
 import { mapAssets } from '../persistence/workflowStorage.ts';
 import { isTextNode } from './textVariables.ts';
@@ -174,6 +175,10 @@ function prepareApimartComposerImage(graph: ExecutionGraph, node: SunburstNode, 
     });
   const base = { id: crypto.randomUUID(), batchId: crypto.randomUUID(), createdAt: Date.now(), nodeId: node.id,
     state: 'Queued' as const, progress: 0, started: 0 };
+  if (composerModelId(node.data) === midjourneyModel) {
+    const settings = midjourneySettings(node.data.composer?.modelSettings?.midjourney);
+    return { ...base, model: midjourneyModel, midjourneyRequest: validateMidjourneyRequest({ ...settings, size: composerAspectRatio(node.data), prompt, images }) };
+  }
   if (composerModelId(node.data) === grokImageModel) {
     return { ...base, model: grokImageModel, grokImageRequest: validateGrokImageRequest({ size: composerAspectRatio(node.data), prompt, images }) };
   }
@@ -196,7 +201,7 @@ export function prepareModel(graph: ExecutionGraph, id: string, runs?: number): 
   const prompt = original.type === 'sunburst' ? original.data.composer?.prompt : undefined;
   let result: { tasks: PreviewTask[]; error?: string };
   try {
-    const direct = node.type === 'sunburst' && [klingImageModel, grokImageModel].includes(composerModelId(node.data)) ? node : undefined;
+    const direct = node.type === 'sunburst' && [klingImageModel, grokImageModel, midjourneyModel].includes(composerModelId(node.data)) ? node : undefined;
     result = direct ? { tasks: [prepareApimartComposerImage(graph, direct, runs)] }
       : node.type === 'sunburst' ? prepareSunburstRun(nodes, graph.edges, [id], 1)
       : node.type === 'nano-banana' ? prepareNanoBananaRun(nodes, graph.edges, [id], 1, prompt)
@@ -229,6 +234,7 @@ export function prepareModel(graph: ExecutionGraph, id: string, runs?: number): 
         ...(task.imageRequest ? { imageRequest: { ...task.imageRequest, prompt } } : {}),
         ...(task.seedreamRequest ? { seedreamRequest: { ...task.seedreamRequest, prompt } } : {}),
         ...(task.nanoBananaRequest ? { nanoBananaRequest: { ...task.nanoBananaRequest, prompt } } : {}),
+        ...(task.midjourneyRequest ? { midjourneyRequest: { ...task.midjourneyRequest, prompt } } : {}),
         ...(task.grokImageRequest ? { grokImageRequest: { ...task.grokImageRequest, prompt } } : {}),
         ...(task.klingImageRequest ? { klingImageRequest: { ...task.klingImageRequest, prompt } } : {}),
       };
@@ -290,8 +296,9 @@ function validateKnownModelInputs(node: AppNode, graph: ExecutionGraph, targets:
     const model = composerExecutionNode(node);
     const promptEdge = inputs.find(edge => edge.targetHandle === 'prompt');
     const kling = model.type === 'sunburst' && composerModelId(model.data) === klingImageModel;
+    const mj = model.type === 'sunburst' && composerModelId(model.data) === midjourneyModel;
     const grok = model.type === 'sunburst' && composerModelId(model.data) === grokImageModel;
-    const sunburst = model.type === 'sunburst' && !kling && !grok ? effectiveSunburstSettings(model) : undefined;
+    const sunburst = model.type === 'sunburst' && !mj && !kling && !grok ? effectiveSunburstSettings(model) : undefined;
     const edit = sunburst && promptEdge && !unknown.has('prompt')
       ? resolveSunburstEditPrompt(promptEdge.source, graph.nodes, graph.edges,
         sunburst.provider === 'apimart' && !isApimartStandard(sunburst.channelModel)) : undefined;
@@ -309,6 +316,7 @@ function validateKnownModelInputs(node: AppNode, graph: ExecutionGraph, targets:
     const inpaint = isCanvasImageNode(node) && node.data.inpaint;
     const masked = Boolean(inpaint && isCanvasImageNode(node) && !usesReferenceOutpaint(node.data)) || inputs.some(edge => edge.targetHandle === 'mask');
     const images = inputs.filter(edge => /^image-\d+$/.test(edge.targetHandle ?? ''));
+    if (mj && masked) throw new Error('Midjourney 不支持 Mask。');
     if (grok) {
       if (images.length > grokImageMaxReferences) throw new Error('Grok Imagine 2.0 最多支持 5 张参考图。');
       if (masked) throw new Error('Grok Imagine 2.0 不支持 Mask。');

@@ -23,6 +23,7 @@ const modelBrandSources: Record<string, string> = {
   sand: new URL('./assets/sand.svg', import.meta.url).href,
   bytedance: new URL('./assets/bytedance.svg', import.meta.url).href,
   google: new URL('./assets/google.svg', import.meta.url).href,
+  midjourney: new URL('./assets/midjourney.svg', import.meta.url).href,
   grok: new URL('./assets/grok.svg', import.meta.url).href,
   kling: new URL('./assets/kling.svg', import.meta.url).href,
 };

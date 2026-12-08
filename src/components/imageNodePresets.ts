@@ -1,3 +1,4 @@
+import { midjourneyRanges, midjourneyVersions } from '../nodes/midjourney.ts';
 import {
   apimartFixedSettings, defaultSunburstSettings, imageSizeLabels, imageSizes, sunburstResolutions, sunburstSizePreset,
   validateApimartChannelModel, validateSunburstProvider, validateSunburstSettings, validateSunburstVariant,
@@ -20,6 +21,16 @@ function modelSettings(value: ImageComposerData['modelSettings']) {
   for (const model of imagePromptModels) {
     const saved = savedComposerModelSettings(value, model.id);
     if (!saved || typeof saved !== 'object') continue;
+    if (model.id === 'midjourney') {
+      const settings: Record<string, string> = {};
+      if (midjourneyVersions.some(version => version === saved.version)) settings.version = saved.version;
+      for (const { key, min, max } of midjourneyRanges) {
+        const value = Number(saved[key]);
+        if (Number.isInteger(value) && value >= min && value <= max) settings[key] = String(value);
+      }
+      result[model.id] = settings;
+      continue;
+    }
     const choices: Record<string, readonly string[]> = model.id === 'seedream-5-5'
       ? { resolution: seedreamChoices.resolution, background: seedreamChoices.background, outputFormat: ['png', 'jpeg'] }
       : model.id === klingImageModel ? { resolution: klingImageResolutions, mode: klingImageModes }

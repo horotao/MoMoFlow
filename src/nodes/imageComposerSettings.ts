@@ -1,3 +1,4 @@
+import { midjourneyModel, midjourneyRatios } from './midjourney.ts';
 import { grokImageModel, grokImageRatios } from './grokImage.ts';
 import { isApimartStandard, isApimartExt, imageSizes, imageSizeLabels, sunburstPresetSize, sunburstSizePreset, sunburstProviderSettings, apimartAspectRatios, apimartStandardAspectRatios, migrateSunburstProvider, type SunburstChannel, type SunburstProvider, type SunburstResolution } from './sunburst.ts';
 import { defaultSeedreamSettings, seedreamChoices } from './seedream.ts';
@@ -27,6 +28,7 @@ export function composerChannel(data: SunburstNode['data']): SunburstChannel {
 
 export function composerAspectRatios(data: SunburstNode['data']): readonly string[] {
   const model = composerModelId(data);
+  if (model === midjourneyModel) return midjourneyRatios;
   if (model === grokImageModel) return grokImageRatios;
   if (model === klingImageModel) return klingImageRatios;
   if (model === 'seedream-5-5') return seedreamChoices.size;
@@ -41,6 +43,7 @@ export function composerAspectRatios(data: SunburstNode['data']): readonly strin
 export function composerAspectRatio(data: SunburstNode['data']) {
   const ratio = data.composer?.ratio ?? 'auto';
   const model = composerModelId(data);
+  if (model === midjourneyModel && !midjourneyRatios.some(choice => choice === ratio)) return '1:1';
   if (model === grokImageModel && !grokImageRatios.some(choice => choice === ratio)) return '1:1';
   if (model === klingImageModel && !klingImageRatios.some(choice => choice === ratio)) return 'auto';
   // Pro could already be saved with an unsupported ratio while it was a placeholder.
@@ -134,7 +137,7 @@ export function composerExecutionNode(node: ImageGeneratorNode): ImageGeneratorN
   const fixedChannel = gptImage25Channel(model, node.data.inpaint && node.data.inpaint.mode !== 'outpaint' ? 'gpt-image-2.5' : node.data.channelModel);
   if (variant) return { ...node, data: { ...node.data, ...(fixedChannel ? { provider: 'apimart', channelModel: fixedChannel } : {}), variant, imageInputs: node.data.inpaint ? 1 : 16 } };
   if (node.data.inpaint) throw new Error('局部重绘需要选择 GPT Image 2.6 Sunburst 或 Flare。');
-  if (model === klingImageModel || model === grokImageModel) return node;
+  if (model === klingImageModel || model === grokImageModel || model === midjourneyModel) return node;
   const settings = composerSettings(node.data);
   const common = { locked: node.data.locked, label: node.data.label, imageInputs: 16, results: node.data.results, activeResultId: node.data.activeResultId };
   if (model === 'seedream-5-5') return { ...node, type: 'seedream', data: {

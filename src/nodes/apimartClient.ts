@@ -13,11 +13,11 @@ function waitForPoll(signal: AbortSignal, interval: number) {
 
 export async function requestApimartImage<T>(
   path: string,
-  input: { outputFormat: string; prompt: string; images: string[] },
+  input: { outputFormat?: string; prompt: string; images: string[] },
   credentialHeaders: Record<string, string>,
   signal: AbortSignal,
   readResult: (result: { imageUrl?: unknown; imageUrls?: unknown; format?: unknown }) => Promise<T>,
-  { allImages = false, interval = 4000 } = {},
+  { allImages = false, midjourney = false, interval = 4000 } = {},
 ): Promise<T> {
   const call = async (endpoint: string, body: object) => {
     signal.throwIfAborted();
@@ -36,7 +36,7 @@ export async function requestApimartImage<T>(
     for (;;) {
       await waitForPoll(signal, interval);
       let result;
-      try { result = await call('/api/apimart/task', { taskId, outputFormat: input.outputFormat, ...(allImages ? { allImages } : {}) }); }
+      try { result = await call('/api/apimart/task', { taskId, outputFormat: input.outputFormat, ...(midjourney ? { midjourney } : {}), ...(allImages ? { allImages } : {}) }); }
       catch (error) { if (error instanceof ModelRequestTimeout && !signal.aborted) continue; throw error; }
       if (result?.status === 'cancelled') throw new ModelRequestCancelled('APIMart 任务已取消。');
       if (result?.status === 'completed') {
