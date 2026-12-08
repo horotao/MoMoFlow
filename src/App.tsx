@@ -88,6 +88,8 @@ import { ProjectNameContext } from './components/ProjectNameContext';
 import { CanvasNodeMenuContext } from './components/CanvasNodeMenuContext';
 import { FolderDialog } from './components/projects/FolderDialog';
 import { CanvasProjectHeader, type CanvasProjectActions } from './components/CanvasProjectHeader';
+import { LessonGuide, LessonPlayback } from './components/nodecademy/LessonCanvas';
+import { useNodecademy } from './components/nodecademy/useNodecademy';
 import { ProjectsPage } from './components/projects/ProjectsPage';
 
 const defaultEdgeOptions = { type: 'default' };
@@ -119,7 +121,11 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     document.documentElement.classList.add('dark');
   }, []);
 
-  const [initialGraph] = useState(() => migrateLegacyImageGraph(saved?.nodes ?? initialNodes, saved?.edges ?? initialEdges));
+  const academy = useNodecademy();
+  const [initialGraph] = useState(() => {
+    const graph = migrateLegacyImageGraph(saved?.nodes ?? initialNodes, saved?.edges ?? initialEdges);
+    return { ...graph, nodes: academy.restore(graph.nodes) };
+  });
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialGraph.edges);
   const [activeColorTags, setActiveColorTags] = useState<ColorTag[]>([]);
@@ -595,7 +601,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   }, [getNodes, getEdges, setNodes, setEdges]);
 
   return (
-    <CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><ReactFlow
+    <><CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><LessonPlayback session={academy.session}><ReactFlow
       ref={canvasRef}
       data-zoom-scope={zoomScope}
       tabIndex={0}
@@ -784,12 +790,13 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         }} />
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
+      {academy.session && <LessonGuide session={academy.session} setNodes={setNodes} setEdges={setEdges} />}
       <TextInspector />
       <ActionInspector />
       <CanvasViewportRecovery pendingZoom={pendingZoom} />
-      <CanvasNavigation pendingZoom={pendingZoom} />
+      <CanvasNavigation pendingZoom={pendingZoom} academy={academy.button} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
-    </ReactFlow></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>
+    </ReactFlow></LessonPlayback></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>{academy.content}</>
   );
 }
 

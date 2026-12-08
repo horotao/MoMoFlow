@@ -30,7 +30,7 @@ export function ImagePromptGenerateControl({
     </div>;
   }
 
-  return <div className={`image-node-generate-group${quantity > 1 ? ' is-expanded' : ''}${canExpand ? '' : ' is-disabled'}`}>
+  return <div className={`image-node-generate-group${quantity > 1 ? ' is-expanded' : ''}${canExpand ? ' can-expand' : ''}${canSend ? '' : ' is-disabled'}`}>
     <div className="image-node-quantity">
       <button type="button" aria-label="Decrease quantity" disabled={!canChangeQuantity || quantity <= min} onClick={() => setQuantity(quantity - 1)}><ImagePromptIcon name="minus" /></button>
       <input aria-label="Quantity" role="spinbutton" aria-valuemin={min} aria-valuemax={max} aria-valuenow={quantity}

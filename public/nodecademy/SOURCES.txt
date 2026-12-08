@@ -1,0 +1,7 @@
+FLORA Nodecademy reference photographs, resized for local demonstration.
+Confirm redistribution rights or replace these assets before publishing.
+bridge.jpg https://media.flora.ai/node-inputs/2026/7/29/anonymous/761e813c-e55c-4b13-b41d-e5bf3a01bcf6.png
+field.jpg https://media.flora.ai/node-inputs/2026/1/5/refactor-me-soon/dbce0407-086c-478a-bd5e-a11aa98cd786_XyQlt9dy8.png
+result.jpg https://media.flora.ai/node-inputs/2026/7/29/anonymous/9305ac14-bcb1-4d0b-a283-bc534c9d4d77.png
+reference.jpg https://media.flora.ai/7b016175-b82d-44c5-9daf-7cb6e63983df_fE-wtjgrN.jpg
+target.jpg https://media.flora.ai/8bbc9e1e-bad1-4021-a5b2-1e1c1fe21f8f_Jmp0Fikvi.jpg

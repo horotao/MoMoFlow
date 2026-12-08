@@ -1,4 +1,5 @@
-import { memo, useState, useSyncExternalStore } from 'react';
+import { LessonRunContext, useLessonFraction } from './nodecademy/lessonRun';
+import { useContext, memo, useState, useSyncExternalStore } from 'react';
 import { clearFinishedTasks, isActiveTask, modelTaskLabel, type PreviewTask, type TaskState } from '../nodes/taskQueue';
 import { requestCanvasRun } from '../nodes/selectionGeneration';
 import { TaskQueue, type QueueTask } from './TaskQueue';
@@ -15,6 +16,8 @@ type Props = {
 };
 
 export const TaskManager = memo(function TaskManager({ onFocus, onRetry }: Props) {
+  const lesson = useContext(LessonRunContext);
+  const fraction = useLessonFraction(lesson);
   const images = useModelTasks();
   const store = useModelTaskStore();
   const { feedback } = store;
@@ -32,8 +35,11 @@ export const TaskManager = memo(function TaskManager({ onFocus, onRetry }: Props
     if (activeImages.some(image => image.nodeId === task.nodeId)) continue;
     rows.push({ ...task, progress: task.state === 'done' ? 100 : 0, notice: task.state === 'running' ? '运行中' : undefined });
   }
+  if (lesson?.generation) rows.push({ id: lesson.id, nodeId: lesson.id, label: lesson.label, createdAt: lesson.generation.startedAt,
+    progress: fraction * 100, state: 'running' });
   rows.reverse().sort((a, b) => b.createdAt - a.createdAt);
   function cancel(id: string) {
+    if (lesson?.id === id) return lesson.cancel();
     const composer = composers.find(item => item.id === id);
     if (composer) return composer.cancel?.();
     store.update(all => all.map(task => task.id === id && isActiveTask(task)

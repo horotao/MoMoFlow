@@ -33,7 +33,7 @@ export type ExecutionGraph = {
 export type GenerationRecord = { version: 1; taskId?: string; inputSignature: string; outputSignature: string };
 export type OutputPolicy = { outputMode?: 'manual' | 'fixed'; sourceSignature?: string };
 export const isModelNode = (node: AppNode | undefined): node is ImageGeneratorNode =>
-  isImageGeneratorNode(node) && !isImportedCanvasImage(node);
+  isImageGeneratorNode(node) && !isImportedCanvasImage(node) && !(node.type === 'sunburst' && node.data.lessonPreset);
 export const stableSignature = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) => {
   if (item && typeof item === 'object' && !Array.isArray(item)) return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)));
   return item;

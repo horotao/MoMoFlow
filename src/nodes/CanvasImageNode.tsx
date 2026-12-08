@@ -1,3 +1,4 @@
+import { useLessonRun } from '../components/nodecademy/lessonRun';
 import { resultHandles } from './actionNode/shared/result';
 import { useBatchReference } from './useBatchReference';
 import type { CanvasBatch } from './types';
@@ -106,6 +107,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   id: string; data: CanvasImage['data']; edges: Edge[]; connectable: boolean; chrome: CanvasImageChrome;
 }) {
   const batchReference = useBatchReference(id);
+  const lesson = useLessonRun(id);
   const { composer, inpaint: inpaintInput } = data;
   const mentions = useCanvasMentions(id);
   const { setEdges, getNode, updateNodeData } = useReactFlow<AppNode>();
@@ -184,7 +186,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     if (patch) updateNodeData(id, patch);
   }, [id, data, inpaintInput, generating, referenceWidth, referenceHeight, updateNodeData]);
   const ratio = composerAspectRatio(data);
-  const { width, height } = maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize(ratio, dimensions(active), dimensions(firstReference), task);
+  const { width, height } = maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize(ratio, dimensions(active) ?? data.lessonPreset, dimensions(firstReference), task);
   useLayoutEffect(() => { internals(id); }, [id, internals, available, edges, width, height]);
   function rememberSize(asset?: FileAsset) {
     if (!asset || hasImageDimensions(asset) || loadedSizes[asset.url]) return;
@@ -263,11 +265,13 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   return <div className="canvas-image-mount" style={{ width, height }}>
     <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
-      prompt={prompt} promptReadOnly={Boolean(promptEdge)} onPromptChange={prompt => edit({ prompt })}
+      prompt={prompt} promptReadOnly={Boolean(promptEdge || data.lessonPreset)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
       quantity={composer.quantity} quantityRange={composerQuantityRange(data)} onQuantityChange={quantity => edit({ quantity })}
       onGenerate={() => window.dispatchEvent(new CustomEvent('describer-run', { detail: id }))}
-      generation={task ? generationState(task) : null}
+      presetRun={data.lessonPreset ? lesson?.run ?? null : undefined}
+      onCancelGeneration={lesson?.cancel}
+      generation={lesson?.generation ?? (task ? generationState(task) : null)}
       result={active ? <img src={active.url} alt={active.name} onLoad={rememberSize(active)} /> : undefined}
       resultOverlay={removeBackground.overlay}
       onPreviewImage={active ? () => setPreviewOpen(true) : undefined}

@@ -148,3 +148,26 @@ test('hosted edits without BYOK fail before serializing or uploading image bytes
   t.mock.method(globalThis, 'fetch', async () => assert.fail('Must not send images without a key'));
   await assert.rejects(uploadApimartImages([new Blob(['image'], { type: 'image/png' })], {}, new AbortController().signal), /填写 APIMart API Key/);
 });
+
+test('completed style lesson uploads the actual local JPEG and submits only the provider URL', async t => {
+  browserFixture(t);
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile('public/nodecademy/target.jpg');
+  const paths: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    paths.push(url);
+    if (url === '/nodecademy/target.jpg') return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } });
+    if (url === endpoint) {
+      const file = (init?.body as FormData).get('file') as File;
+      assert.equal(file.type, 'image/jpeg');
+      assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
+      return Response.json({ url: 'https://cdn.example/target.jpg' });
+    }
+    assert.equal(url, '/api/apimart/images');
+    assert.deepEqual(JSON.parse(String(init?.body)).images, ['https://cdn.example/target.jpg']);
+    return Response.json({ error: 'Mock submission reached' }, { status: 502 });
+  });
+  await assert.rejects(requestSunburst({ ...defaultSunburstSettings, provider: 'apimart', prompt: 'Restyle',
+    images: ['/nodecademy/target.jpg'] }, new AbortController().signal), /Mock submission reached/);
+  assert.deepEqual(paths, ['/nodecademy/target.jpg', endpoint, '/api/apimart/images']);
+});

@@ -60,7 +60,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const [pinned, setPinned] = useState<ImagePromptModelId[]>(() => [...defaultPinnedImageModelIds]);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const locked = Boolean(data.locked);
+  const locked = Boolean(data.locked || (data.lessonPreset && !data.results?.length));
   useEffect(() => { if (locked) setModelOpen(false); }, [locked]);
   const closeModel = useCallback((restoreFocus = false) => {
     setModelOpen(false);
@@ -148,7 +148,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
       {!grok && <div className="generation-option-row"><span>输出格式</span><GenerationOptionSelect label="输出格式" value={settings.outputFormat}
         choices={transparent || kling ? ['png'] : ['png', 'jpeg']} labels={transparent || kling ? ['PNG'] : ['PNG', 'JPEG']}
         disabled={locked} onChange={value => setSetting('outputFormat', value)} /></div>}
-      <div className="generation-options-cost">
+      {data.lessonPreset ? <div className="generation-options-cost"><span>课程预设</span><span>不消耗积分</span></div> : <div className="generation-options-cost">
         <span>{estimate !== undefined ? estimateTitle : '费用'}<ImagePromptInfoTip label="生成费用">{estimate !== undefined ? estimateTip : extResolution
           ? '按 APIMart EXT 黄金价显示当前分辨率的每张参考单价，实际费用以 APIMart 结算为准。'
           : klingResolution
@@ -157,6 +157,6 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
         {outputCredits !== undefined ? <span className="generation-options-unit-price" aria-live="polite" aria-atomic="true">
           {outputCredits} Credits/张
         </span> : <span aria-live="polite">{estimateLabel}</span>}
-      </div>
+      </div>}
   </GenerationOptionsPanel>;
 }

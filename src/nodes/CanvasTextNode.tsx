@@ -1,3 +1,4 @@
+import { useLessonFraction, useLessonRun } from '../components/nodecademy/lessonRun';
 import { TextActionResult } from './actionNode/shared/TextActionResult';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { useBatchReference } from './useBatchReference';
@@ -62,6 +63,10 @@ export function CanvasTextNode(props: NodeProps<CanvasText>) {
 }
 
 function TextComposerNode({ id, data, selected, isConnectable, width, height, resizing }: NodeProps<CanvasText> & { resizing: boolean }) {
+  const lesson = useLessonRun(id);
+  const fraction = useLessonFraction(lesson);
+  const partial = Math.min(1, Math.max(0, (fraction - .12) / .78));
+  const streamingText = lesson?.generation && lesson.text ? lesson.text.slice(0, Math.floor(partial * lesson.text.length)) : undefined;
   const batchReference = useBatchReference(id);
   const { setNodes, setEdges, updateNodeData, getNode, getNodes, getEdges } = useReactFlow<AppNode>();
   const edges = routedEdges(useEdges());
@@ -88,7 +93,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
   const pending = (item: TextBatchItem) => item.state === 'queued' || item.state === 'running';
   const item = batch && (viewingId ? batch.items.find(item => item.id === viewingId)
     : batch.items.find(pending) ?? [...batch.items].reverse().find(item => item.result) ?? batch.items[0]);
-  const showingRun = Boolean(item && pending(item));
+  const showingRun = Boolean(lesson?.generation || (item && pending(item)));
   usePublishNodeGeneration(id, Boolean(batch?.items.some(pending)));
   const outputId = item?.id ?? active?.id;
   usePublishVisibleText(id, item ? item.result : active);
@@ -110,7 +115,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
       scroller.current.scrollTop = scroller.current.scrollHeight;
       syncScrollFade(scroller.current);
     }
-  }, [item?.text, showingRun]);
+  }, [item?.text, streamingText, showingRun]);
   useLayoutEffect(() => {
     if (showingRun) follow.current = true;
     if (scroller.current) {
@@ -141,7 +146,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
     return () => window.removeEventListener(composerRunEvent.text, run);
   }, [id]);
   async function generate(fromSelection = false) {
-    if (request.current || batch || data.locked) return;
+    if (data.lessonPreset || request.current || batch || data.locked) return;
     let plans: ReturnType<typeof textGenerationInput>[];
     try {
       const graph = { nodes: getNodes(), edges: routedEdges(getEdges()) };
@@ -250,7 +255,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
       description: '已完成结果已保留。已提交请求仍可能计费。',
     });
   }
-  const output = item ? item.text : data.text;
+  const output = streamingText ?? (item ? item.text : data.text);
   const preview = <TextOutput key={outputId} text={output} citations={item ? item.result?.citations : active?.citations}
     format={composer.format} streaming={showingRun} reveal={showingRun || Boolean(outputId && revealingResult === outputId)} />;
   // The reference uses a 20s visual estimate and a 40s thumbnail timeline.
@@ -279,10 +284,10 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
         if (selected !== value) setNodes(nodes => nodes.map(node => node.id === id ? { ...node, selected: value } : value ? { ...node, selected: false } : node));
       }}
       promptMentions={batchTextEdge ? [] : composer.mentions} mentionCandidates={mentions.candidates} onMentionEdit={batchTextEdge ? undefined : mentions.onEdit}
-      prompt={displayedPrompt} promptReadOnly={Boolean(batchTextEdge)} onPromptChange={prompt => edit({ prompt })} suggestion="Short film logline and synopsis"
-      quantity={composer.quantity} onQuantityChange={quantity => edit({ quantity })} onGenerate={() => { void generate(); }} onCancelGeneration={cancel} canGenerateWithoutPrompt={connectedText && !batchTextEdge}
+      prompt={displayedPrompt} promptReadOnly={Boolean(batchTextEdge || data.lessonPreset)} onPromptChange={prompt => edit({ prompt })} suggestion="Short film logline and synopsis"
+      quantity={composer.quantity} onQuantityChange={quantity => edit({ quantity })} onGenerate={() => { void generate(); }} presetRun={data.lessonPreset ? lesson?.run ?? null : undefined} onCancelGeneration={lesson?.cancel ?? cancel} canGenerateWithoutPrompt={connectedText && !batchTextEdge}
       textFormat={format} onTextFormatChange={format => edit({ format })}
-      generation={showingRun ? generation : null}
+      generation={lesson?.generation ?? (showingRun ? generation : null)}
       variants={variants} activeVariant={Math.max(0, variants.findIndex(variant => variant.id === outputId))}
       onVariantChange={index => {
         if (data.locked) return;
@@ -309,13 +314,13 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
           }));
         }
       }}
-      textResult={item || active ? <ScrollArea className="text-node-output-area" orientation="both" viewportRef={scroller} viewportClassName="text-node-output-scroll"
+      textResult={lesson?.generation || item || active ? <ScrollArea className="text-node-output-area" orientation="both" viewportRef={scroller} viewportClassName="text-node-output-scroll"
         viewportProps={{ onScroll: event => {
           const el = event.currentTarget;
           follow.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
         } }}>
         {item?.error ? <div className="text-node-output-source">{item.error}</div>
-          : !batch && !data.locked && active
+          : !lesson && !batch && !data.locked && active
             ? <EditableTextResult key={active.id} text={output}
               onChange={text => updateNodeData(id, node => isCanvasTextNode(node) ? editTextResult(node.data, active.id, text) : {})}>
               {preview}

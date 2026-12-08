@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Panel, useReactFlow, useStore } from '@xyflow/react';
 import { cubicBezier } from 'motion';
 import { motion, useSpring, useTransform, type MotionValue } from 'motion/react';
-import { memo, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MutableRefObject } from 'react';
+import { memo, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type CSSProperties, type MutableRefObject } from 'react';
 import { spring } from '../lib/springs';
 import { ApimartBalance } from './ApimartBalance';
 import { CanvasMinimap } from './CanvasMinimap';
@@ -136,7 +136,7 @@ function ZoomPercentage({ percent, maxZoom, reducedMotion, onChange }: {
   </div>;
 }
 
-export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObject<ZoomTarget | null> }) {
+export function CanvasNavigation({ pendingZoom, academy }: { academy?: ReactNode; pendingZoom: MutableRefObject<ZoomTarget | null> }) {
   const [mapOpen, setMapOpen] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion);
   const zoom = useStore(state => state.transform[2]);
@@ -184,7 +184,7 @@ export function CanvasNavigation({ pendingZoom }: { pendingZoom: MutableRefObjec
         <HugeiconsIcon icon={MapIcon} size={17} aria-hidden="true" />
       </button>
     </div>
-    <ApimartBalance />
+    <div className="navigation-extras"><ApimartBalance />{academy}</div>
     <div className="navigation-map-reveal" id={mapId} aria-hidden={!mapOpen}
       onPointerDownCapture={() => { pendingZoom.current = null; }}
       onWheelCapture={() => { pendingZoom.current = null; }}>

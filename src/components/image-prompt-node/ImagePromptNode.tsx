@@ -83,6 +83,7 @@ export interface ImagePromptNodeProps {
   activeVariant?: number;
   onVariantChange?: (index: number) => void;
   onVariantDragOut?: (index: number, point: { x: number; y: number }) => void;
+  presetRun?: (() => void) | null;
   onGenerate?: (request: { prompt: string; quantity: number }) => void;
   onCancelGeneration?: () => void;
   canGenerateWithoutPrompt?: boolean;
@@ -114,7 +115,7 @@ export function ImagePromptNode({
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
   suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
-  onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
+  presetRun, onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
 }: ImagePromptNodeProps) {
@@ -354,11 +355,12 @@ export function ImagePromptNode({
                 </div> : <button type="button" aria-label="语音输入提示词" onClick={kind === 'audio' && !onDictate ? e => showTooltip(e.currentTarget, true, '听写入口预览') : onDictate} {...tooltipProps('语音输入提示词')} disabled={locked || promptReadOnly || audioRunning || enhancing}><ImagePromptIcon name="mic" /></button>}
                 <button type="button" className={enhancing ? 'is-enhancing' : undefined} aria-label={enhancing ? '取消优化提示词' : '优化提示词'} aria-busy={enhancing || undefined} onClick={kind === 'audio' && !onEnhance ? e => showTooltip(e.currentTarget, true, '提示词优化入口预览') : onEnhance} {...tooltipProps(enhancing ? '取消优化' : '优化提示词')} disabled={enhancing ? locked : !hasPrompt || locked || promptReadOnly || audioRunning}><ImagePromptIcon name="enhance" /></button>
                 <ImagePromptGenerateControl quantity={quantity} quantityRange={kind === 'video' ? { min: 1, max: 1 } : quantityRange} onQuantityChange={updateQuantity}
-                  canChangeQuantity={kind !== 'video' && quantityEnabled && !locked && !audioRunning && !enhancing} canExpand={canGenerate && !locked && !enhancing}
-                  canSend={(canGenerate && !locked && !enhancing) || Boolean(cancelGeneration)}
+                  canChangeQuantity={presetRun === undefined && kind !== 'video' && quantityEnabled && !locked && !audioRunning && !enhancing}
+                  canExpand={presetRun === undefined ? canGenerate && !locked && !enhancing : Boolean(presetRun) && !busy}
+                  canSend={Boolean(cancelGeneration) || (presetRun !== undefined ? Boolean(presetRun) && !busy : canGenerate && !locked && !enhancing)}
                   batchCount={cancelGeneration ? undefined : batchReference?.batchCount}
                   sendLabel={cancelGeneration ? 'Cancel generation' : 'Generate'}
-                  onSend={() => cancelGeneration ? cancelGeneration() : onGenerate?.({ prompt, quantity })} />
+                  onSend={() => cancelGeneration ? cancelGeneration() : presetRun !== undefined ? presetRun?.() : onGenerate?.({ prompt, quantity })} />
               </div>
             </div>
             {playbackBelowActions && playback}
