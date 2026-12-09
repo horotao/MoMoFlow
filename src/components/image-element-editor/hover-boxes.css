@@ -89,9 +89,13 @@
   .trail-sweep { opacity:0; }
 }
 .element-edit-footer { pointer-events:none; }
-.element-edit-footer form { pointer-events:auto; }
-
-.element-edit-footer form { flex-wrap:wrap; }
+.element-edit-footer .image-inpaint-prompt.image-node-actions {
+  pointer-events: auto;
+  flex-wrap: wrap;
+  width: min(432px, calc(100vw - 32px));
+  min-height: 64px;
+  padding: 8px 10px;
+}
 .element-move-refs { display:flex; flex:0 0 100%; flex-wrap:wrap; gap:4px; padding:6px 8px 4px; box-sizing:border-box; }
 .element-move-ref { display:inline-flex; align-items:center; max-width:100%; min-width:0; padding:0 3px; border:1px solid #ffffff14; border-radius:12px; background:#343638; color:white; box-shadow:0 2px 5px #0002; }
 .element-edit-footer .element-move-ref button { min-height:26px; height:auto; width:auto; padding:0 5px; gap:5px; color:inherit; }
