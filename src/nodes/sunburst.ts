@@ -118,6 +118,7 @@ export const sunburstParameterDefaults = { provider: 'openai', variant: 'Sunburs
 export const defaultSunburstSettings: SunburstSettings = { quality: 'medium', background: 'auto', size: 'auto', outputFormat: 'png' };
 export type SunburstMarkupMark = Pick<AnnotationMark, 'start' | 'end'>;
 export type SunburstRequest = SunburstSettings & {
+  elementEdits?: import('./elementEditImages').ElementBoxEdit[];
   provider?: SunburstProvider;
   variant?: SunburstVariant;
   prompt: string; images: string[]; mask?: string;

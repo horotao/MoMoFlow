@@ -1,3 +1,4 @@
+import { elementEditImages } from './elementEditImages.ts';
 import { notifyApimartGenerationCompleted } from './apimartGeneration.ts';
 import { uploadApimartImages, readImageApiResponse } from './apimartUpload.ts';
 import { downloadApimartResult, encodeRasterImage } from './apimartResult.ts';
@@ -27,7 +28,7 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
   const credentialHeaders = apiCredentialHeaders(provider);
   const openAIKey = apimart ? undefined : credentialHeaders['X-MoMoFlow-Api-Key'];
   const openAIBaseUrl = credentialHeaders['X-MoMoFlow-Base-Url'];
-  const { maskMode, markupMarks, ...request } = input;
+  const { maskMode, markupMarks, elementEdits, ...request } = input;
   if (markupMarks?.length) {
     if (apimart && !isApimartStandard(input.channelModel)) throw new Error(apimartExtMarkupError);
     validateSunburstMarkup(input.outputFormat, input.images.length > 0, Boolean(input.mask));
@@ -46,6 +47,13 @@ export async function requestSunburst(input: SunburstRequest, signal: AbortSigna
     if (apimart && blob.size > 20 * 1024 * 1024) throw new Error('APIMart 单张参考图片不能超过 20 MiB。');
     if (total > 46 * 1024 * 1024) throw new Error('输入图片总大小不能超过 46 MiB。');
     blobs.push(blob);
+  }
+  if (elementEdits) {
+    if (!blobs.length) throw new Error('元素编辑缺少原图。');
+    const [source, ...rest] = blobs;
+    blobs.splice(0, blobs.length, ...await elementEditImages(source, elementEdits, signal), ...rest);
+    total = blobs.reduce((sum, blob) => sum + blob.size, 0);
+    signal.throwIfAborted();
   }
   const markup = markupMarks?.length ? await renderSunburstMarkup(blobs[0], markupMarks, signal) : undefined;
   let mask = input.mask ? await readImage(input.mask, signal, true) : undefined;

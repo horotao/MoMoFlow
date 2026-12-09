@@ -273,7 +273,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       onCancelGeneration={lesson?.cancel}
       generation={lesson?.generation ?? (task ? generationState(task) : null)}
       result={active ? <img src={active.url} alt={active.name} onLoad={rememberSize(active)} /> : undefined}
-      resultOverlay={removeBackground.overlay}
+      editAsset={active} resultOverlay={removeBackground.overlay}
       onPreviewImage={active ? () => setPreviewOpen(true) : undefined}
       variants={variants} activeVariant={task ? results.length + activeTasks.indexOf(task) : history.activeVariant}
       onVariantDragOut={history.onVariantDragOut}

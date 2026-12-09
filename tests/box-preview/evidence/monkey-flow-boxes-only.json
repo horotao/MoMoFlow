@@ -1,0 +1,15 @@
+{
+  "quality": "medium",
+  "background": "auto",
+  "size": "1024x1024",
+  "outputFormat": "png",
+  "provider": "openai",
+  "variant": "Sunburst",
+  "prompt": "{\"object\":\"Monkey\",\"source_box_tlbr_0_1000\":[206,305,903,650],\"target_box_tlbr_0_1000\":[441,92,895,316]}",
+  "images": [
+    {
+      "bytes": 323877,
+      "sha256": "c3020b4a03eddabae5baad3fce6122a158fb71f3a73309cbe0638770cbf26054"
+    }
+  ]
+}

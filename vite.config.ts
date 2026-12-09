@@ -1,3 +1,4 @@
+import { imageElementsPlugin } from './server/imageElements';
 import { defineConfig, loadEnv } from 'vite';
 import { sunburstPlugin } from './server/sunburst';
 import { textPlugin } from './server/text';
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
     deepseek: loadEnv(mode, process.cwd(), 'DEEPSEEK_').DEEPSEEK_API_KEY ?? '',
   };
   return {
-    plugins: [textPlugin(keys), apimartPlugin(keys.apimart), apiSettingsPlugin(keys), react(), tailwindcss(), sunburstPlugin(keys.openai)],
+    plugins: [imageElementsPlugin(keys.openai), textPlugin(keys), apimartPlugin(keys.apimart), apiSettingsPlugin(keys), react(), tailwindcss(), sunburstPlugin(keys.openai)],
     css: { postcss: { plugins: [] } },
     worker: { format: 'es' },
     resolve: {

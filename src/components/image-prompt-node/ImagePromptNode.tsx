@@ -6,10 +6,11 @@ import { useNodeColorTags } from '../CanvasColorTagContext';
 import { colorTags, nodeTagHighlight } from '../../nodes/colorTags';
 import { NodeColorGlow } from '../NodeColorGlow';
 import { PromptMentionEditor, type PromptMentionEditorHandle } from './PromptMentionEditor';
-import type { PromptMention } from '../../nodes/types';
+import { ImageElementEditorContext } from './ImageElementEditorContext';
+import type { FileAsset, PromptMention } from '../../nodes/types';
 import type { MentionCandidate, MentionEdit, MentionSources } from '../../nodes/promptMentions';
 import { ImagePromptModelBrand } from './ImagePromptModelMenu';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptHistory, type ImagePromptVariant } from './ImagePromptHistory';
@@ -77,6 +78,7 @@ export interface ImagePromptNodeProps {
   generation?: ImagePromptGenerationState | null;
   result?: ReactNode;
   resultOverlay?: ReactNode;
+  editAsset?: FileAsset;
   onPreviewImage?: () => void;
   /** Optional result history; the host owns which result is displayed. */
   variants?: readonly ImagePromptVariant[];
@@ -114,12 +116,13 @@ export function ImagePromptNode({
   selected: selectedValue, defaultSelected = false, onSelectedChange,
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
-  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
+  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, editAsset, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
   presetRun, onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
 }: ImagePromptNodeProps) {
   const canvasNodeId = useNodeId();
+  const elementEditor = useContext(ImageElementEditorContext);
   const nodeTags = useNodeColorTags();
   const tags = colorTags.filter(tag => nodeTags.tags?.includes(tag.id));
   const highlight = nodeTagHighlight(nodeTags.tags ?? [], nodeTags.active);
@@ -130,6 +133,8 @@ export function ImagePromptNode({
   const [prompt, setPrompt] = useControllableValue(promptValue, defaultPrompt, onPromptChange);
   const [selected, setSelected] = useControllableValue(selectedValue, defaultSelected, onSelectedChange);
   const [locked, setLocked] = useControllableValue(lockedValue, defaultLocked, onLockedChange);
+  const elementEdit = elementEditor && canvasNodeId && editAsset && !locked && !canvasImageToolbar?.cropActive && !editModeLabel && !generation && !canvasImageToolbar?.cropDisabled
+    ? elementEditor(editAsset, canvasNodeId) : undefined;
   const [quantity, updateQuantity] = useControllableValue(quantityValue, defaultQuantity, onQuantityChange);
   const [toolbarHovered, setToolbarHovered] = useState(false);
   const toolbarHideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -294,7 +299,7 @@ export function ImagePromptNode({
         }}
       >
         {canvasImageToolbar
-          ? <CanvasImageToolbarBridge hovered={toolbarHovered} selected={selected} toolbar={canvasImageToolbar} />
+          ? <CanvasImageToolbarBridge hovered={toolbarHovered} selected={selected} toolbar={elementEdit && !locked ? { ...canvasImageToolbar, editButton: elementEdit.button } : canvasImageToolbar} />
           : toolbar !== null && (canvasNodeId
             ? <CanvasNodeToolbarBridge hovered={toolbarHovered} selected={selected}>{toolbarContent}</CanvasNodeToolbarBridge>
             : <div className="image-node-toolbar-bridge">{toolbarContent}</div>)}
@@ -315,7 +320,7 @@ export function ImagePromptNode({
             if (onPreviewImage) { event.preventDefault(); event.stopPropagation(); onPreviewImage(); }
           }}>{kind === 'audio' ? result : <ImagePromptResult
             // A newly appended action result has its own reveal. Crossfade only when browsing its history.
-            key={assetKind === 'image' ? variants.length : undefined} variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}</div>}
+            key={assetKind === 'image' ? variants.length : undefined} variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}{elementEdit?.overlay}</div>}
           {assetKind === 'text' && textResult}
           {!assetKind && <div className="image-node-surface">
             <div className="image-node-surface-body">

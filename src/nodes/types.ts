@@ -47,7 +47,7 @@ export interface ImageComposerData {
   selection?: import('../components/image-prompt-node/imagePromptModels').ImagePromptModelSelection;
   modelSettings?: Record<string, Record<string, string>>;
 }
-export type SunburstNode = Node<SunburstSettings & OutputPolicy & ImageResults & { lessonPreset?: { width: number; height: number }; colorTags?: ColorTag[]; composer?: ImageComposerData; imageSource?: 'imported'; inpaint?: ImageInpaintInput; provider?: SunburstProvider; variant?: 'Sunburst' | 'Flare'; label?: string; locked?: boolean; imageInputs: number; exposed?: SunburstParameter[] }, 'sunburst'>;
+export type SunburstNode = Node<SunburstSettings & OutputPolicy & ImageResults & { elementEdits?: import('./elementEditImages').ElementBoxEdit[]; lessonPreset?: { width: number; height: number }; colorTags?: ColorTag[]; composer?: ImageComposerData; imageSource?: 'imported'; inpaint?: ImageInpaintInput; provider?: SunburstProvider; variant?: 'Sunburst' | 'Flare'; label?: string; locked?: boolean; imageInputs: number; exposed?: SunburstParameter[] }, 'sunburst'>;
 export const isSunburstNode = (node: AppNode): node is SunburstNode => node.type === 'sunburst';
 export type CanvasImage = SunburstNode & { data: { composer: ImageComposerData } };
 export const isCanvasImageNode = (node: AppNode): node is CanvasImage => isSunburstNode(node) && Boolean(node.data.composer);

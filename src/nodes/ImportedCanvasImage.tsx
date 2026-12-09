@@ -64,7 +64,7 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
   return <div className="canvas-image-mount" style={maskedEdit.size ?? draw.size ?? crop.size ?? canvasImageSize('auto', asset)}>
     <ImagePromptNode {...frame} assetKind="image" className="canvas-imported-image" editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : undefined)}
       result={asset && <img src={asset.url} alt={asset.name} />}
-      resultOverlay={removeBackground.overlay}
+      editAsset={asset} resultOverlay={removeBackground.overlay}
       {...history} onVariantChange={selectVersion}
       onPreviewImage={asset ? () => setPreviewOpen(true) : undefined}
       handles={{ image: null, output }}

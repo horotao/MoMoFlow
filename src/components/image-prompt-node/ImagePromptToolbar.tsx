@@ -20,6 +20,7 @@ function stopToolbarNavigation(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 export interface ImagePromptToolbarProps {
+  editButton?: ReactNode;
   textModelPicker?: ReactNode;
   textHasOutput?: boolean;
   modelLabel?: string;
@@ -67,7 +68,7 @@ export function ImagePromptToolbar({
   hidden = false, aspectRatioChoices, onLockedChange, onModelClick, onAspectRatioClick, onToolsClick,
   pinnedModels, onPinnedModelsChange, onDownload, downloadDisabled = true, onReplaceImage, onPreviewImage, replaceDisabled = false,
   className = '',
-  textModelPicker, textHasOutput = false,
+  editButton, textModelPicker, textHasOutput = false,
   onCrop, onDraw, onSplitGrid, onAddAction, onRemoveBackground, onInpaint, onOutpaint, outpaintActive = false, cropActive = false, drawActive = false, removeBackgroundActive = false, inpaintActive = false, cropDisabled = false, inpaintOnly = false,
 }: ImagePromptToolbarProps) {
   const [selection, setSelection] = useControllableValue(modelSelection, defaultModelSelection, onModelSelectionChange);
@@ -121,7 +122,7 @@ export function ImagePromptToolbar({
       singleSelection={inpaintOnly} id={menuId} anchor={trigger} selection={selection} onChange={setSelection}
       pinned={pinnedModels ?? localPins} onPinnedChange={onPinnedModelsChange ?? setLocalPins} onClose={closeMenu} />}</>;
   if (onReplaceImage) return <ImportedMediaToolbar kind="image" className={className}
-    tools={<>{inpaintOnly && <>{modelPicker}<span className="image-node-separator" /></>}{imageTools}</>}
+    tools={<>{inpaintOnly && <>{modelPicker}<span className="image-node-separator" /></>}{imageTools}{editButton}</>}
     onReplace={onReplaceImage} replaceDisabled={locked || replaceDisabled} onPreview={onPreviewImage}
     onDownload={downloadDisabled ? undefined : onDownload} />;
   return (
@@ -136,7 +137,7 @@ export function ImagePromptToolbar({
       {aspectMenuOpen && !locked && <ImagePromptAspectRatioMenu id={aspectMenuId} labelledBy={aspectTriggerId} anchor={aspectTrigger} value={aspectRatio} choices={aspectRatioChoices} onChange={setAspectRatio} onClose={closeAspectMenu} />}</>)}
       {!outpaintActive && <span className="image-node-separator" />}
       {textModelPicker ? <NodeToolbarTooltip label="工具"><button type="button" className="image-node-toolbar-label image-node-tools-label" aria-disabled="true" onClick={onToolsClick}><ImagePromptIcon name="tools" />Tools<ImagePromptIcon name="chevron" /></button></NodeToolbarTooltip>
-        : imageTools}
+        : <>{imageTools}{editButton}</>}
       <span className="image-node-separator" />
       {textModelPicker && !textHasOutput && <NodeToolbarTooltip label="运行选项"><button type="button" aria-label="运行选项" aria-disabled="true"><Zap size={16} aria-hidden="true" /></button></NodeToolbarTooltip>}
       <NodeToolbarTooltip label={locked ? '解锁节点' : '锁定节点'}><button type="button" aria-label="Lock node" aria-pressed={locked} onClick={() => onLockedChange?.(!locked)}><ImagePromptIcon name="unlock" /></button></NodeToolbarTooltip>

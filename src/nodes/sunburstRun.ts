@@ -88,7 +88,7 @@ export function prepareSunburstRun(nodes: AppNode[], edges: Edge[], ids: string[
         if (assets[0].maskMode === 'luminance') maskMode = 'luminance';
       }
       const markup = edit?.markupMarks ? { markupMarks: edit.markupMarks } : {};
-      for (let index = 0; index < runs; index++) tasks.push({ id: crypto.randomUUID(), batchId, createdAt, nodeId: id, model: sunburstModelForProvider(provider, variant, settings.channelModel), imageRequest: { ...settings, provider, variant, prompt, images, mask, ...markup, ...(maskMode ? { maskMode } : {}) }, progress: 0, state: 'Queued', started: 0 });
+      for (let index = 0; index < runs; index++) tasks.push({ id: crypto.randomUUID(), batchId, createdAt, nodeId: id, model: sunburstModelForProvider(provider, variant, settings.channelModel), imageRequest: { ...settings, provider, variant, prompt, images, mask, ...(node.data.elementEdits && { elementEdits: node.data.elementEdits }), ...markup, ...(maskMode ? { maskMode } : {}) }, progress: 0, state: 'Queued', started: 0 });
     }
     return { tasks };
   } catch (error) { return { tasks: [], error: error instanceof Error ? error.message : '输入参数无效。' }; }

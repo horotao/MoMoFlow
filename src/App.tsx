@@ -1,3 +1,4 @@
+import { ImageElementEditorProvider } from './components/image-element-editor/ImageElementEditorProvider';
 import { ActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
 import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNodeActions';
 import { isNodeClipboard, readNodeGraph } from './nodes/nodeClipboard';
@@ -107,7 +108,7 @@ type ProjectSession = Omit<CanvasProjectActions, 'create' | 'duplicate' | 'goHom
 type FlowProps = { storage: WorkflowStorage; saved: Workflow | null; projectSession?: ProjectSession };
 
 export function Flow(props: FlowProps) {
-  return <CanvasNotificationsProvider><CanvasFlow {...props} /></CanvasNotificationsProvider>;
+  return <CanvasNotificationsProvider><ImageElementEditorProvider><CanvasFlow {...props} /></ImageElementEditorProvider></CanvasNotificationsProvider>;
 }
 
 function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
