@@ -317,7 +317,12 @@ export function ImagePromptNode({
 
         <div className="image-node-card" onClick={event => { if (!locked && !busy && !hasResult && !(event.target as HTMLElement).closest('.text-node-output, .image-node-prompt-editor')) editor.current?.focus(); }}>
           {hasResult && !busy && <div ref={resultElement} className="image-node-result" onDoubleClickCapture={event => {
-            if ((event.target as Element)?.closest('.element-edit-footer')) return;
+            if (
+              Boolean(elementEdit?.overlay)
+              || !(event.target instanceof Node)
+              || !event.currentTarget.contains(event.target)
+              || (event.target instanceof Element && event.target.closest('.element-edit-footer, .element-edit-ref-menu, .element-edit-color-popover'))
+            ) return;
             if (onPreviewImage) { event.preventDefault(); event.stopPropagation(); onPreviewImage(); }
           }}>{kind === 'audio' ? result : <ImagePromptResult
             // A newly appended action result has its own reveal. Crossfade only when browsing its history.

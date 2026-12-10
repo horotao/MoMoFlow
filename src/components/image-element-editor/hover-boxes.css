@@ -182,10 +182,10 @@
   margin: 0 5px 1px 1px;
   padding: 0 2px 0 3px;
   gap: 1px;
-  border: 1px solid #ffffff14;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: #343638;
-  color: white;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--popover));
+  color: var(--foreground);
   box-shadow: 0 2px 5px #0002;
   box-sizing: border-box;
   line-height: 1;
@@ -193,7 +193,7 @@
 }
 .element-edit-editor .element-move-ref.ProseMirror-selectednode {
   border-color: var(--border-strong);
-  background: var(--accent);
+  background: color-mix(in srgb, var(--foreground) 16%, var(--popover));
 }
 .element-edit-footer .element-move-ref button {
   min-height: 22px;
@@ -432,13 +432,13 @@
   display: flex;
   flex-direction: column;
   z-index: var(--image-menu-layer, 10000);
-  border: 1px solid #ffffff1f;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: #343638;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--popover));
   box-shadow: var(--shadow-overlay);
   box-sizing: border-box;
   outline: none;
-  color: white;
+  color: var(--foreground);
   color-scheme: dark;
   font-family: var(--font-ui);
   font-size: var(--type-caption-size);

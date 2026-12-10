@@ -9,7 +9,7 @@ import { TransformControls } from './TransformControls';
 import { coords, createReferenceModifiers, elementEdits, placement, selectReferences, type Edit, type ElementQuickAction } from './transform';
 import './hover-boxes.css';
 
-export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: string; asset: FileAsset; boxes: Box[]; scanning: boolean; apply: (edits: Edit[], prompt: string) => Promise<void> }) {
+export function HoverBoxes({ nodeId, asset, boxes, scanning, onDismiss, apply }: { nodeId: string; asset: FileAsset; boxes: Box[]; scanning: boolean; onDismiss: () => void; apply: (edits: Edit[], prompt: string) => Promise<void> }) {
   const overlay = useRef<HTMLDivElement>(null);
   const [text,setText] = useState('');
   const plane = useRef<HTMLDivElement>(null);
@@ -229,7 +229,7 @@ export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: 
     </div>
     <NodeToolbar nodeId={nodeId} position={Position.Bottom} align="center" offset={20} isVisible
       className="element-edit-footer" style={{ zIndex: 12 }}>
-      <ElementEditPrompt text={text} setText={setText} busy={busy} scanning={scanning} ready={ready} canToggleAction={canToggleAction}
+      <ElementEditPrompt onDismiss={onDismiss} text={text} setText={setText} busy={busy} scanning={scanning} ready={ready} canToggleAction={canToggleAction}
         references={[...queued.keys()].map((box,index)=>({ id:boxes.indexOf(box), moving:moves.has(box), action:actions.get(box), color:colors.get(box),
           label:queued.size > 1 ? (index+1)+' · '+box.label : box.label,
           reopen:()=>setReferences(old => old.selected.includes(box) ? old : { ...old, selected: [box] }),

@@ -1,3 +1,4 @@
+import { dismissEmptyImageElementEditors } from './components/image-prompt-node/ImageElementEditorContext';
 import { ImageElementEditorProvider } from './components/image-element-editor/ImageElementEditorProvider';
 import { ActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
 import { CanvasNodeActions, type NodeMenuLocation } from './components/CanvasNodeActions';
@@ -670,6 +671,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         const hit = getIntersectingNodes({ ...point, width: 1, height: 1 }, true).reverse().find(n => n.selected);
         if (hit) openNodeActions(event, hit.id);
       }}
+      onPaneClick={() => canvasRef.current?.dispatchEvent(new Event(dismissEmptyImageElementEditors))}
       onPaneContextMenu={event => {
         if (!(event.target instanceof Element) || !event.target.classList.contains('react-flow__pane')) return;
         event.preventDefault();

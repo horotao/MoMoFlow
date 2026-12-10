@@ -1,3 +1,4 @@
+import { dismissEmptyImageElementEditors } from '../image-prompt-node/ImageElementEditorContext';
 import { Check, ChevronDown, ChevronRight, Eraser, Move, Palette, Scissors } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -271,7 +272,7 @@ function createPlaceholderPlugin() {
   return new Plugin({
     props: {
       decorations(state) {
-        if (hasAnyTypedText(state.doc)) return DecorationSet.empty;
+        if (state.doc.childCount > 0) return DecorationSet.empty;
         const widget = Decoration.widget(
           state.doc.content.size,
           () => {
@@ -724,7 +725,8 @@ type OpenRefMenuState = {
   draftColor: string;
 };
 
-export function ElementEditPrompt({ text, setText, busy, scanning, ready, canToggleAction, references, submit }: {
+export function ElementEditPrompt({ text, setText, busy, scanning, ready, canToggleAction, references, submit, onDismiss }: {
+  onDismiss: () => void;
   text: string;
   setText: (v: string) => void;
   references: ElementEditReference[];
@@ -736,6 +738,16 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
 }) {
   const editorHostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>();
+  useEffect(() => {
+    if (busy || scanning) return;
+    const canvas = editorHostRef.current?.closest('.react-flow');
+    const dismissIfEmpty = () => {
+      const view = viewRef.current;
+      if (view && !view.composing && view.state.doc.childCount === 0) onDismiss();
+    };
+    canvas?.addEventListener(dismissEmptyImageElementEditors, dismissIfEmpty);
+    return () => canvas?.removeEventListener(dismissEmptyImageElementEditors, dismissIfEmpty);
+  }, [busy, scanning, onDismiss]);
   const lastReportedTextRef = useRef(text);
   const lastPickedColorRef = useRef(normalizeOpaqueHex(defaultDrawColor) ?? '#EF4444');
   const colorPickerId = useId();
@@ -917,7 +929,7 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
       },
       handleKeyDown(view, event) {
         if (event.isComposing || view.composing || latest.current.busy) return false;
-        if (event.key === 'Tab' && !event.shiftKey && !hasAnyTypedText(view.state.doc)) {
+        if (event.key === 'Tab' && !event.shiftKey && view.state.doc.childCount === 0) {
           event.preventDefault();
           const insertPos = view.state.doc.content.size;
           const tr = view.state.tr.insertText(SUGGESTION, insertPos).scrollIntoView();

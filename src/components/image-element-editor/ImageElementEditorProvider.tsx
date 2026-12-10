@@ -119,6 +119,7 @@ export function ImageElementEditorProvider({ children }: { children: ReactNode }
       overlay: (scanning || state?.phase === 'active') && <>
         {scanning && <Scan finishing={state?.phase === 'finishing'} />}
         <HoverBoxes key={key} nodeId={nodeId} asset={asset} boxes={state?.result?.boxes ?? noBoxes} scanning={scanning}
+          onDismiss={() => update(key, { ...state, phase: 'off' })}
           apply={(edits, instruction) => apply(asset, nodeId, edits, instruction)} />
       </>,
     };

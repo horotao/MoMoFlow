@@ -418,11 +418,11 @@
   width: 248px;
   padding: 0;
   gap: 0;
-  border: 1px solid #ffffff1f;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: #343638;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--popover));
   box-shadow: var(--shadow-overlay);
-  color: white;
+  color: var(--foreground);
   font-weight: var(--font-weight-regular);
 }
 
@@ -492,7 +492,7 @@
   height: var(--control-sm);
   border-color: var(--stroke-subtle);
   border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 22%);
+  background: var(--background);
 }
 
 .draw-cp-popover.is-ref-menu .draw-cp-hex-prefix {
