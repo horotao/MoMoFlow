@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatHex, hslToHsv, hsvaToRgba, hsvToHsl, parseHex, rgbaToHsva } from '../lib/color.ts';
+import { formatHex, hslToHsv, hsvaToRgba, hsvToHsl, normalizeOpaqueHex, parseHex, rgbaToHsva } from '../lib/color.ts';
 
 test('parseHex and formatHex handle 3, 4, 6 and 8 digit hex values', () => {
   assert.deepEqual(parseHex('#f0a'), { r: 255, g: 0, b: 170, a: 1 });
@@ -13,6 +13,14 @@ test('parseHex and formatHex handle 3, 4, 6 and 8 digit hex values', () => {
   assert.equal(formatHex(withAlpha), '#3478f680');
   assert.equal(formatHex({ r: 52, g: 120, b: 246, a: 1 }), '#3478f6');
   assert.equal(parseHex('zzzzzz'), null);
+});
+
+test('normalizeOpaqueHex outputs uppercase 6-digit hex and strips alpha', () => {
+  assert.equal(normalizeOpaqueHex('#f0a'), '#FF00AA');
+  assert.equal(normalizeOpaqueHex(' 3478f680 '), '#3478F6');
+  assert.equal(normalizeOpaqueHex('#ef4444'), '#EF4444');
+  assert.equal(normalizeOpaqueHex('#f0a8'), '#FF00AA');
+  assert.equal(normalizeOpaqueHex('not-a-color'), null);
 });
 
 test('hsvaToRgba and rgbaToHsva round-trip colors and preserve hue on black', () => {

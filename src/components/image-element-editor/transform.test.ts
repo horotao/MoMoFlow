@@ -163,3 +163,41 @@ test('staged extract and remove actions strip move targets, survive plain-click 
   assert.match(mixedData.composer!.prompt, /action "remove"/);
   assert.match(mixedData.composer!.prompt, /green TARGET/);
 });
+
+test('staged hex recolors survive reference switches, combine with moves, and emit hex Nano Banana 3 prompts', () => {
+  const cabin = { ...box, label: '木屋', x_min: 500, x_max: 800 };
+  const movedCabin = { ...cabin, y_min: 100, y_max: 700 };
+
+  // Committed color survives plain-click switch to another element.
+  const withColor = selectReferences(
+    { queued: new Map([[box, box]]), selected: [box], colors: new Map([[box, '#FF6B35']]) },
+    cabin,
+    false,
+  );
+  assert.deepEqual([...withColor.queued.keys()], [box, cabin]);
+  assert.equal(withColor.colors.get(box), '#FF6B35');
+
+  const recolorEdits = elementEdits(new Map([[box, box]]), undefined, new Map([[box, '#FF6B35']]));
+  assert.deepEqual(recolorEdits, [{ label: '猴子', source: [200, 100, 800, 400], color: '#FF6B35' }]);
+  const recolorData = buildElementEditNodeData('photo.png', recolorEdits, '');
+  assert.equal(recolorData.label, 'photo.png · 改色');
+  assert.deepEqual(recolorData.elementEdits, recolorEdits);
+  assert.match(recolorData.composer!.prompt, /#FF6B35/);
+  assert.match(recolorData.composer!.prompt, /exact hexadecimal color/);
+  const recolorExec = composerExecutionNode({ id: 'n-recolor', type: 'sunburst', position: { x: 0, y: 0 }, data: recolorData });
+  assert.equal(recolorExec.type, 'nano-banana');
+  assert.equal(recolorExec.data.model, nanoBanana3ExtModel);
+  assert.deepEqual(recolorExec.data.elementEdits, recolorEdits);
+
+  // Move + recolor preserves both target and color on the same entry.
+  const movedRecolor = elementEdits(
+    new Map([[cabin, movedCabin]]),
+    undefined,
+    new Map([[cabin, '#22C55E']]),
+  );
+  assert.deepEqual(movedRecolor, [{ label: '木屋', source: [200, 500, 800, 800], target: [100, 500, 700, 800], color: '#22C55E' }]);
+  const movedRecolorData = buildElementEditNodeData('photo.png', movedRecolor, '');
+  assert.equal(movedRecolorData.label, 'photo.png · 改图');
+  assert.match(movedRecolorData.composer!.prompt, /green TARGET/);
+  assert.match(movedRecolorData.composer!.prompt, /exact hexadecimal color/);
+});

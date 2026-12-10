@@ -1,5 +1,6 @@
-import { Check, ChevronDown, Eraser, Move, Scissors } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Eraser, Move, Palette, Scissors } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState, Plugin, TextSelection } from '@tiptap/pm/state';
@@ -7,6 +8,9 @@ import { Decoration, DecorationSet, EditorView, type NodeView } from '@tiptap/pm
 import { baseKeymap } from '@tiptap/pm/commands';
 import { history, redo, undo } from '@tiptap/pm/history';
 import { keymap } from '@tiptap/pm/keymap';
+import { normalizeOpaqueHex } from '../../lib/color';
+import { defaultDrawColor } from '../../nodes/imageDraw';
+import { ColorPickerPanel } from '../image-prompt-node/DrawColorPicker';
 import { useAnchorPositionObserver } from '../image-prompt-node/useAnchorPositionObserver';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -15,9 +19,10 @@ import {
   ELEMENT_EDIT_MAX_LENGTH,
   ELEMENT_REF_SYNC_META,
   elementEditSchema,
-  elementRefText,
+  elementRefChipLabel,
   hasAnyTypedText,
   normalizeEditLineEndings,
+  parseElementRefColor,
   serializeElementEditPrompt,
   syncElementRefsTransaction,
 } from './elementEditDoc';
@@ -31,15 +36,19 @@ const REF_ACTIONS: readonly { id: ElementQuickAction; label: string }[] = [
 
 const SUGGESTION = '把选中的元素改成暖色';
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const COLOR_SUBMENU_WIDTH = 248;
+const COLOR_SUBMENU_FALLBACK_HEIGHT = 286;
 
 type ElementEditReference = {
   moving: boolean;
   action?: ElementQuickAction;
+  color?: string;
   id: number;
   label: string;
   reopen: () => void;
   remove: () => void;
   setAction: (action: ElementQuickAction) => void;
+  setColor: (color?: string) => void;
 };
 
 type SvgCircleSpec = readonly [cx: number, cy: number, r: number];
@@ -111,6 +120,7 @@ function createElementRefNodeView(
     scanning: boolean;
     references: readonly ElementEditReference[];
     onToggleMenu: (id: number, anchor: HTMLButtonElement, keyboard: boolean) => void;
+    onOpenColor: (id: number, anchor: HTMLButtonElement) => void;
   },
 ): NodeView {
   let node = initialNode;
@@ -128,6 +138,19 @@ function createElementRefNodeView(
   const labelSpan = document.createElement('span');
   mainBtn.appendChild(labelSpan);
 
+  const colorBtn = document.createElement('button');
+  colorBtn.type = 'button';
+  colorBtn.className = 'element-move-ref-color';
+  colorBtn.setAttribute('aria-haspopup', 'dialog');
+  colorBtn.setAttribute('aria-expanded', 'false');
+  colorBtn.dataset.state = 'closed';
+  const colorDot = document.createElement('span');
+  colorDot.className = 'element-move-ref-color-dot';
+  colorDot.setAttribute('aria-hidden', 'true');
+  const colorHexSpan = document.createElement('span');
+  colorHexSpan.className = 'element-move-ref-color-hex';
+  colorBtn.append(colorDot, colorHexSpan);
+
   const menuBtn = document.createElement('button');
   menuBtn.type = 'button';
   menuBtn.className = 'element-move-ref-menu';
@@ -143,14 +166,24 @@ function createElementRefNodeView(
     const label = String(node.attrs.label);
     const moving = Boolean(node.attrs.moving);
     const action = parseRefAction(node.attrs.action);
+    const color = parseElementRefColor(node.attrs.color);
+    const { busy } = getLatest();
     dom.dataset.elementRefId = String(id);
-    dom.dataset.elementRefAction = action ?? (moving ? 'move' : '');
+    dom.dataset.elementRefAction = action ?? (moving ? 'move' : color ? 'recolor' : '');
+    if (color && !action) dom.dataset.hasColor = 'true';
+    else delete dom.dataset.hasColor;
     mainBtn.title = action === 'extract' ? `已标记提取“${label}”`
       : action === 'remove' ? `已标记移除“${label}”`
+      : moving && color ? `调整移动“${label}”并改色为 ${color}`
       : moving ? `调整移动“${label}”`
+      : color ? `已标记将“${label}”改色为 ${color}`
       : `选中元素“${label}”`;
     menuBtn.setAttribute('aria-label', `“${label}”的操作选项`);
-    labelSpan.textContent = elementRefText({ label, moving, action });
+    labelSpan.textContent = elementRefChipLabel({ label, moving, action, color });
+    mainBtn.disabled = busy;
+    colorBtn.disabled = busy;
+    menuBtn.disabled = busy;
+
     const activeIcon = action === 'extract' ? scissorsIcon
       : action === 'remove' ? eraserIcon
       : moving ? moveIcon
@@ -162,6 +195,16 @@ function createElementRefNodeView(
         icon.remove();
       }
     }
+
+    if (color && !action) {
+      colorDot.style.backgroundColor = color;
+      colorHexSpan.textContent = color;
+      colorBtn.title = `调整“${label}”的颜色 ${color}`;
+      colorBtn.setAttribute('aria-label', `调整“${label}”的颜色 ${color}`);
+      if (!colorBtn.parentNode) dom.insertBefore(colorBtn, menuBtn);
+    } else if (colorBtn.parentNode) {
+      colorBtn.remove();
+    }
   };
 
   mainBtn.addEventListener('click', event => {
@@ -170,6 +213,19 @@ function createElementRefNodeView(
     const { busy, references } = getLatest();
     if (busy) return;
     references.find(item => item.id === Number(node.attrs.id))?.reopen();
+  });
+
+  colorBtn.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  colorBtn.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const { busy, scanning, onOpenColor } = getLatest();
+    if (busy || scanning) return;
+    onOpenColor(Number(node.attrs.id), menuBtn);
   });
 
   menuBtn.addEventListener('pointerdown', event => {
@@ -242,29 +298,200 @@ function createPlaceholderPlugin() {
   });
 }
 
+type MenuPosition = { left: number; top: number; minWidth: number; above: boolean };
+type SubColorPosition = { left: number; top: number; transformOrigin: string };
+
+function measureSubColorPosition(
+  menuEl: HTMLElement | null,
+  itemEl: HTMLElement | null,
+  menuPosition: MenuPosition,
+  panelWidth: number,
+  panelHeight: number,
+): SubColorPosition | null {
+  if (!menuEl || !itemEl || !menuEl.isConnected || !itemEl.isConnected) return null;
+  const menuWidth = menuEl.offsetWidth;
+  const menuHeight = menuEl.offsetHeight;
+  const itemHeight = itemEl.offsetHeight;
+  if (menuWidth === 0 || menuHeight === 0 || itemHeight === 0) return null;
+
+  const menuLeft = menuPosition.left;
+  const menuRight = menuLeft + menuWidth;
+  const menuTop = menuPosition.above ? menuPosition.top - menuHeight : menuPosition.top;
+  const itemTop = menuTop + itemEl.offsetTop;
+
+  const margin = 8;
+  const gap = 6;
+  const spaceRight = window.innerWidth - menuRight - gap - margin;
+  const spaceLeft = menuLeft - gap - margin;
+  const side = spaceRight >= panelWidth || spaceRight >= spaceLeft ? 'right' : 'left';
+  const left = side === 'right'
+    ? Math.max(margin, Math.min(menuRight + gap, window.innerWidth - panelWidth - margin))
+    : Math.max(margin, menuLeft - gap - panelWidth);
+
+  const maxTop = Math.max(margin, window.innerHeight - panelHeight - margin);
+  const top = Math.max(margin, Math.min(itemTop - 4, maxTop));
+  const originY = Math.max(12, Math.min((itemTop + itemHeight / 2) - top, panelHeight - 12));
+  const transformOrigin = side === 'right' ? `0px ${Math.round(originY)}px` : `100% ${Math.round(originY)}px`;
+
+  return { left, top, transformOrigin };
+}
+
+function ElementRefColorSubmenu({
+  id,
+  menuRef,
+  itemRef,
+  panelRef,
+  menuPosition,
+  mode,
+  value,
+  disabled,
+  onValueChange,
+  onConfirm,
+  onClear,
+}: {
+  id: string;
+  menuRef: RefObject<HTMLDivElement>;
+  itemRef: RefObject<HTMLButtonElement>;
+  panelRef: RefObject<HTMLDivElement>;
+  menuPosition: MenuPosition;
+  mode: 'assign' | 'edit';
+  value: string;
+  disabled: boolean;
+  onValueChange: (hex: string) => void;
+  onConfirm: (hex: string) => void;
+  onClear: () => void;
+}) {
+  const [subPosition, setSubPosition] = useState<SubColorPosition | null>(() =>
+    measureSubColorPosition(menuRef.current, itemRef.current, menuPosition, COLOR_SUBMENU_WIDTH, COLOR_SUBMENU_FALLBACK_HEIGHT),
+  );
+
+  useLayoutEffect(() => {
+    const sync = () => {
+      const width = panelRef.current?.offsetWidth || COLOR_SUBMENU_WIDTH;
+      const height = panelRef.current?.offsetHeight || COLOR_SUBMENU_FALLBACK_HEIGHT;
+      const next = measureSubColorPosition(menuRef.current, itemRef.current, menuPosition, width, height);
+      if (!next) return;
+      setSubPosition(current =>
+        current
+        && current.left === next.left
+        && current.top === next.top
+        && current.transformOrigin === next.transformOrigin
+          ? current
+          : next,
+      );
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    if (menuRef.current) observer.observe(menuRef.current);
+    if (panelRef.current) observer.observe(panelRef.current);
+    window.addEventListener('resize', sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [menuRef, itemRef, panelRef, menuPosition]);
+
+  const popoverStyle = subPosition
+    ? { left: subPosition.left, top: subPosition.top, transformOrigin: subPosition.transformOrigin }
+    : { left: 0, top: 0, visibility: 'hidden' as const };
+
+  return (
+    <ColorPickerPanel
+      id={id}
+      panelRef={panelRef}
+      portal
+      appearance="ref-menu"
+      showAlpha={false}
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      className="element-edit-color-popover"
+      style={popoverStyle}
+      onClick={e => e.stopPropagation()}
+      onDoubleClick={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
+      onSubmitHex={onConfirm}
+      footer={hex => (
+        mode === 'edit' ? (
+          <>
+            <button
+              type="button"
+              className="element-edit-color-clear"
+              disabled={disabled}
+              onClick={onClear}
+            >
+              清除
+            </button>
+            <button
+              type="button"
+              className="element-edit-color-confirm"
+              disabled={disabled}
+              onClick={() => onConfirm(hex)}
+            >
+              <span>完成</span>
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="element-edit-color-confirm"
+            disabled={disabled}
+            onClick={() => onConfirm(hex)}
+          >
+            <span>应用</span>
+            <span className="element-edit-color-confirm-hex">{hex}</span>
+          </button>
+        )
+      )}
+    />
+  );
+}
+
 function ElementRefActionMenu({
   anchor,
   label,
   moving,
   action,
+  color,
+  colorOpen,
+  colorMode,
+  colorValue,
+  colorPanelId,
   keyboard,
   disabled,
   onSelect,
+  onToggleColorOpen,
+  onColorValueChange,
+  onColorConfirm,
+  onColorClear,
   onClose,
 }: {
   anchor: HTMLButtonElement;
   label: string;
   moving: boolean;
   action?: ElementQuickAction;
+  color?: string;
+  colorOpen: boolean;
+  colorMode: 'assign' | 'edit';
+  colorValue: string;
+  colorPanelId: string;
   keyboard: boolean;
   disabled: boolean;
   onSelect: (action: ElementQuickAction) => void;
+  onToggleColorOpen: (open: boolean) => void;
+  onColorValueChange: (hex: string) => void;
+  onColorConfirm: (hex: string) => void;
+  onColorClear: () => void;
   onClose: (restoreFocus?: boolean) => void;
 }) {
   const anchorRef = useRef<HTMLButtonElement>(anchor);
   anchorRef.current = anchor;
   const panelRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ left: number; top: number; minWidth: number; above: boolean } | null>(null);
+  const recolorBtnRef = useRef<HTMLButtonElement>(null);
+  const colorPanelRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<MenuPosition | null>(null);
+  const colorOpenRef = useRef(colorOpen);
+  colorOpenRef.current = colorOpen;
 
   useAnchorPositionObserver(
     anchorRef,
@@ -287,9 +514,9 @@ function ElementRefActionMenu({
         onClose(false);
         return;
       }
-      const minWidth = Math.max(Math.ceil(chipRect.width), 96);
+      const minWidth = Math.max(Math.ceil(chipRect.width), 112);
       const menuWidth = Math.max(panelRef.current?.offsetWidth || 0, minWidth);
-      const menuHeight = panelRef.current?.offsetHeight || 88;
+      const menuHeight = panelRef.current?.offsetHeight || 116;
       const spaceBelow = window.innerHeight - chipRect.top - 8;
       const above = spaceBelow < menuHeight && chipRect.bottom - 8 > spaceBelow;
       const next = {
@@ -308,25 +535,38 @@ function ElementRefActionMenu({
           : next,
       );
     },
-    () => [panelRef.current],
+    () => [panelRef.current, colorPanelRef.current],
   );
 
   useEffect(() => {
-    if (!keyboard || !position) return;
-    panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled)')?.focus({ preventScroll: true });
-  }, [keyboard, position]);
+    if (!keyboard || !position || colorOpen) return;
+    panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
+  }, [keyboard, position, colorOpen]);
 
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (panelRef.current?.contains(target) || target.closest('.element-move-ref-menu')) return;
+      if (
+        panelRef.current?.contains(target)
+        || colorPanelRef.current?.contains(target)
+        || target.closest('.element-move-ref-menu')
+        || target.closest('.element-move-ref-color')
+      ) {
+        return;
+      }
       onClose(false);
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.target instanceof Element && event.target.getAttribute('data-editing-draft') === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      if (colorOpenRef.current) {
+        onToggleColorOpen(false);
+        recolorBtnRef.current?.focus({ preventScroll: true });
+        return;
+      }
       onClose(true);
     };
     document.addEventListener('pointerdown', outside, true);
@@ -335,86 +575,154 @@ function ElementRefActionMenu({
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', keyDown, true);
     };
-  }, [onClose]);
+  }, [onClose, onToggleColorOpen]);
 
-  const displayLabel = elementRefText({ label, moving, action });
+  const displayLabel = elementRefChipLabel({ label, moving, action, color });
 
   return createPortal(
-    <div
-      ref={panelRef}
-      role="menu"
-      aria-label={`“${label}”的操作选项`}
-      aria-orientation="vertical"
-      data-side={position?.above ? 'top' : 'bottom'}
-      data-keyboard={keyboard || undefined}
-      className="element-edit-ref-menu nodrag nopan nowheel"
-      style={position ? { left: position.left, top: position.top, minWidth: position.minWidth } : { left: 0, top: 0, visibility: 'hidden' }}
-      onPointerDown={e => e.stopPropagation()}
-      onClick={e => e.stopPropagation()}
-      onDoubleClick={e => e.stopPropagation()}
-      onWheel={e => e.stopPropagation()}
-      onKeyDown={e => {
-        e.stopPropagation();
-        if (e.key === 'Tab') {
-          onClose(false);
-          return;
-        }
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-        const items = [...(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled)') ?? [])];
-        if (!items.length) return;
-        e.preventDefault();
-        const current = items.indexOf(document.activeElement as HTMLButtonElement);
-        const next = e.key === 'Home' ? 0
-          : e.key === 'End' ? items.length - 1
-          : (current + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
-        items[next].focus({ preventScroll: true });
-      }}
-    >
-      <button
-        type="button"
-        className="element-edit-ref-menu-header"
-        aria-label={`收起“${label}”的操作选项`}
-        onClick={() => onClose(true)}
+    <>
+      <div
+        ref={panelRef}
+        role="menu"
+        aria-label={`“${label}”的操作选项`}
+        aria-orientation="vertical"
+        data-side={position?.above ? 'top' : 'bottom'}
+        data-keyboard={keyboard || undefined}
+        className="element-edit-ref-menu nodrag nopan nowheel"
+        style={position ? { left: position.left, top: position.top, minWidth: position.minWidth } : { left: 0, top: 0, visibility: 'hidden' }}
+        onPointerDown={e => e.stopPropagation()}
+        onClick={e => e.stopPropagation()}
+        onDoubleClick={e => e.stopPropagation()}
+        onWheel={e => e.stopPropagation()}
+        onKeyDown={e => {
+          e.stopPropagation();
+          if (e.key === 'Tab') {
+            onClose(false);
+            return;
+          }
+          if (e.key === 'ArrowRight' && document.activeElement === recolorBtnRef.current && !disabled) {
+            e.preventDefault();
+            onToggleColorOpen(true);
+            return;
+          }
+          if (e.key === 'ArrowLeft' && colorOpenRef.current) {
+            e.preventDefault();
+            onToggleColorOpen(false);
+            recolorBtnRef.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+          const items = [...(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitem"]:not(:disabled)') ?? [])];
+          if (!items.length) return;
+          e.preventDefault();
+          const current = items.indexOf(document.activeElement as HTMLButtonElement);
+          const next = e.key === 'Home' ? 0
+            : e.key === 'End' ? items.length - 1
+            : (current + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+          items[next].focus({ preventScroll: true });
+        }}
       >
-        <span className="element-edit-ref-menu-label">
-          {action === 'extract' ? <Scissors size={13} aria-hidden="true" />
-            : action === 'remove' ? <Eraser size={13} aria-hidden="true" />
-            : moving ? <Move size={13} aria-hidden="true" /> : null}
-          <span>{displayLabel}</span>
-        </span>
-        <span className="element-edit-ref-menu-chevron" aria-hidden="true">
-          <ChevronDown size={12} />
-        </span>
-      </button>
-      <div className="element-edit-ref-menu-divider" aria-hidden="true" />
-      <div className="element-edit-ref-menu-list">
-        {REF_ACTIONS.map(item => {
-          const checked = action === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={checked}
-              data-active={checked || undefined}
-              className="element-edit-ref-menu-item"
-              disabled={disabled}
-              onClick={() => {
-                onSelect(item.id);
-                onClose(false);
-              }}
-            >
-              {item.id === 'extract' ? <Scissors size={13} aria-hidden="true" /> : <Eraser size={13} aria-hidden="true" />}
-              <span>{item.label}</span>
-              {checked && <Check size={12} className="element-edit-ref-menu-check" aria-hidden="true" />}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          className="element-edit-ref-menu-header"
+          aria-label={`收起“${label}”的操作选项`}
+          onClick={() => onClose(true)}
+        >
+          <span className="element-edit-ref-menu-label">
+            {action === 'extract' ? <Scissors size={13} aria-hidden="true" />
+              : action === 'remove' ? <Eraser size={13} aria-hidden="true" />
+              : moving ? <Move size={13} aria-hidden="true" /> : null}
+            <span>{displayLabel}</span>
+            {color && !action && (
+              <span className="element-edit-ref-menu-badge">
+                <span className="element-move-ref-color-dot" style={{ backgroundColor: color }} aria-hidden="true" />
+                <span className="element-move-ref-color-hex">{color}</span>
+              </span>
+            )}
+          </span>
+          <span className="element-edit-ref-menu-chevron" aria-hidden="true">
+            <ChevronDown size={12} />
+          </span>
+        </button>
+        <div className="element-edit-ref-menu-divider" aria-hidden="true" />
+        <div className="element-edit-ref-menu-list">
+          {REF_ACTIONS.map(item => {
+            const checked = action === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={checked}
+                data-active={checked || undefined}
+                className="element-edit-ref-menu-item"
+                disabled={disabled}
+                onClick={() => {
+                  onSelect(item.id);
+                  onClose(false);
+                }}
+              >
+                {item.id === 'extract' ? <Scissors size={13} aria-hidden="true" /> : <Eraser size={13} aria-hidden="true" />}
+                <span>{item.label}</span>
+                {checked && <Check size={12} className="element-edit-ref-menu-check" aria-hidden="true" />}
+              </button>
+            );
+          })}
+          <button
+            ref={recolorBtnRef}
+            type="button"
+            role="menuitem"
+            aria-haspopup="dialog"
+            aria-expanded={colorOpen}
+            aria-controls={colorOpen ? colorPanelId : undefined}
+            data-active={Boolean(color && !action) || undefined}
+            data-state={colorOpen ? 'open' : 'closed'}
+            className="element-edit-ref-menu-item"
+            disabled={disabled}
+            onClick={() => onToggleColorOpen(!colorOpen)}
+          >
+            {color && !action ? (
+              <span className="element-edit-ref-menu-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+            ) : (
+              <Palette size={13} aria-hidden="true" />
+            )}
+            <span>改色</span>
+            {color && !action && <span className="element-edit-ref-menu-hex">{color}</span>}
+            <ChevronRight size={12} className="element-edit-ref-menu-arrow" aria-hidden="true" />
+          </button>
+        </div>
       </div>
-    </div>,
+      <AnimatePresence>
+        {colorOpen && position && (
+          <ElementRefColorSubmenu
+            key={colorPanelId}
+            id={colorPanelId}
+            menuRef={panelRef}
+            itemRef={recolorBtnRef}
+            panelRef={colorPanelRef}
+            menuPosition={position}
+            mode={colorMode}
+            value={colorValue}
+            disabled={disabled}
+            onValueChange={onColorValueChange}
+            onConfirm={onColorConfirm}
+            onClear={onColorClear}
+          />
+        )}
+      </AnimatePresence>
+    </>,
     document.body,
   );
 }
+
+type OpenRefMenuState = {
+  id: number;
+  anchor: HTMLButtonElement;
+  keyboard: boolean;
+  colorOpen: boolean;
+  colorMode: 'assign' | 'edit';
+  draftColor: string;
+};
 
 export function ElementEditPrompt({ text, setText, busy, scanning, ready, canToggleAction, references, submit }: {
   text: string;
@@ -429,23 +737,127 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
   const editorHostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>();
   const lastReportedTextRef = useRef(text);
-  const [openRefMenu, setOpenRefMenu] = useState<{ id: number; anchor: HTMLButtonElement; keyboard: boolean } | null>(null);
+  const lastPickedColorRef = useRef(normalizeOpaqueHex(defaultDrawColor) ?? '#EF4444');
+  const colorPickerId = useId();
+  const [openRefMenu, setOpenRefMenu] = useState<OpenRefMenuState | null>(null);
+  const openRefMenuRef = useRef<OpenRefMenuState | null>(null);
+  openRefMenuRef.current = openRefMenu;
+
+  const referencesRef = useRef(references);
+  referencesRef.current = references;
 
   const toggleMenu = useCallback((id: number, anchor: HTMLButtonElement, keyboard: boolean) => {
-    setOpenRefMenu(current => (current?.id === id ? null : { id, anchor, keyboard }));
-  }, []);
-
-  const closeMenu = useCallback((restoreFocus = false) => {
     setOpenRefMenu(current => {
-      if (restoreFocus && current?.anchor.isConnected) {
-        current.anchor.focus({ preventScroll: true });
-      }
-      return null;
+      if (current?.id === id) return null;
+      const targetRef = referencesRef.current.find(item => item.id === id);
+      const existingColor = parseElementRefColor(targetRef?.color);
+      return {
+        id,
+        anchor,
+        keyboard,
+        colorOpen: false,
+        colorMode: existingColor ? 'edit' : 'assign',
+        draftColor: existingColor ?? lastPickedColorRef.current,
+      };
     });
   }, []);
 
-  const latest = useRef({ text, setText, busy, scanning, ready, references, submit, onToggleMenu: toggleMenu });
-  latest.current = { text, setText, busy, scanning, ready, references, submit, onToggleMenu: toggleMenu };
+  const openColorFromBadge = useCallback((id: number, anchor: HTMLButtonElement) => {
+    setOpenRefMenu(current => {
+      if (current?.id === id && current.colorOpen) return null;
+      const targetRef = referencesRef.current.find(item => item.id === id);
+      const existingColor = parseElementRefColor(targetRef?.color);
+      return {
+        id,
+        anchor,
+        keyboard: false,
+        colorOpen: true,
+        colorMode: existingColor ? 'edit' : 'assign',
+        draftColor: existingColor ?? lastPickedColorRef.current,
+      };
+    });
+  }, []);
+
+  const closeMenu = useCallback((restoreFocus = false) => {
+    const current = openRefMenuRef.current;
+    setOpenRefMenu(null);
+    if (restoreFocus && current?.anchor.isConnected) {
+      current.anchor.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const toggleColorSubmenu = useCallback((open: boolean) => {
+    setOpenRefMenu(current => {
+      if (!current) return null;
+      if (!open) return { ...current, colorOpen: false };
+      const targetRef = referencesRef.current.find(item => item.id === current.id);
+      const existingColor = parseElementRefColor(targetRef?.color);
+      return {
+        ...current,
+        colorOpen: true,
+        colorMode: existingColor ? 'edit' : 'assign',
+        draftColor: existingColor ?? lastPickedColorRef.current,
+      };
+    });
+  }, []);
+
+  const handleColorValueChange = useCallback((rawHex: string) => {
+    const normalized = normalizeOpaqueHex(rawHex);
+    if (!normalized) return;
+    lastPickedColorRef.current = normalized;
+    const current = openRefMenuRef.current;
+    if (!current || !current.colorOpen) return;
+    if (current.colorMode === 'edit') {
+      referencesRef.current.find(item => item.id === current.id)?.setColor(normalized);
+    }
+    if (current.draftColor !== normalized) {
+      setOpenRefMenu({ ...current, draftColor: normalized });
+    }
+  }, []);
+
+  const handleColorConfirm = useCallback((rawHex: string) => {
+    const normalized = normalizeOpaqueHex(rawHex);
+    if (!normalized) return;
+    lastPickedColorRef.current = normalized;
+    const current = openRefMenuRef.current;
+    if (current) {
+      referencesRef.current.find(item => item.id === current.id)?.setColor(normalized);
+    }
+    setOpenRefMenu(null);
+    viewRef.current?.focus();
+  }, []);
+
+  const handleColorClear = useCallback(() => {
+    const current = openRefMenuRef.current;
+    if (current) {
+      referencesRef.current.find(item => item.id === current.id)?.setColor(undefined);
+    }
+    setOpenRefMenu(null);
+    viewRef.current?.focus();
+  }, []);
+
+  const latest = useRef({
+    text,
+    setText,
+    busy,
+    scanning,
+    ready,
+    references,
+    submit,
+    onToggleMenu: toggleMenu,
+    onOpenColor: openColorFromBadge,
+  });
+  latest.current = {
+    text,
+    setText,
+    busy,
+    scanning,
+    ready,
+    references,
+    submit,
+    onToggleMenu: toggleMenu,
+    onOpenColor: openColorFromBadge,
+  };
 
   useLayoutEffect(() => {
     const doc = createElementEditDoc(latest.current.references, latest.current.text);
@@ -586,6 +998,7 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
 
     if (text === '' && lastReportedTextRef.current !== '') {
       lastReportedTextRef.current = '';
+      setOpenRefMenu(null);
       const doc = createElementEditDoc(references, '');
       editor.updateState(EditorState.create({
         schema: elementEditSchema,
@@ -612,14 +1025,23 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
     const editor = viewRef.current;
     if (!editor) return;
     for (const chip of editor.dom.querySelectorAll<HTMLElement>('.element-move-ref')) {
-      const isOpen = Boolean(activeMenuRef && openRefMenu && Number(chip.dataset.elementRefId) === openRefMenu.id);
-      const trigger = chip.querySelector<HTMLButtonElement>('.element-move-ref-menu');
-      if (trigger) {
-        trigger.setAttribute('aria-expanded', String(isOpen));
-        trigger.dataset.state = isOpen ? 'open' : 'closed';
+      const chipId = Number(chip.dataset.elementRefId);
+      const isMenuOpen = Boolean(activeMenuRef && openRefMenu && chipId === openRefMenu.id);
+      const isColorOpen = Boolean(isMenuOpen && openRefMenu?.colorOpen);
+      const menuTrigger = chip.querySelector<HTMLButtonElement>('.element-move-ref-menu');
+      if (menuTrigger) {
+        menuTrigger.setAttribute('aria-expanded', String(isMenuOpen));
+        menuTrigger.dataset.state = isMenuOpen ? 'open' : 'closed';
+      }
+      const colorTrigger = chip.querySelector<HTMLButtonElement>('.element-move-ref-color');
+      if (colorTrigger) {
+        colorTrigger.setAttribute('aria-expanded', String(isColorOpen));
+        colorTrigger.dataset.state = isColorOpen ? 'open' : 'closed';
       }
     }
   }, [activeMenuRef, openRefMenu, references]);
+
+  const colorPanelId = `${colorPickerId}-panel`;
 
   return <div className="element-edit-dock nodrag nopan nowheel"
     onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
@@ -649,9 +1071,18 @@ export function ElementEditPrompt({ text, setText, busy, scanning, ready, canTog
         label={activeMenuRef.label}
         moving={activeMenuRef.moving}
         action={activeMenuRef.action}
+        color={activeMenuRef.color}
+        colorOpen={openRefMenu.colorOpen}
+        colorMode={openRefMenu.colorMode}
+        colorValue={openRefMenu.colorMode === 'edit' ? (activeMenuRef.color ?? openRefMenu.draftColor) : openRefMenu.draftColor}
+        colorPanelId={colorPanelId}
         keyboard={openRefMenu.keyboard}
         disabled={!canToggleAction}
         onSelect={action => activeMenuRef.setAction(action)}
+        onToggleColorOpen={toggleColorSubmenu}
+        onColorValueChange={handleColorValueChange}
+        onColorConfirm={handleColorConfirm}
+        onColorClear={handleColorClear}
         onClose={closeMenu}
       />
     )}

@@ -5,6 +5,7 @@ import {
   createElementEditDoc,
   docElementRefIds,
   elementEditSchema,
+  elementRefChipLabel,
   hasAnyTypedText,
   serializeElementEditPrompt,
   syncElementRefsTransaction,
@@ -95,4 +96,24 @@ test('element chips format and sync extract and remove actions like move chips',
 
   state = state.apply(syncElementRefsTransaction(state, [{ id: 0, label: '猴子', moving: false }])!);
   assert.equal(serializeElementEditPrompt(state.doc), '@猴子 保留细节');
+});
+
+test('element chips normalize, sync, and format hex recolor states including combined moves', () => {
+  const recolorOnly = createElementEditDoc([{ id: 0, label: '猴子', moving: false, color: '#ff6b3580' }]);
+  assert.equal(hasAnyTypedText(recolorOnly), false);
+  assert.equal(serializeElementEditPrompt(recolorOnly), '');
+  assert.equal(elementRefChipLabel({ label: '猴子', moving: false, color: '#FF6B35' }), '改色“猴子”');
+  assert.equal(elementRefChipLabel({ label: '猴子', moving: true, color: '#FF6B35' }), '移动“猴子”');
+
+  const doc = createElementEditDoc([{ id: 0, label: '猴子', moving: false, color: '#ff6b3580' }], '保持毛发质感');
+  assert.equal(serializeElementEditPrompt(doc), '将“猴子”改色为 #FF6B35 保持毛发质感');
+
+  let state = EditorState.create({ schema: elementEditSchema, doc });
+  assert.equal(syncElementRefsTransaction(state, [{ id: 0, label: '猴子', moving: false, color: '#FF6B35' }]), null);
+
+  state = state.apply(syncElementRefsTransaction(state, [{ id: 0, label: '猴子', moving: true, color: '#22c55e' }])!);
+  assert.equal(serializeElementEditPrompt(state.doc), '移动“猴子”并改色为 #22C55E 保持毛发质感');
+
+  state = state.apply(syncElementRefsTransaction(state, [{ id: 0, label: '猴子', moving: false }])!);
+  assert.equal(serializeElementEditPrompt(state.doc), '@猴子 保持毛发质感');
 });

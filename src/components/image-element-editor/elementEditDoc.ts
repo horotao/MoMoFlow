@@ -1,5 +1,6 @@
 import { Schema, type Node as ProseNode } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { normalizeOpaqueHex } from '../../lib/color.ts';
 
 export type ElementRefAction = import('../../nodes/elementEditImages').ElementBoxAction;
 
@@ -8,6 +9,7 @@ export interface ElementRefItem {
   label: string;
   moving: boolean;
   action?: ElementRefAction;
+  color?: string;
 }
 
 export const ELEMENT_EDIT_MAX_LENGTH = 12000;
@@ -15,10 +17,22 @@ export const ELEMENT_REF_SYNC_META = 'element-ref-sync';
 
 export const normalizeEditLineEndings = (value: string) => value.replace(/\r\n?/g, '\n');
 
-export const elementRefText = (item: Pick<ElementRefItem, 'label' | 'moving' | 'action'>) =>
+export const parseElementRefColor = (value: unknown): string | undefined =>
+  typeof value === 'string' ? (normalizeOpaqueHex(value) ?? undefined) : undefined;
+
+export const elementRefChipLabel = (item: Pick<ElementRefItem, 'label' | 'moving' | 'action' | 'color'>) =>
   item.action === 'extract' ? `提取“${item.label}”`
   : item.action === 'remove' ? `移除“${item.label}”`
   : item.moving ? `移动“${item.label}”`
+  : item.color ? `改色“${item.label}”`
+  : `@${item.label}`;
+
+export const elementRefText = (item: Pick<ElementRefItem, 'label' | 'moving' | 'action' | 'color'>) =>
+  item.action === 'extract' ? `提取“${item.label}”`
+  : item.action === 'remove' ? `移除“${item.label}”`
+  : item.moving && item.color ? `移动“${item.label}”并改色为 ${item.color}`
+  : item.moving ? `移动“${item.label}”`
+  : item.color ? `将“${item.label}”改色为 ${item.color}`
   : `@${item.label}`;
 
 const parseElementRefAction = (value: unknown): ElementRefAction | undefined =>
@@ -38,6 +52,7 @@ export const elementEditSchema = new Schema({
         label: {},
         moving: { default: false },
         action: { default: null },
+        color: { default: null },
       },
       toDOM: node => [
         'span',
@@ -50,12 +65,14 @@ export const elementEditSchema = new Schema({
           label: String(node.attrs.label),
           moving: Boolean(node.attrs.moving),
           action: parseElementRefAction(node.attrs.action),
+          color: parseElementRefColor(node.attrs.color),
         }),
       ],
       leafText: node => elementRefText({
         label: String(node.attrs.label),
         moving: Boolean(node.attrs.moving),
         action: parseElementRefAction(node.attrs.action),
+        color: parseElementRefColor(node.attrs.color),
       }),
     },
   },
@@ -68,6 +85,7 @@ export function createElementEditDoc(references: readonly ElementRefItem[] = [],
       label: item.label,
       moving: item.moving,
       action: item.action ?? null,
+      color: parseElementRefColor(item.color) ?? null,
     }),
   );
   const normalized = normalizeEditLineEndings(text);
@@ -106,6 +124,7 @@ export function serializeElementEditPrompt(doc: ProseNode): string {
         label: String(node.attrs.label),
         moving: Boolean(node.attrs.moving),
         action: parseElementRefAction(node.attrs.action),
+        color: parseElementRefColor(node.attrs.color),
       });
       if (out && !/\s$/.test(out)) out += ' ';
       out += token;
@@ -128,7 +147,7 @@ export function syncElementRefsTransaction(
   const refById = new Map<number, ElementRefItem>();
   for (const item of references) refById.set(item.id, item);
 
-  const existing: { pos: number; id: number; label: string; moving: boolean; action: ElementRefAction | null }[] = [];
+  const existing: { pos: number; id: number; label: string; moving: boolean; action: ElementRefAction | null; color: string | null }[] = [];
   const existingIds = new Set<number>();
   state.doc.forEach((node, offset) => {
     if (node.type.name !== 'elementRef') return;
@@ -139,6 +158,7 @@ export function syncElementRefsTransaction(
       label: String(node.attrs.label),
       moving: Boolean(node.attrs.moving),
       action: parseElementRefAction(node.attrs.action) ?? null,
+      color: parseElementRefColor(node.attrs.color) ?? null,
     });
     existingIds.add(id);
   });
@@ -148,7 +168,12 @@ export function syncElementRefsTransaction(
   const added = references.filter(item => !existingIds.has(item.id));
   const attrsChanged = kept.some(item => {
     const next = refById.get(item.id)!;
-    return item.label !== next.label || item.moving !== next.moving || item.action !== (next.action ?? null);
+    return (
+      item.label !== next.label
+      || item.moving !== next.moving
+      || item.action !== (next.action ?? null)
+      || item.color !== (parseElementRefColor(next.color) ?? null)
+    );
   });
 
   if (!removed.length && !added.length && !attrsChanged) return null;
@@ -158,8 +183,15 @@ export function syncElementRefsTransaction(
   for (const item of kept) {
     const next = refById.get(item.id)!;
     const nextAction = next.action ?? null;
-    if (item.label !== next.label || item.moving !== next.moving || item.action !== nextAction) {
-      tr.setNodeMarkup(item.pos, undefined, { id: next.id, label: next.label, moving: next.moving, action: nextAction });
+    const nextColor = parseElementRefColor(next.color) ?? null;
+    if (item.label !== next.label || item.moving !== next.moving || item.action !== nextAction || item.color !== nextColor) {
+      tr.setNodeMarkup(item.pos, undefined, {
+        id: next.id,
+        label: next.label,
+        moving: next.moving,
+        action: nextAction,
+        color: nextColor,
+      });
     }
   }
 
@@ -170,6 +202,7 @@ export function syncElementRefsTransaction(
       label: added[0].label,
       moving: added[0].moving,
       action: added[0].action ?? null,
+      color: parseElementRefColor(added[0].color) ?? null,
     });
     tr.replaceWith(pos, pos + 1, chip);
     if (state.selection.from <= removed[0].pos + 1 && state.selection.to <= removed[0].pos + 1) {
@@ -191,6 +224,7 @@ export function syncElementRefsTransaction(
         label: item.label,
         moving: item.moving,
         action: item.action ?? null,
+        color: parseElementRefColor(item.color) ?? null,
       }),
     );
     tr.insert(insertPos, chips);

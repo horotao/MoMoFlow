@@ -14,9 +14,10 @@ export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: 
   const [text,setText] = useState('');
   const plane = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<Box>();
-  const [{ queued, actions, selected }, setReferences] = useState({
+  const [{ queued, actions, colors, selected }, setReferences] = useState({
     queued: new Map<Box, Box>(),
     actions: new Map<Box, ElementQuickAction>(),
+    colors: new Map<Box, string>(),
     selected: [] as Box[],
   });
   const [draft, setDraft] = useState<{ source: Box; target: Box }>();
@@ -45,9 +46,11 @@ export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: 
     setReferences(old => {
       const nextQueued = new Map(old.queued);
       const nextActions = new Map(old.actions);
+      const nextColors = new Map(old.colors);
       nextQueued.delete(box);
       nextActions.delete(box);
-      return { queued: nextQueued, actions: nextActions, selected: old.selected.filter(item => item !== box) };
+      nextColors.delete(box);
+      return { queued: nextQueued, actions: nextActions, colors: nextColors, selected: old.selected.filter(item => item !== box) };
     });
     setDraft(undefined);
   }
@@ -55,28 +58,46 @@ export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: 
     setReferences(old => {
       const nextQueued = new Map(old.queued);
       const nextActions = new Map(old.actions);
+      const nextColors = new Map(old.colors);
       if (!nextQueued.has(box)) nextQueued.set(box, box);
       if (nextActions.get(box) === action) {
         nextActions.delete(box);
       } else {
         nextActions.set(box, action);
+        nextColors.delete(box);
         nextQueued.set(box, box);
       }
-      return { ...old, queued: nextQueued, actions: nextActions };
+      return { ...old, queued: nextQueued, actions: nextActions, colors: nextColors };
+    });
+    setDraft(undefined);
+  }
+  function setColor(box: Box, color?: string) {
+    setReferences(old => {
+      const nextQueued = new Map(old.queued);
+      const nextActions = new Map(old.actions);
+      const nextColors = new Map(old.colors);
+      if (!nextQueued.has(box)) nextQueued.set(box, box);
+      if (color) {
+        nextColors.set(box, color);
+        nextActions.delete(box);
+      } else {
+        nextColors.delete(box);
+      }
+      return { ...old, queued: nextQueued, actions: nextActions, colors: nextColors };
     });
     setDraft(undefined);
   }
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const ready = !scanning && !busy && !draft && (!!text.trim() || moves.size > 0 || actions.size > 0);
+  const ready = !scanning && !busy && !draft && (!!text.trim() || moves.size > 0 || actions.size > 0 || colors.size > 0);
   const canToggleAction = !scanning && !busy && !draft;
   async function submit() {
     if (sending.current || !ready) return;
     sending.current = true; setBusy(true);
     try {
-      await apply(elementEdits(queued, actions), text.trim());
+      await apply(elementEdits(queued, actions, colors), text.trim());
       setText('');
-      setDraft(undefined); setReferences({ queued: new Map(), actions: new Map(), selected: [] });
+      setDraft(undefined); setReferences({ queued: new Map(), actions: new Map(), colors: new Map(), selected: [] });
     } finally { sending.current = false; setBusy(false); }
   }
   const pulseStart = useRef<CSSNumberish | null>(null);
@@ -209,11 +230,12 @@ export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: 
     <NodeToolbar nodeId={nodeId} position={Position.Bottom} align="center" offset={20} isVisible
       className="element-edit-footer" style={{ zIndex: 12 }}>
       <ElementEditPrompt text={text} setText={setText} busy={busy} scanning={scanning} ready={ready} canToggleAction={canToggleAction}
-        references={[...queued.keys()].map((box,index)=>({ id:boxes.indexOf(box), moving:moves.has(box), action:actions.get(box),
+        references={[...queued.keys()].map((box,index)=>({ id:boxes.indexOf(box), moving:moves.has(box), action:actions.get(box), color:colors.get(box),
           label:queued.size > 1 ? (index+1)+' · '+box.label : box.label,
           reopen:()=>setReferences(old => old.selected.includes(box) ? old : { ...old, selected: [box] }),
           remove:()=>discard(box),
-          setAction:action=>{ toggleAction(box, action); } }))}
+          setAction:action=>{ toggleAction(box, action); },
+          setColor:color=>{ setColor(box, color); } }))}
         submit={()=>{ void submit().catch(()=>{}); }} />
     </NodeToolbar>
     {active && <span className="element-hover-label">{active.label}</span>}

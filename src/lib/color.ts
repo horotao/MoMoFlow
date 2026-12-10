@@ -46,6 +46,12 @@ export function formatHex({ r, g, b, a }: Rgba): string {
   return alphaByte === 255 ? base : `${base}${byteHex(alphaByte)}`;
 }
 
+export function normalizeOpaqueHex(input: string): string | null {
+  const parsed = parseHex(input);
+  if (!parsed) return null;
+  return formatHex({ ...parsed, a: 1 }).toUpperCase();
+}
+
 export function hsvaToRgba({ h, s, v, a }: Hsva): Rgba {
   const hue = ((h % 360) + 360) % 360;
   const sat = clamp(s, 0, 100) / 100;

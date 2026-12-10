@@ -35,27 +35,28 @@ export function selectBox(current: Box[], hit: Box, multiple: boolean): Box[] {
 }
 
 export function selectReferences(
-  current: { queued: Map<Box, Box>; selected: Box[]; actions?: Map<Box, ElementQuickAction> }, hit: Box, multiple: boolean,
+  current: { queued: Map<Box, Box>; selected: Box[]; actions?: Map<Box, ElementQuickAction>; colors?: Map<Box, string> }, hit: Box, multiple: boolean,
 ) {
   const actions = new Map(current.actions ?? []);
+  const colors = new Map(current.colors ?? []);
   // Restore hidden reference frames for Ctrl toggles, including after a click outside.
   const visible = new Set(current.selected);
   if (multiple) {
     for (const [source, target] of current.queued) {
-      if (source === target && !actions.has(source)) visible.add(source);
+      if (source === target && !actions.has(source) && !colors.has(source)) visible.add(source);
     }
   }
   const selected = selectBox([...visible], hit, multiple);
   const referenced = multiple ? selected : [hit];
   const queued = new Map(current.queued);
-  // Switching references must not discard a committed move or quick action.
+  // Switching references must not discard a committed move, quick action, or recolor.
   for (const [source, target] of queued) {
-    if (source === target && !actions.has(source) && !referenced.includes(source)) queued.delete(source);
+    if (source === target && !actions.has(source) && !colors.has(source) && !referenced.includes(source)) queued.delete(source);
   }
   for (const box of referenced) {
     if (!queued.has(box)) queued.set(box, box);
   }
-  return { queued, selected, actions };
+  return { queued, selected, actions, colors };
 }
 
 export function transform(b: Box, dx: number, dy: number, corner?: Corner): Box {
@@ -78,19 +79,23 @@ export function transform(b: Box, dx: number, dy: number, corner?: Corner): Box 
 export function elementEdits(
   references: ReadonlyMap<Box, Box>,
   actions?: ReadonlyMap<Box, ElementQuickAction>,
+  colors?: ReadonlyMap<Box, string>,
 ): Edit[] {
   return Array.from(references, ([source, target]) => {
     const action = actions?.get(source);
     if (action) return { label: source.label, source: coords(source), action };
+    const color = colors?.get(source);
     return {
       label: source.label, source: coords(source),
       ...(source === target ? {} : { target: coords(target) }),
+      ...(color ? { color } : {}),
     };
   });
 }
 
 export function editPrompt(edits: Edit[]) {
   const moving = edits.some(edit => edit.target);
+  const recoloring = edits.some(edit => edit.color);
   const removing = edits.some(edit => edit.action === 'remove');
   const extracting = edits.some(edit => edit.action === 'extract');
   return [
@@ -98,6 +103,7 @@ export function editPrompt(edits: Edit[]) {
     'Image 2 is a location guide only. Each pink SOURCE identifies an existing referenced object. Numbers correspond to the list order. Apply the requested changes to the referenced objects. Never render the guide markings or labels.',
     'For entries without a target or action, preserve position and size unless the user explicitly requests otherwise.',
     ...(moving ? ['For entries with a target, move and uniformly resize the same object into the matching green TARGET, applying any requested appearance changes. Restore the vacated background naturally. Do not duplicate the object.'] : []),
+    ...(recoloring ? ['For entries with a color (hex code like #RRGGBB), recolor the marked object to match that exact hexadecimal color while preserving its original material, texture, folds, shading, highlights, and scene lighting.'] : []),
     ...(removing ? ['For entries with action "remove", completely remove the marked object along with its cast shadows and reflections, and seamlessly reconstruct the occluded background to match surrounding textures, lighting, and perspective.'] : []),
     ...(extracting ? ['For entries with action "extract", isolate and extract only the marked object(s) onto a completely transparent background with true alpha transparency (no checkerboard pattern, no solid color fill, no backdrop, and no cast shadows), preserving exact appearance, fine edges, and lighting.'] : []),
     'Coordinates are [top, left, bottom, right], integers normalized from 0 to 1000 independently along the original image height and width. Object edits:',
@@ -129,8 +135,9 @@ export function buildElementEditNodeData(
 ): SunburstNode['data'] {
   const allExtract = edits.length > 0 && edits.every(edit => edit.action === 'extract');
   const allRemove = edits.length > 0 && edits.every(edit => edit.action === 'remove');
+  const allRecolor = edits.length > 0 && edits.every(edit => Boolean(edit.color) && !edit.target && !edit.action);
   const hasExtract = edits.some(edit => edit.action === 'extract');
-  const suffix = allExtract ? '提取' : allRemove ? '移除' : '改图';
+  const suffix = allExtract ? '提取' : allRemove ? '移除' : allRecolor ? '改色' : '改图';
   const basePrompt = allExtract
     ? elementActionPrompt('extract', edits)
     : allRemove

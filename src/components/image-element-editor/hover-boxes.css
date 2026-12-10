@@ -87,7 +87,7 @@
 @media (prefers-reduced-motion:reduce) {
   .trail-sweep, .box-transform i { animation:none; }
   .trail-sweep { opacity:0; }
-  .element-edit-submit, .element-move-ref .element-move-ref-menu, .element-move-ref .element-move-ref-menu svg, .element-edit-ref-menu-item, .element-edit-ref-menu-chevron { transition: none; }
+  .element-edit-submit, .element-edit-color-confirm, .element-edit-color-clear, .element-move-ref .element-move-ref-color, .element-move-ref .element-move-ref-menu, .element-move-ref .element-move-ref-menu svg, .element-edit-ref-menu-item, .element-edit-ref-menu-chevron { transition: none; }
   .element-edit-ref-menu { animation: none !important; }
 }
 .element-edit-footer { pointer-events: none; }
@@ -217,7 +217,8 @@
   text-align: start;
 }
 .element-move-ref svg { flex: none; }
-.element-edit-footer .element-move-ref button:hover:enabled { background: transparent; }
+.element-edit-footer .element-move-ref button:hover:enabled,
+.element-edit-footer .element-move-ref button:active:enabled { background: transparent; filter: none; }
 .element-edit-footer .element-move-ref .element-move-ref-menu {
   flex: none;
   min-height: 18px;
@@ -225,20 +226,59 @@
   width: 18px;
   padding: 0;
   border-radius: var(--radius-full);
+  background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
-  transition: background-color 150ms cubic-bezier(.22, 1, .36, 1), color 150ms cubic-bezier(.22, 1, .36, 1);
+  transition: color 150ms cubic-bezier(.22, 1, .36, 1);
 }
 .element-edit-footer .element-move-ref .element-move-ref-menu svg {
   transition: transform 150ms cubic-bezier(.22, 1, .36, 1), color 150ms cubic-bezier(.22, 1, .36, 1);
 }
 .element-edit-footer .element-move-ref .element-move-ref-menu:hover:enabled,
+.element-edit-footer .element-move-ref .element-move-ref-menu:active:enabled,
 .element-edit-footer .element-move-ref .element-move-ref-menu[data-state='open'] {
-  background: var(--surface-hover);
+  background: transparent;
   color: var(--foreground);
 }
 .element-edit-footer .element-move-ref .element-move-ref-menu[data-state='open'] svg {
   transform: rotate(180deg);
+}
+.element-edit-footer .element-move-ref .element-move-ref-color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: auto;
+  min-height: 18px;
+  height: 18px;
+  padding: 0 5px 0 4px;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(.22, 1, .36, 1);
+}
+.element-edit-footer .element-move-ref .element-move-ref-color:hover:enabled,
+.element-edit-footer .element-move-ref .element-move-ref-color[data-state='open'] {
+  background: var(--surface-hover);
+}
+.element-move-ref-color-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--stroke-strong);
+}
+.element-move-ref-color-hex {
+  flex: none;
+  font-family: var(--font-mono-ui);
+  font-size: var(--type-micro-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .element-edit-editor .element-edit-placeholder.image-node-suggestion {
@@ -265,6 +305,83 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
+}
+.element-edit-color-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--stroke-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(.22, 1, .36, 1), border-color 120ms cubic-bezier(.22, 1, .36, 1), color 120ms cubic-bezier(.22, 1, .36, 1);
+}
+.element-edit-color-clear:hover:enabled {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.element-edit-color-clear:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 2px;
+}
+.element-edit-color-clear:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.element-edit-color-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 6px;
+  width: 100%;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: filter 120ms cubic-bezier(.22, 1, .36, 1);
+}
+.element-edit-color-confirm:hover:enabled {
+  filter: brightness(.92);
+}
+.element-edit-color-confirm:active:enabled {
+  filter: brightness(.85);
+}
+.element-edit-color-confirm:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 2px;
+}
+.element-edit-color-confirm:disabled {
+  background: var(--accent);
+  color: var(--foreground-subtle);
+  cursor: default;
+}
+.element-edit-color-confirm-hex {
+  font-family: var(--font-mono-ui);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 .element-edit-footer .image-inpaint-prompt .element-edit-submit {
   display: inline-flex;
@@ -361,14 +478,24 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 180px;
+  max-width: 240px;
   padding: 0 3px 0 4px;
 }
-.element-edit-ref-menu-label span {
+.element-edit-ref-menu-label > span:not(.element-edit-ref-menu-badge) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: start;
+}
+.element-edit-ref-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  height: 18px;
+  padding: 0 5px 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
 }
 .element-edit-ref-menu-label svg { flex: none; }
 .element-edit-ref-menu-chevron {
@@ -378,16 +505,17 @@
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--surface-hover);
-  color: var(--foreground);
-  transition: background-color 150ms cubic-bezier(.22, 1, .36, 1);
+  background: transparent;
+  color: var(--muted-foreground);
+  transition: color 150ms cubic-bezier(.22, 1, .36, 1);
 }
 .element-edit-ref-menu-chevron svg {
   transform: rotate(180deg);
 }
-.element-edit-ref-menu-header:hover .element-edit-ref-menu-chevron {
-  background: var(--border-strong);
+.element-edit-ref-menu-header:hover .element-edit-ref-menu-chevron,
+.element-edit-ref-menu-header:active .element-edit-ref-menu-chevron {
+  background: transparent;
+  color: var(--foreground);
 }
 .element-edit-ref-menu-header:focus-visible {
   outline: 1px solid var(--ring);
@@ -438,11 +566,34 @@
 .element-edit-ref-menu-check {
   margin-left: auto;
 }
-.element-edit-ref-menu-item:not(:disabled):is(:hover, :focus-visible) {
+.element-edit-ref-menu-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--stroke-strong);
+}
+.element-edit-ref-menu-hex {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono-ui);
+  font-size: var(--type-micro-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.element-edit-ref-menu-arrow {
+  margin-left: auto;
+}
+.element-edit-ref-menu-hex + .element-edit-ref-menu-arrow {
+  margin-left: 2px;
+}
+.element-edit-ref-menu-item:not(:disabled):is(:hover, :focus-visible, [data-state='open']) {
   background: var(--surface-hover);
   color: var(--foreground);
 }
-.element-edit-ref-menu-item:not(:disabled):is(:hover, :focus-visible) svg {
+.element-edit-ref-menu-item:not(:disabled):is(:hover, :focus-visible, [data-state='open']) svg,
+.element-edit-ref-menu-item:not(:disabled):is(:hover, :focus-visible, [data-state='open']) .element-edit-ref-menu-hex {
   color: var(--foreground);
 }
 .element-edit-ref-menu-item:disabled {
