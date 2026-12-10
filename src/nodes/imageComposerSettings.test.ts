@@ -213,7 +213,7 @@ test('Nano Banana 3 sends the layer prompt and all advanced options through the 
   const prompt = '分别输出背景和透明前景';
   Object.assign(node.data, changeComposerSettings(node.data, {
     selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false }, prompt, ratio: '1:8',
-  }, { resolution: '8K', thinkingLevel: 'high', background: 'transparent' }));
+  }, { channel: 'gemini-nano-banana-3', resolution: '8K', thinkingLevel: 'high', background: 'transparent' }));
   const ratios = composerAspectRatios(node.data);
   assert.equal(ratios.length, 15);
   assert.ok(ratios.every(ratio => imagePromptGenerationAspectRatios.some(value => value === ratio)));
@@ -232,14 +232,14 @@ test('Nano Banana 3 switches routes without changing common options or GPT chann
     selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false }, ratio: '4:1',
   }, { resolution: '4K', thinkingLevel: 'minimal', background: 'auto' }));
   const body = () => buildNanoBananaRequest(prepareModel({ nodes: [node], edges: [] }, node.id)[0].nanoBananaRequest!).body;
-  const standard = body();
-  assert.equal(standard.model, 'gemini-nano-banana-3');
-  Object.assign(node.data, changeComposerSettings(node.data, {}, { channel: 'nano-banana-3-ext' }));
+  const defaultRequest = body();
   assert.deepEqual(body(), { model: 'nano-banana-3-ext', prompt: 'Draw a green leaf', aspect_ratio: '4:1',
     resolution: '4K', thinking_level: 'minimal', background: 'auto', output_format: 'png' });
   assert.equal(node.data.provider, 'openai');
   Object.assign(node.data, changeComposerSettings(node.data, {}, { channel: 'gemini-nano-banana-3' }));
-  assert.deepEqual(body(), standard);
+  assert.equal(body().model, 'gemini-nano-banana-3');
+  Object.assign(node.data, changeComposerSettings(node.data, {}, { channel: 'nano-banana-3-ext' }));
+  assert.deepEqual(body(), defaultRequest);
 });
 
 test('Nano Banana 3 EXT keeps element guide coordinates when preparing a canvas edit', () => {

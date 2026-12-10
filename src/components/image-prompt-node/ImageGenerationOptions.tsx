@@ -15,7 +15,7 @@ import { changeComposerChannel, changeComposerSettings, composerAspectRatio, com
 import { isApimartExt, imageQualities, imageQualityLabels, sunburstChannels, sunburstChannelLabels, type SunburstChannel } from '../../nodes/sunburst';
 import { seedreamChoices } from '../../nodes/seedream';
 import { klingImageModel, klingImageModes, klingImageResolutions } from '../../nodes/klingImage';
-import { nanoBanana3Choices, nanoBanana3ExtModel, nanoBanana3Model } from '../../nodes/nanoBanana.ts';
+import { nanoBanana3Choices, nanoBanana3ExtModel } from '../../nodes/nanoBanana.ts';
 import { imagePromptGenerationAspectRatios } from './imagePromptAspectRatios';
 import { defaultPinnedImageModelIds, gptImageVariants, gptImage25Channels, imagePromptModels, inpaintModels, type ImagePromptModelId } from './imagePromptModels';
 import { ImagePromptModelBrand, ImagePromptModelMenu } from './ImagePromptModelMenu';
@@ -115,7 +115,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
         id={`${id}-models`} anchor={trigger} selection={selection}
         pinned={pinned} onPinnedChange={setPinned} onClose={closeModel}
         onChange={selection => edit(changeComposerSettings(data, { selection }))} />}
-      {nano3 && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={settings.channel ?? nanoBanana3Model}
+      {nano3 && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={settings.channel ?? nanoBanana3ExtModel}
         choices={nanoBanana3Choices.channel} labels={['APIMart 标准', 'APIMart EXT']} disabled={locked}
         onChange={value => setSetting('channel', value)} /></div>}
       {!inpaintOnly && gptImageVariants[modelId] && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={channel}

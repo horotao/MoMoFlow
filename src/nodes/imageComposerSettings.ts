@@ -2,7 +2,7 @@ import { midjourneyModel, midjourneyRatios } from './midjourney.ts';
 import { grokImageModel, grokImageRatios } from './grokImage.ts';
 import { isApimartStandard, isApimartExt, imageSizes, imageSizeLabels, sunburstPresetSize, sunburstSizePreset, sunburstProviderSettings, apimartAspectRatios, apimartStandardAspectRatios, migrateSunburstProvider, type SunburstChannel, type SunburstProvider, type SunburstResolution } from './sunburst.ts';
 import { defaultSeedreamSettings, seedreamChoices } from './seedream.ts';
-import { nanoBanana3Choices, nanoBanana3Model, defaultNanoBananaSettings, nanoBananaAspectRatios, nanoBananaProAspectRatios, nanoBananaProModel } from './nanoBanana.ts';
+import { nanoBanana3Choices, nanoBanana3ExtModel, defaultNanoBananaSettings, nanoBananaAspectRatios, nanoBananaProAspectRatios, nanoBananaProModel } from './nanoBanana.ts';
 import { defaultKlingImageSettings, klingImageModel, klingImageQuantityRange, klingImageRatios } from './klingImage.ts';
 import { defaultImagePromptModelSelection, gptImageVariants, gptImage25Channel, restoreImagePromptModelSelection, type ImagePromptModelId } from '../components/image-prompt-node/imagePromptModels.ts';
 import type { ImageComposerData, SunburstNode, ImageGeneratorNode, NanoBananaNode, SeedreamNode } from './types';
@@ -75,7 +75,7 @@ export function composerSettings(data: SunburstNode['data']): {
   const saved = savedComposerModelSettings(data.composer?.modelSettings, model);
   if (model === 'seedream-5-5') return { ...defaultSeedreamSettings, resolution: '2K', ...saved };
   if (model === 'nano-banana-3') return { resolution: '1K', thinkingLevel: 'medium', background: 'auto', ...saved,
-    channel: nanoBanana3Choices.channel.find(value => value === saved?.channel) ?? nanoBanana3Model,
+    channel: nanoBanana3Choices.channel.find(value => value === saved?.channel) ?? nanoBanana3ExtModel,
     outputFormat: saved?.background === 'opaque' ? 'jpeg' : 'png' };
   if (model.startsWith('nano-banana')) return { ...defaultNanoBananaSettings, resolution: '1K', ...saved };
   return { quality: data.quality, background: data.background, outputFormat: data.outputFormat,

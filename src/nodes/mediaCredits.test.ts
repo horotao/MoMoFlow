@@ -37,9 +37,9 @@ test('Nano Banana 3 Gold estimates cover all tiers, inputs, batches and other se
     composer: { quantity: 1, prompt: '', ratio: 'auto',
       selection: { modelIds: ['nano-banana-3'], multiple: false, autoSelect: false } } };
   const composer = data.composer!;
-  assert.equal(creditLabel(imageComposerCredits(data, [''], 0)!), '0.2688 积分');
+  assert.equal(creditLabel(imageComposerCredits(data, [''], 0)!), '0.12 积分');
   for (const [resolution, credits] of Object.entries({ '1K': 0.2688, '2K': 0.4032, '4K': 0.9072, '8K': 2.7216 })) {
-    composer.modelSettings = { 'nano-banana-3': { resolution } };
+    composer.modelSettings = { 'nano-banana-3': { channel: 'gemini-nano-banana-3', resolution } };
     assert.equal(imageComposerCredits(data, [''], 0), credits);
   }
   composer.quantity = 2;
