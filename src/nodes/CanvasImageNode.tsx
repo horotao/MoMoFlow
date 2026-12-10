@@ -22,8 +22,7 @@ import { useModelTasks } from '../components/useModelTasks';
 import { imageTaskRequest, isActiveTask, type PreviewTask } from './taskQueue';
 import { downloadAsset } from './fileMedia';
 import { savedImagePrompt } from './generationRecord';
-import { imageInputHandles, isImageInputHandle } from './connectionRules';
-import { grokImageMaxReferences, grokImageModel } from './grokImage';
+import { imageInputHandles, imageInputLimit, isImageInputHandle } from './connectionRules';
 import { imageRunEstimates } from '../components/image-prompt-node/imagePromptModels';
 import { changeComposerSettings, composerAspectRatio, composerAspectRatios, composerModelSelection, composerQuantityRange } from './imageComposerSettings';
 import { canvasImageSize, hasImageDimensions } from './canvasImageGeometry';
@@ -153,7 +152,8 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   });
   const occupied = new Set(references.map(edge => edge.targetHandle));
 
-  const available = inpaintInput ? undefined : imageInputHandles.find(handle => !occupied.has(handle));
+  const limit = inpaintInput ? 1 : imageInputLimit(composer.selection?.modelIds);
+  const available = inpaintInput || references.length >= limit ? undefined : imageInputHandles.find(handle => !occupied.has(handle));
   // The last result takes over the pending thumbnail when one task produces several images.
   const lastResultByTask = new Map<string, string>();
   for (const asset of results) if (asset.generation?.taskId) lastResultByTask.set(asset.generation.taskId, asset.id);
@@ -290,7 +290,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         });
       }}
       imageInputCount={inpaintInput ? 1 : references.length}
-      imageInputLimit={inpaintInput ? 1 : controls.modelSelection.modelIds.includes(grokImageModel) ? grokImageMaxReferences : undefined}
+      imageInputLimit={limit}
       references={inpaintInput ? [{ id: inpaintInput.image.id, kind: 'image', name: inpaintInput.image.name, url: inpaintInput.image.url }]
         : textInputReferences(incoming, sourceNodes).map(input => ({ ...input, onLoad: rememberSize(inputs.find(item => item.id === input.id)?.asset) }))}
       textInput={!inpaintInput && <button type="button" className="image-node-input" data-connection-port="text" data-connected={Boolean(promptEdge) || undefined} aria-label="Prompt input" disabled={data.locked}>

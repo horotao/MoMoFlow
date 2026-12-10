@@ -1,7 +1,7 @@
 import { WandSparkles } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { createLibraryNode } from '../libraryCatalog';
-import { defaultImagePromptModelSelection } from '../image-prompt-node/imagePromptModels';
+import { nanoBanana3ExtModel } from '../../nodes/nanoBanana';
 import { useReactFlow } from '@xyflow/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { BackgroundRemovalScan } from '../image-prompt-node/BackgroundRemovalScan';
@@ -102,8 +102,12 @@ export function ImageElementEditorProvider({ children }: { children: ReactNode }
     const next = createLibraryNode('image', { x: x+(size.width-canvasImageBaseSize)/2, y });
     const prompt = [edits.length ? editPrompt(edits) : 'Edit the original photograph according to the user request.',
       instruction && 'Additional user instruction: '+instruction].filter(Boolean).join('\n');
-    next.data = { ...defaultSunburstSettings, imageInputs:16, provider:'openai', variant:'Sunburst',
-      elementEdits:edits, label:asset.name+' · 改图', composer:{prompt, quantity:1, ratio:'auto', selection:defaultImagePromptModelSelection} };
+    next.data = { ...defaultSunburstSettings, imageInputs:16, provider:'apimart', variant:'Sunburst',
+      elementEdits:edits, label:asset.name+' · 改图', composer: {
+        prompt, quantity: 1, ratio: 'auto',
+        selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false },
+        modelSettings: { 'nano-banana-3': { channel: nanoBanana3ExtModel } },
+      } };
     flushSync(()=>{
       flow.setNodes(nodes=>[...nodes.map(n=>n.selected ? {...n,selected:false} : n),next]);
       flow.setEdges(edges=>[...edges,{id:crypto.randomUUID(),source:nodeId,sourceHandle:'result',target:next.id,targetHandle:'image-0'}]);

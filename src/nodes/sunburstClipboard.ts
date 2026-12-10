@@ -1,3 +1,4 @@
+import { nanoBanana3Choices } from './nanoBanana.ts';
 import { readColorTags } from './colorTags.ts';
 import { isFileAsset } from './fileCollection.ts';
 import { restoreFileAnnotations } from './interactiveEdit.ts';
@@ -8,13 +9,17 @@ import type { ImageComposerData, SunburstNode } from './types';
 
 function restoreComposer(value: unknown): ImageComposerData | undefined {
   if (!value || typeof value !== 'object') return;
-  const { prompt, quantity, ratio, selection } = value as Partial<ImageComposerData>;
+  const { prompt, quantity, ratio, selection, modelSettings } = value as Partial<ImageComposerData>;
   if (typeof prompt !== 'string' || typeof quantity !== 'number' || !Number.isInteger(quantity)
     || quantity < 1 || quantity > 20 || typeof ratio !== 'string'
     || !imagePromptAspectRatioGroups.some(group => group.values.some(value => value === ratio))) return;
   if (selection && (!Array.isArray(selection.modelIds) || !selection.modelIds.every(id => imagePromptModels.some(model => model.id === id))
     || typeof selection.autoSelect !== 'boolean' || typeof selection.multiple !== 'boolean')) return;
-  return { prompt, quantity, ratio, selection };
+  const saved = modelSettings?.['nano-banana-3'];
+  if (!saved || typeof saved !== 'object') return { prompt, quantity, ratio, selection };
+  const settings = Object.fromEntries(Object.entries(nanoBanana3Choices)
+    .filter(([key, choices]) => choices.some(value => value === saved[key])).map(([key]) => [key, saved[key]]));
+  return { prompt, quantity, ratio, selection, modelSettings: { 'nano-banana-3': settings } };
 }
 
 export function restoreSunburstData(value: unknown): SunburstNode['data'] | undefined {

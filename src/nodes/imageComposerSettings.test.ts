@@ -1,3 +1,4 @@
+import { buildNanoBananaRequest } from '../../server/nanoBanana.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { changeComposerChannel, changeComposerSettings, composerAspectRatios, composerChannel, composerSettings } from './imageComposerSettings.ts';
@@ -205,4 +206,56 @@ test('GPT Image 2.5 menu versions preserve channel and parameters through switch
     const request = prepareModel({ nodes: [node], edges: [] }, node.id)[0].imageRequest!;
     assert.equal(buildApimartRequest(request).body.model, channel.endsWith('ext') ? 'gpt-image-2.6-ext' : 'gpt-image-2.6-flare');
   }
+});
+
+test('Nano Banana 3 sends the layer prompt and all advanced options through the workflow', () => {
+  const node = image();
+  const prompt = '分别输出背景和透明前景';
+  Object.assign(node.data, changeComposerSettings(node.data, {
+    selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false }, prompt, ratio: '1:8',
+  }, { resolution: '8K', thinkingLevel: 'high', background: 'transparent' }));
+  const ratios = composerAspectRatios(node.data);
+  assert.equal(ratios.length, 15);
+  assert.ok(ratios.every(ratio => imagePromptGenerationAspectRatios.some(value => value === ratio)));
+  const request = prepareModel({ nodes: [node], edges: [] }, node.id)[0].nanoBananaRequest!;
+  assert.deepEqual(buildNanoBananaRequest(request).body, {
+    model: 'gemini-nano-banana-3', prompt, size: '1:8', resolution: '8K', thinking_level: 'high', background: 'transparent', n: 1,
+  });
+  for (const patch of [{ thinkingLevel: 'low' }, { background: 'white' }, { model: 'gemini-nano-banana-2.1' }]) {
+    assert.throws(() => buildNanoBananaRequest({ ...request, ...patch }));
+  }
+});
+
+test('Nano Banana 3 switches routes without changing common options or GPT channel', () => {
+  const node = image();
+  Object.assign(node.data, changeComposerSettings(node.data, {
+    selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false }, ratio: '4:1',
+  }, { resolution: '4K', thinkingLevel: 'minimal', background: 'auto' }));
+  const body = () => buildNanoBananaRequest(prepareModel({ nodes: [node], edges: [] }, node.id)[0].nanoBananaRequest!).body;
+  const standard = body();
+  assert.equal(standard.model, 'gemini-nano-banana-3');
+  Object.assign(node.data, changeComposerSettings(node.data, {}, { channel: 'nano-banana-3-ext' }));
+  assert.deepEqual(body(), { model: 'nano-banana-3-ext', prompt: 'Draw a green leaf', aspect_ratio: '4:1',
+    resolution: '4K', thinking_level: 'minimal', background: 'auto', output_format: 'png' });
+  assert.equal(node.data.provider, 'openai');
+  Object.assign(node.data, changeComposerSettings(node.data, {}, { channel: 'gemini-nano-banana-3' }));
+  assert.deepEqual(body(), standard);
+});
+
+test('Nano Banana 3 EXT keeps element guide coordinates when preparing a canvas edit', () => {
+  const node = image();
+  const source = image();
+  source.id = 'original';
+  source.data.results = [{ id: 'photo', name: 'photo.png', kind: 'image', url: 'blob:original', width: 1024, height: 1024 }];
+  node.data.elementEdits = [{ label: 'Monkey', source: [206,305,903,650], target: [441,92,895,316] }];
+  node.data.composer = {
+    prompt: 'Move the monkey', quantity: 1, ratio: 'auto',
+    selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false },
+    modelSettings: { 'nano-banana-3': { channel: 'nano-banana-3-ext' } },
+  };
+  const edge = { id: 'reference', source: source.id, sourceHandle: 'result', target: node.id, targetHandle: 'image-0' };
+  const [task] = prepareModel({ nodes: [source, node], edges: [edge] }, node.id);
+  assert.equal(task.nanoBananaRequest?.model, 'nano-banana-3-ext');
+  assert.deepEqual(task.nanoBananaRequest?.images, ['blob:original']);
+  assert.deepEqual(task.nanoBananaRequest?.elementEdits, node.data.elementEdits);
 });

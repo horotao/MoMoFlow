@@ -28,10 +28,12 @@ export function prepareNanoBananaRun(nodes: AppNode[], edges: Edge[], ids: strin
           if (!assets.length) throw new Error('连接的 Image 尚无图片，上游未提供可用输出。');
           return assets.map(asset => asset.url);
         });
-      if (images.length > nanoBananaMaxImages) throw new Error(`最多支持 ${nanoBananaMaxImages} 张参考图片。`);
+      const { elementEdits } = node.data;
+      if (elementEdits && !images.length) throw new Error('请连接需要编辑的原图。');
+      if (images.length + (elementEdits?.length ? 1 : 0) > nanoBananaMaxImages) throw new Error(`最多支持 ${nanoBananaMaxImages} 张参考图片。`);
       for (let index = 0; index < runs; index++) tasks.push({
         id: crypto.randomUUID(), batchId, createdAt, nodeId: id, model: node.data.model ?? nanoBananaModel,
-        nanoBananaRequest: { ...settings, ...(node.data.model ? { model: node.data.model } : {}), prompt, images: [...images] }, progress: 0, state: 'Queued', started: 0,
+        nanoBananaRequest: { ...settings, ...(elementEdits && { elementEdits }), ...(node.data.model ? { model: node.data.model } : {}), prompt, images: [...images] }, progress: 0, state: 'Queued', started: 0,
       });
     }
     return { tasks };

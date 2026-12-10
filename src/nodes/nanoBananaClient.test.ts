@@ -82,11 +82,13 @@ function outputFixture(context: TestContext, format: string, onExport?: () => Bl
       return Response.json({ taskId: 'task_banana' });
     }
     if (url === '/api/apimart/task') {
-      assert.deepEqual(JSON.parse(String(init.body)), { taskId: 'task_banana', outputFormat });
+      const layered = ['gemini-nano-banana-3', 'nano-banana-3-ext'].includes(submittedModel ?? '');
+      assert.deepEqual(JSON.parse(String(init.body)), { taskId: 'task_banana', outputFormat, ...(layered ? { allImages: true } : {}) });
       if (++polls === 1) return Response.json({ status: 'processing', taskId: 'task_banana' });
+      if (layered) return Response.json({ status: 'completed', imageUrls: ['https://cdn.example/result', 'https://cdn.example/foreground'] });
       return Response.json({ status: 'completed', taskId: 'task_banana', imageUrl: 'https://cdn.example/result', format: outputFormat });
     }
-    assert.equal(url, 'https://cdn.example/result');
+    assert.equal(url, downloads ? 'https://cdn.example/foreground' : 'https://cdn.example/result');
     downloads++;
     assert.equal(new Headers(init.headers).has('Authorization'), false);
     assert.equal(init.credentials, 'omit');
@@ -105,7 +107,7 @@ function outputFixture(context: TestContext, format: string, onExport?: () => Bl
     context.mock.timers.tick(4000);
     await handled;
     assert.equal(polls, 2);
-    assert.equal(downloads, 1);
+    assert.equal(downloads, ['gemini-nano-banana-3', 'nano-banana-3-ext'].includes(submittedModel ?? '') ? 2 : 1);
     return pending;
   };
   return { run, created, decoded, submittedModel: () => submittedModel, closed: () => closed, exports: () => exports, submissions: () => submissions };
@@ -147,3 +149,11 @@ for (const result of [null, new Blob(['fallback'], { type: 'image/png' })]) {
     assert.equal(f.closed(), 1); assert.equal(f.created.length, 0); assert.equal(f.submissions(), 1);
   });
 }
+
+for (const model of ['gemini-nano-banana-3', 'nano-banana-3-ext'] as const) test(model + ' keeps every original layer from one submission', async context => {
+  const f = outputFixture(context, 'png');
+  const assets = await f.run({ ...request, model, imageSize: '8K', background: 'transparent' });
+  assert.deepEqual(assets.map(asset => asset.url), ['blob:banana-1', 'blob:banana-2']);
+  assert.equal(f.exports(), 0);
+  assert.equal(f.submissions(), 1);
+});

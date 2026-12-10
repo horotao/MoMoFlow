@@ -2,7 +2,7 @@ import { imagePromptGenerationAspectRatios } from '../components/image-prompt-no
 
 export const midjourneyModel = 'midjourney';
 export const midjourneyVersions = ['8.2', '8.1', '7'] as const;
-export const midjourneyRatios = imagePromptGenerationAspectRatios.filter(value => value !== 'auto');
+export const midjourneyRatios = imagePromptGenerationAspectRatios.filter(value => !['auto', '8:1', '4:1', '1:4', '1:8'].includes(value));
 export const midjourneyRanges = [
   { key: 'stylize', label: '风格化强度', min: 0, max: 1000, step: 1, initial: 100 },
   { key: 'chaos', label: '混乱度', min: 0, max: 100, step: 1, initial: 0 },

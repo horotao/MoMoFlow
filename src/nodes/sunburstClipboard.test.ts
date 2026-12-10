@@ -103,3 +103,12 @@ test('Flare variant survives clipboard restoration and invalid variants are reje
   assert.equal(data?.variant, 'Flare');
   assert.throws(() => restoreSunburstData({ ...original.data, variant: 'unknown' }), /模型版本/);
 });
+
+test('legacy clipboard preserves the selected Nano Banana 3 route and shared options', () => {
+  const settings = { channel: 'nano-banana-3-ext', resolution: '4K', thinkingLevel: 'high', background: 'transparent' };
+  const data = clipboardRoundTrip({ ...original, data: { ...original.data, composer: {
+    prompt: 'layers', quantity: 1, ratio: '1:8', selection: { modelIds: ['nano-banana-3'], multiple: false, autoSelect: false },
+    modelSettings: { 'nano-banana-3': { ...settings, extra: 'ignored' } },
+  } } });
+  assert.deepEqual(data?.composer?.modelSettings?.['nano-banana-3'], settings);
+});

@@ -1,6 +1,8 @@
 import { isActionResultWire } from './actionNode/shared/result.ts';
 import { actionInputs, isTextActionType, isActionType, isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
+import { nanoBananaMaxImages } from './nanoBanana.ts';
+import { grokImageMaxReferences, grokImageModel } from './grokImage.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
 import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
@@ -9,6 +11,12 @@ import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode
 
 export const imageInputHandles = Array.from({ length: 16 }, (_, index) => `image-${index}`);
 export const isImageInputHandle = (handle?: string | null) => !!handle && imageInputHandles.includes(handle);
+
+export function imageInputLimit(models: readonly string[] = []) {
+  if (models.includes(grokImageModel)) return grokImageMaxReferences;
+  if (models.includes('nano-banana-3')) return nanoBananaMaxImages;
+  return imageInputHandles.length;
+}
 
 export function isImageWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
   return connection.sourceHandle === 'result' && isImageInputHandle(connection.targetHandle);
@@ -58,6 +66,12 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   const target = nodes.find(node => node.id === connection.target);
   if (!source || !target || isImportedCanvasImage(target) || isNodeLocked(source) || isNodeLocked(target)) return false;
   if (isCanvasImageNode(target) && target.data.inpaint) return false;
+  if (isCanvasImageNode(target) && isImageInputHandle(connection.targetHandle)) {
+    const limit = imageInputLimit(target.data.composer?.selection?.modelIds);
+    // Count occupied inputs, allowing replacement and gaps left by removed wires.
+    if (edges.filter(edge => edge.target === target.id && isImageInputHandle(edge.targetHandle)
+      && edge.targetHandle !== connection.targetHandle).length >= limit) return false;
+  }
   if (isCanvasBatch(target)) {
     const kind = canvasOutputHandle(source);
     const required = batchKind(target, edges);

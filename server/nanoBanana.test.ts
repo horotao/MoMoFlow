@@ -96,3 +96,12 @@ test('failed reference upload stops generation before submission', async () => {
   assert.equal(result.status, 502);
   assert.equal(calls, 1);
 });
+
+test('EXT enforces its reference limit and keeps transparent output in PNG', () => {
+  const ext = { ...input, model: 'nano-banana-3-ext', background: 'transparent', images: [png] };
+  assert.equal(buildNanoBananaRequest(ext).body.output_format, 'png');
+  assert.equal(buildNanoBananaRequest({ ...ext, background: 'opaque' }).body.output_format, 'jpeg');
+  const images = ['data:image/png;base64,' + Buffer.alloc(10 * 1024 * 1024 + 1).toString('base64')];
+  assert.throws(() => buildNanoBananaRequest({ ...ext, images }), /10 MiB/);
+  assert.equal(buildNanoBananaRequest({ ...ext, images, model: 'gemini-nano-banana-3' }).images.length, 1);
+});

@@ -11,6 +11,7 @@ export const imageRunEstimates: Readonly<Partial<Record<string, number>>> = {
 export const imagePromptModels = [
   { id: 'gpt-image-2-5', name: 'GPT Image 2.5 Sunburst', brand: 'openai', time: '1 分钟', channel: 'APIMart', description: '精细图像创作与编辑，支持 APIMart 标准和 EXT 渠道。' },
   { id: 'gpt-image-2-5-flare', name: 'GPT Image 2.5 Flare', brand: 'openai', time: '30 秒', channel: 'APIMart', description: '快速图像生成与编辑，支持 APIMart 标准和 EXT 渠道。' },
+  { id: 'nano-banana-3', name: 'Nano Banana 3', brand: 'google', time: '耗时不定', channel: 'APIMart', isNew: true, description: '支持 8K、透明背景和最多 14 张参考图。可在提示词中要求分层输出。' },
   { id: 'nano-banana-2-1', name: 'Nano Banana 2.1', brand: 'google', time: '40 秒', description: 'Google 快速图像生成与编辑模型，最高支持 4K。' },
   { id: 'nano-banana-pro', name: 'Nano Banana Pro', brand: 'google', time: '15 秒', description: 'Google 高画质图像模型，最高支持 4K。' },
   { id: 'gpt-image-2-6', name: 'GPT Image 2.6 Sunburst', brand: 'openai', time: '1 分钟', description: 'OpenAI 旗舰图像模型，擅长精细创作。' },

@@ -1,7 +1,7 @@
 import { grokImageModel, grokImageName } from './grokImage.ts';
 import type { FileAsset } from './types';
 import { modelInputSignatureVersion } from './generationRecord.ts';
-import { nanoBananaModel, nanoBananaProModel } from './nanoBanana.ts';
+import { nanoBanana3ExtModel, nanoBanana3Model, nanoBananaModel, nanoBananaProModel } from './nanoBanana.ts';
 import { klingImageModel, klingImageName } from './klingImage.ts';
 
 const formats: Record<string, string> = { png: 'PNG', jpeg: 'JPEG', jpg: 'JPEG', webp: 'WEBP', gif: 'GIF', svg: 'SVG', 'svg+xml': 'SVG', avif: 'AVIF', bmp: 'BMP', tiff: 'TIFF', tif: 'TIFF' };
@@ -13,6 +13,8 @@ const modelNames: Record<string, string> = {
   'gpt-image-2.6-flare': 'GPT Image 2.6 Flare',
   'gpt-image-2.6-ext': 'GPT Image 2.6 EXT',
   [nanoBananaModel]: 'Nano Banana 2.1',
+  [nanoBanana3ExtModel]: 'Nano Banana 3 · APIMart EXT',
+  [nanoBanana3Model]: 'Nano Banana 3',
   [nanoBananaProModel]: 'Nano Banana Pro',
   'seedream-5-5': 'Seedream 5.5',
   midjourney: 'Midjourney',

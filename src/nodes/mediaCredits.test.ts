@@ -31,3 +31,28 @@ test('settlement preserves a zero charge, prefers reported credits and ignores h
   assert.deepEqual(settledTaskCredits({ billing_status: 'held', credits_cost: 4 }), {});
   assert.deepEqual(settledTaskCredits({}), {});
 });
+
+test('Nano Banana 3 Gold estimates cover all tiers, inputs, batches and other selected models', () => {
+  const data: SunburstNode['data'] = { ...defaultSunburstSettings, imageInputs: 14,
+    composer: { quantity: 1, prompt: '', ratio: 'auto',
+      selection: { modelIds: ['nano-banana-3'], multiple: false, autoSelect: false } } };
+  const composer = data.composer!;
+  assert.equal(creditLabel(imageComposerCredits(data, [''], 0)!), '0.2688 积分');
+  for (const [resolution, credits] of Object.entries({ '1K': 0.2688, '2K': 0.4032, '4K': 0.9072, '8K': 2.7216 })) {
+    composer.modelSettings = { 'nano-banana-3': { resolution } };
+    assert.equal(imageComposerCredits(data, [''], 0), credits);
+  }
+  composer.quantity = 2;
+  composer.selection = { modelIds: ['nano-banana-3', 'nano-banana-pro'], multiple: true, autoSelect: false };
+  const total = imageComposerCredits(data, ['猫', 'dog'], 2);
+  assert.equal(creditLabel(total!), creditLabel(4 * (2.7216 + (1 + 2 * 1120) * 12 / 1e6 + 0.2)));
+});
+
+test('Nano Banana 3 EXT charges per output without token surcharges', () => {
+  for (const [resolution, price] of Object.entries({ '1K': 0.12, '2K': 0.14, '4K': 0.18, '8K': 0.2 })) {
+    assert.equal(imageComposerCredits({ ...defaultSunburstSettings, imageInputs: 14, composer: {
+      quantity: 2, prompt: '', ratio: 'auto', selection: { modelIds: ['nano-banana-3'], multiple: false, autoSelect: false },
+      modelSettings: { 'nano-banana-3': { channel: 'nano-banana-3-ext', resolution } },
+    } }, ['猫', 'dog'], 3), 4 * price);
+  }
+});

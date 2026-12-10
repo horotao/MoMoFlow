@@ -2,7 +2,7 @@ import { midjourneyModel, midjourneyRatios } from './midjourney.ts';
 import { grokImageModel, grokImageRatios } from './grokImage.ts';
 import { isApimartStandard, isApimartExt, imageSizes, imageSizeLabels, sunburstPresetSize, sunburstSizePreset, sunburstProviderSettings, apimartAspectRatios, apimartStandardAspectRatios, migrateSunburstProvider, type SunburstChannel, type SunburstProvider, type SunburstResolution } from './sunburst.ts';
 import { defaultSeedreamSettings, seedreamChoices } from './seedream.ts';
-import { defaultNanoBananaSettings, nanoBananaAspectRatios, nanoBananaProAspectRatios, nanoBananaProModel } from './nanoBanana.ts';
+import { nanoBanana3Choices, nanoBanana3Model, defaultNanoBananaSettings, nanoBananaAspectRatios, nanoBananaProAspectRatios, nanoBananaProModel } from './nanoBanana.ts';
 import { defaultKlingImageSettings, klingImageModel, klingImageQuantityRange, klingImageRatios } from './klingImage.ts';
 import { defaultImagePromptModelSelection, gptImageVariants, gptImage25Channel, restoreImagePromptModelSelection, type ImagePromptModelId } from '../components/image-prompt-node/imagePromptModels.ts';
 import type { ImageComposerData, SunburstNode, ImageGeneratorNode, NanoBananaNode, SeedreamNode } from './types';
@@ -33,7 +33,7 @@ export function composerAspectRatios(data: SunburstNode['data']): readonly strin
   if (model === klingImageModel) return klingImageRatios;
   if (model === 'seedream-5-5') return seedreamChoices.size;
   if (model === 'nano-banana-pro') return nanoBananaProAspectRatios;
-  if (model === 'nano-banana-2-1') return nanoBananaAspectRatios;
+  if (model === 'nano-banana-3' || model === 'nano-banana-2-1') return nanoBananaAspectRatios;
   const channel = composerChannel(data);
   if (isApimartExt(channel)) return apimartAspectRatios;
   if (isApimartStandard(channel)) return apimartStandardAspectRatios;
@@ -68,12 +68,15 @@ export function composerKlingSettings(data: SunburstNode['data']) {
 }
 
 export function composerSettings(data: SunburstNode['data']): {
-  resolution: string; outputFormat: string; background?: string; quality?: string; mode?: string;
+  resolution: string; outputFormat: string; channel?: string; thinkingLevel?: string; background?: string; quality?: string; mode?: string;
 } {
   const model = composerModelId(data);
   if (model === klingImageModel) return composerKlingSettings(data);
   const saved = savedComposerModelSettings(data.composer?.modelSettings, model);
   if (model === 'seedream-5-5') return { ...defaultSeedreamSettings, resolution: '2K', ...saved };
+  if (model === 'nano-banana-3') return { resolution: '1K', thinkingLevel: 'medium', background: 'auto', ...saved,
+    channel: nanoBanana3Choices.channel.find(value => value === saved?.channel) ?? nanoBanana3Model,
+    outputFormat: saved?.background === 'opaque' ? 'jpeg' : 'png' };
   if (model.startsWith('nano-banana')) return { ...defaultNanoBananaSettings, resolution: '1K', ...saved };
   return { quality: data.quality, background: data.background, outputFormat: data.outputFormat,
     resolution: data.resolution ?? sunburstSizePreset(data.size)?.resolution ?? '1K' };
@@ -136,7 +139,7 @@ export function composerExecutionNode(node: ImageGeneratorNode): ImageGeneratorN
   }
   const variant = gptImageVariants[model];
   const fixedChannel = gptImage25Channel(model, node.data.inpaint && node.data.inpaint.mode !== 'outpaint' ? 'gpt-image-2.5' : node.data.channelModel);
-  if (variant) return { ...node, data: { ...node.data, ...(fixedChannel ? { provider: 'apimart', channelModel: fixedChannel } : {}), variant, imageInputs: node.data.inpaint ? 1 : 16 } };
+  if (variant) return { ...node, data: { ...node.data, ...(fixedChannel ? { provider: 'apimart' as const, channelModel: fixedChannel } : {}), variant, imageInputs: node.data.inpaint ? 1 : 16 } };
   if (node.data.inpaint) throw new Error('局部重绘需要选择 GPT Image 2.6 Sunburst 或 Flare。');
   if (model === klingImageModel || model === grokImageModel || model === midjourneyModel) return node;
   const settings = composerSettings(node.data);
@@ -144,9 +147,10 @@ export function composerExecutionNode(node: ImageGeneratorNode): ImageGeneratorN
   if (model === 'seedream-5-5') return { ...node, type: 'seedream', data: {
     ...common, ...defaultSeedreamSettings, ...settings, size: node.data.composer.ratio,
   } } as SeedreamNode;
-  if (model === 'nano-banana-2-1' || model === 'nano-banana-pro') return { ...node, type: 'nano-banana', data: {
-    ...common, ...defaultNanoBananaSettings, outputFormat: settings.outputFormat,
+  if (model === 'nano-banana-3' || model === 'nano-banana-2-1' || model === 'nano-banana-pro') return { ...node, type: 'nano-banana', data: {
+    ...common, ...(node.data.elementEdits && { elementEdits: node.data.elementEdits }), ...defaultNanoBananaSettings, outputFormat: settings.outputFormat,
     aspectRatio: composerAspectRatio(node.data), imageSize: settings.resolution,
+    ...(model === 'nano-banana-3' ? { model: settings.channel, thinkingLevel: settings.thinkingLevel, background: settings.background } : {}),
     ...(model === 'nano-banana-pro' ? { model: nanoBananaProModel } : {}),
   } } as NanoBananaNode;
   throw new Error('请选择可用的生成模型。');
