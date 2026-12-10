@@ -1,4 +1,5 @@
-export type ElementBoxEdit = { label: string; source: number[]; target?: number[] };
+export type ElementBoxAction = 'extract' | 'remove';
+export type ElementBoxEdit = { label: string; source: number[]; target?: number[]; action?: ElementBoxAction };
 
 async function encode(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error('无法编码图片。')), 'image/jpeg', .95));

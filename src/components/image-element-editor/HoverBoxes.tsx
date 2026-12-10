@@ -1,53 +1,82 @@
+import { NodeToolbar, Position } from '@xyflow/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { hasOpenCanvasOverlay } from '../modalGuards';
 import { ElementEditPrompt } from './ElementEditPrompt';
 import type { FileAsset } from '../../nodes/types';
 import type { Box } from './detection';
 import { MoveTrail } from './MoveTrail';
 import { TransformControls } from './TransformControls';
-import { coords, elementEdits, placement, selectBox, type Edit } from './transform';
+import { coords, createReferenceModifiers, elementEdits, placement, selectReferences, type Edit, type ElementQuickAction } from './transform';
 import './hover-boxes.css';
 
-export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset; boxes: Box[]; scanning: boolean; apply: (edits: Edit[], prompt: string) => Promise<void> }) {
+export function HoverBoxes({ nodeId, asset, boxes, scanning, apply }: { nodeId: string; asset: FileAsset; boxes: Box[]; scanning: boolean; apply: (edits: Edit[], prompt: string) => Promise<void> }) {
   const overlay = useRef<HTMLDivElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const [host,setHost] = useState<HTMLElement | null>(null);
   const [text,setText] = useState('');
-  useLayoutEffect(()=>{ setHost(overlay.current?.closest('section') ?? null); },[]);
   const plane = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<Box>();
-  const [selected, setSelected] = useState<Box[]>([]);
-  const [moves, setMoves] = useState(new Map<Box, Box>());
+  const [{ queued, actions, selected }, setReferences] = useState({
+    queued: new Map<Box, Box>(),
+    actions: new Map<Box, ElementQuickAction>(),
+    selected: [] as Box[],
+  });
   const [draft, setDraft] = useState<{ source: Box; target: Box }>();
-  const queued = new Map(moves);
-  for (const box of selected) if (!queued.has(box)) queued.set(box,box);
+  const moves = new Map([...queued].filter(([source,target]) => source !== target));
   const targets = new Map(moves);
-  function place(map: Map<Box, Box>, source: Box, target: Box) {
-    if (coords(source).every((v,i)=>v===coords(target)[i])) map.delete(source);
-    else map.set(source,target);
+  if (draft) {
+    if (samePosition(draft.source,draft.target)) targets.delete(draft.source);
+    else targets.set(draft.source,draft.target);
   }
-  if (draft) place(targets,draft.source,draft.target);
   const [dimensions, setDimensions] = useState([0,0]);
   function commit(source: Box, target: Box) {
-    setMoves(old=>{ const next=new Map(old); place(next,source,target); return next; });
+    const moved = !samePosition(source, target);
+    setReferences(old => {
+      const nextActions = new Map(old.actions);
+      if (moved) nextActions.delete(source);
+      return {
+        ...old,
+        queued: new Map(old.queued).set(source, moved ? target : source),
+        actions: nextActions,
+      };
+    });
     setDraft(undefined);
     setActive(undefined);
   }
   function discard(box: Box) {
-    setMoves(old=>{ const next=new Map(old); next.delete(box); return next; });
+    setReferences(old => {
+      const nextQueued = new Map(old.queued);
+      const nextActions = new Map(old.actions);
+      nextQueued.delete(box);
+      nextActions.delete(box);
+      return { queued: nextQueued, actions: nextActions, selected: old.selected.filter(item => item !== box) };
+    });
     setDraft(undefined);
-    setSelected(old=>old.filter(item=>item!==box));
+  }
+  function toggleAction(box: Box, action: ElementQuickAction) {
+    setReferences(old => {
+      const nextQueued = new Map(old.queued);
+      const nextActions = new Map(old.actions);
+      if (!nextQueued.has(box)) nextQueued.set(box, box);
+      if (nextActions.get(box) === action) {
+        nextActions.delete(box);
+      } else {
+        nextActions.set(box, action);
+        nextQueued.set(box, box);
+      }
+      return { ...old, queued: nextQueued, actions: nextActions };
+    });
+    setDraft(undefined);
   }
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const ready = !scanning && !busy && !draft && (!!text.trim() || moves.size>0);
+  const ready = !scanning && !busy && !draft && (!!text.trim() || moves.size > 0 || actions.size > 0);
+  const canToggleAction = !scanning && !busy && !draft;
   async function submit() {
     if (sending.current || !ready) return;
     sending.current = true; setBusy(true);
     try {
-      await apply(elementEdits(queued),text.trim());
+      await apply(elementEdits(queued, actions), text.trim());
       setText('');
-      setDraft(undefined); setMoves(new Map()); setSelected([]);
+      setDraft(undefined); setReferences({ queued: new Map(), actions: new Map(), selected: [] });
     } finally { sending.current = false; setBusy(false); }
   }
   const pulseStart = useRef<CSSNumberish | null>(null);
@@ -70,18 +99,11 @@ export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset
   const hasSelection = selected.length > 0;
   useEffect(() => {
     if (!hasSelection) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !form.current?.contains(event.target) && !overlay.current?.parentElement?.contains(event.target)) setSelected([]);
-    };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelected([]);
+      if (event.key === 'Escape' && !hasOpenCanvasOverlay()) setReferences(old => ({ ...old, selected: [] }));
     };
-    document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('keydown', escape);
-    };
+    return () => document.removeEventListener('keydown', escape);
   }, [hasSelection]);
   useEffect(() => {
     const layer = overlay.current;
@@ -108,28 +130,29 @@ export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset
       const y = (event.clientY - r.top) / r.height * 1000;
       return smallestFirst.find(box => x >= box.x_min && x <= box.x_max && y >= box.y_min && y <= box.y_max);
     }
-    let down: { x: number; y: number } | undefined;
+    const modifiers = createReferenceModifiers();
+    let down: { x: number; y: number; multiple: boolean } | undefined;
     function start(event: PointerEvent) {
       clear();
-      down = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
+      down = event.button === 0 ? { x: event.clientX, y: event.clientY, multiple: modifiers.multiple(event) } : undefined;
     }
     function keepElementGesture(event: MouseEvent) {
-      if (event.button === 0 && additive(event) && hitAt(event)) event.stopPropagation();
+      if (event.button === 0 && modifiers.multiple(event, down?.multiple) && hitAt(event)) event.stopPropagation();
     }
     function select(event: MouseEvent) {
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 4) return;
+      const multiple = modifiers.multiple(event, down.multiple);
       down = undefined;
       if ((event.target as Element)?.closest('[data-corner]') || sending.current) return;
       const frame = (event.target as Element)?.closest<HTMLElement>('.box-transform');
       const hit = frame ? boxes[Number(frame.dataset.boxIndex)] : hitAt(event);
-      if (!hit) { setSelected([]); return; }
-      const multiple = additive(event);
+      if (!hit) { setReferences(old => ({ ...old, selected: [] })); return; }
       if (multiple) event.stopPropagation();
-      setSelected(current => selectBox(current, hit, multiple));
+      setReferences(current => selectReferences(current, hit, multiple));
     }
     // macOS can dispatch contextmenu instead of click for Ctrl + primary button.
     function controlClick(event: MouseEvent) {
-      if (!event.ctrlKey || !down || (!hitAt(event) && !(event.target as Element)?.closest('.box-transform'))) return;
+      if (!modifiers.controlClick(event) || !down || (!hitAt(event) && !(event.target as Element)?.closest('.box-transform'))) return;
       event.preventDefault();
       event.stopPropagation();
       select(event);
@@ -147,6 +170,10 @@ export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset
       layer.style.setProperty('--pointer-y', py + 'px');
       layer.toggleAttribute('data-above', py + 20 + 32 + 8 > layer.clientHeight);
     }
+    // Capture before the prompt stops keyboard events from reaching canvas shortcuts.
+    window.addEventListener('keydown', modifiers.keyDown, true);
+    window.addEventListener('keyup', modifiers.keyUp, true);
+    window.addEventListener('blur', modifiers.reset);
     image.addEventListener('load', sync);
     parent.addEventListener('pointermove', move);
     parent.addEventListener('pointerleave', clear);
@@ -155,6 +182,9 @@ export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset
     parent.addEventListener('click', select);
     parent.addEventListener('contextmenu', controlClick);
     return () => {
+      window.removeEventListener('keydown', modifiers.keyDown, true);
+      window.removeEventListener('keyup', modifiers.keyUp, true);
+      window.removeEventListener('blur', modifiers.reset);
       resize.disconnect();
       image.removeEventListener('load', sync);
       parent.removeEventListener('pointermove', move);
@@ -176,15 +206,23 @@ export function HoverBoxes({ asset, boxes, scanning, apply }: { asset: FileAsset
           disabled={busy} onChange={target=>setDraft({source:box,target})} onCommit={target=>commit(box,target)} onAbort={()=>setDraft(undefined)}/>;
       })}
     </div>
-    {host && createPortal(<ElementEditPrompt formRef={form} text={text} setText={setText} busy={busy} ready={ready}
-      references={[...queued.keys()].map((box,index)=>({ id:boxes.indexOf(box), moving:moves.has(box),
-        label:queued.size > 1 ? (index+1)+' · '+box.label : box.label,
-        reopen:()=>setSelected(old=>old.includes(box) ? old : [box]), remove:()=>discard(box) }))}
-      submit={()=>{ void submit().catch(()=>{}); }} />,host)}
+    <NodeToolbar nodeId={nodeId} position={Position.Bottom} align="center" offset={20} isVisible
+      className="element-edit-footer" style={{ zIndex: 12 }}>
+      <ElementEditPrompt text={text} setText={setText} busy={busy} scanning={scanning} ready={ready} canToggleAction={canToggleAction}
+        references={[...queued.keys()].map((box,index)=>({ id:boxes.indexOf(box), moving:moves.has(box), action:actions.get(box),
+          label:queued.size > 1 ? (index+1)+' · '+box.label : box.label,
+          reopen:()=>setReferences(old => old.selected.includes(box) ? old : { ...old, selected: [box] }),
+          remove:()=>discard(box),
+          setAction:action=>{ toggleAction(box, action); } }))}
+        submit={()=>{ void submit().catch(()=>{}); }} />
+    </NodeToolbar>
     {active && <span className="element-hover-label">{active.label}</span>}
   </div>;
 }
 
-function area(box: Box) { return (box.x_max - box.x_min) * (box.y_max - box.y_min); }
+function samePosition(a: Box, b: Box) {
+  const target = coords(b);
+  return coords(a).every((value,index) => value === target[index]);
+}
 
-function additive(event: MouseEvent) { return event.metaKey || event.ctrlKey; }
+function area(box: Box) { return (box.x_max - box.x_min) * (box.y_max - box.y_min); }

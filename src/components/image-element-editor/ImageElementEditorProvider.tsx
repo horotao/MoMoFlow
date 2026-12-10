@@ -1,15 +1,13 @@
 import { WandSparkles } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { createLibraryNode } from '../libraryCatalog';
-import { nanoBanana3ExtModel } from '../../nodes/nanoBanana';
 import { useReactFlow } from '@xyflow/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { BackgroundRemovalScan } from '../image-prompt-node/BackgroundRemovalScan';
 import { ImageElementEditorContext } from '../image-prompt-node/ImageElementEditorContext';
 import { canvasImageBaseSize, canvasImageSize } from '../../nodes/canvasImageGeometry';
 import type { AppNode, FileAsset } from '../../nodes/types';
-import { defaultSunburstSettings } from '../../nodes/sunburst';
-import { editPrompt, type Edit } from './transform';
+import { buildElementEditNodeData, type Edit } from './transform';
 import { cachedDetection } from './detectionCache';
 import { HoverBoxes } from './HoverBoxes';
 import { parseDetection, type Detection, type Box } from './detection';
@@ -100,14 +98,7 @@ export function ImageElementEditorProvider({ children }: { children: ReactNode }
         x = other.x+other.width+64;
     }
     const next = createLibraryNode('image', { x: x+(size.width-canvasImageBaseSize)/2, y });
-    const prompt = [edits.length ? editPrompt(edits) : 'Edit the original photograph according to the user request.',
-      instruction && 'Additional user instruction: '+instruction].filter(Boolean).join('\n');
-    next.data = { ...defaultSunburstSettings, imageInputs:16, provider:'apimart', variant:'Sunburst',
-      elementEdits:edits, label:asset.name+' · 改图', composer: {
-        prompt, quantity: 1, ratio: 'auto',
-        selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false },
-        modelSettings: { 'nano-banana-3': { channel: nanoBanana3ExtModel } },
-      } };
+    next.data = buildElementEditNodeData(asset.name, edits, instruction);
     flushSync(()=>{
       flow.setNodes(nodes=>[...nodes.map(n=>n.selected ? {...n,selected:false} : n),next]);
       flow.setEdges(edges=>[...edges,{id:crypto.randomUUID(),source:nodeId,sourceHandle:'result',target:next.id,targetHandle:'image-0'}]);
@@ -127,8 +118,8 @@ export function ImageElementEditorProvider({ children }: { children: ReactNode }
       </button>,
       overlay: (scanning || state?.phase === 'active') && <>
         {scanning && <Scan finishing={state?.phase === 'finishing'} />}
-        <HoverBoxes key={key} asset={asset} boxes={state?.result?.boxes ?? noBoxes} scanning={scanning}
-          apply={(edits,instruction) => apply(asset,nodeId,edits,instruction)} />
+        <HoverBoxes key={key} nodeId={nodeId} asset={asset} boxes={state?.result?.boxes ?? noBoxes} scanning={scanning}
+          apply={(edits, instruction) => apply(asset, nodeId, edits, instruction)} />
       </>,
     };
   }}>
