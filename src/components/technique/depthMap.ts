@@ -1,6 +1,7 @@
+import { depthMapId } from './model.ts';
 import { perceptionMapTemplate } from './perceptionMap.ts';
 
-export const depthMapId = 'depth-map';
+export { depthMapId };
 
 // Calibrated Hilbert RGB scale from the AI Studio guide's companion notebook.
 // https://github.com/google-gemini/cookbook/blob/main/quickstarts/Promptable_visual_perception.ipynb

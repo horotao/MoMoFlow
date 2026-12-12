@@ -5,6 +5,8 @@ import type { Slot, Listing } from '../components/technique/model.ts';
 
 export type TechniqueData = Listing & {
   techniqueId?: string;
+  generationDefaultsVersion?: 1;
+  runCount?: number;
   runs?: TechniqueRun[];
   label: string;
   locked?: boolean;
@@ -65,6 +67,7 @@ export function packageTechnique(
   return structuredClone({
     ...listing,
     ...(techniqueId ? { techniqueId } : {}),
+    generationDefaultsVersion: 1,
     name,
     label: name,
     inputs,

@@ -15,10 +15,16 @@ import { resolveTextValue } from '../../nodes/textVariables.ts';
 import { composerModelId } from '../../nodes/imageComposerSettings.ts';
 import { videoFollowsInputRatio, videoModelId, videoOptions } from '../../nodes/apimartVideo.ts';
 import { routedEdges } from '../../nodes/router.ts';
-import { outputModelFields } from './outputModels.ts';
+import type { TechniqueData } from '../../nodes/technique.ts';
+import { enableTextOutputDefaults, outputModelFields } from './outputModels.ts';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 
 export const kindName = { text: '文本', image: '图片', video: '视频', audio: '音频', '3d': '三维模型' };
+export const depthMapId = 'depth-map';
+export const normalMapId = 'normal-map';
+export const isPerceptionMap = (id?: string) => id === normalMapId || id === depthMapId;
+// Keep the stored switch key compatible with previously saved techniques.
+export const settingName = (key: string) => key === '推理强度' ? '思考强度' : key;
 export type Slot = {
   id: string;
   promptFor?: string;
@@ -30,6 +36,7 @@ export type Slot = {
   placeholder: string;
   settings: string[];
   enabled: string[];
+  textSettingsVersion?: 1;
 };
 export const initialListing = {
   name: '',
@@ -125,7 +132,10 @@ export function candidates(nodes: AppNode[], connections: Edge[]) {
     content.set(node.id, item);
     const hasTextResult = isCanvasTextNode(node) && Boolean(node.data.text.trim());
     if ((!wiredInputs.has(node.id) || hasTextResult) && outgoing.has(node.id)) inputs.push(item);
-    if (incoming.has(node.id) && (!outgoing.has(node.id) || hasTextResult)) outputs.push(item);
+    if (incoming.has(node.id) && (!outgoing.has(node.id) || hasTextResult)) {
+      enableTextOutputDefaults(item, node);
+      outputs.push(item);
+    }
   }
   return { inputs, outputs, edges, content };
 }
@@ -138,17 +148,30 @@ export function availableInputs(graph: ReturnType<typeof candidates>, selected: 
     return chosen === undefined || chosen === i.id;
   });
 }
-export function reachableOutputs(graph: ReturnType<typeof candidates>, inputs: Slot[]) {
+function reachableNodes(edges: Edge[], sources: Iterable<string>) {
   const children = new Map<string, string[]>();
-  for (const { source, target } of graph.edges) {
+  for (const { source, target } of edges) {
     const list = children.get(source) ?? [];
     list.push(target);
     children.set(source, list);
   }
-  const inputIds = new Set(inputs.map((i) => i.id));
-  const reached = new Set(inputIds);
+  const reached = new Set(sources);
   for (const id of reached) for (const child of children.get(id) ?? []) reached.add(child);
+  return reached;
+}
+export function reachableOutputs(graph: ReturnType<typeof candidates>, inputs: Slot[]) {
+  const inputIds = new Set(inputs.map((i) => i.id));
+  const reached = reachableNodes(graph.edges, inputIds);
   return graph.outputs.filter((o) => reached.has(o.id) && !inputIds.has(o.id));
+}
+// A packaged graph contains only output dependencies. Text outside the paths
+// from its inputs supplies a fixed prompt or saved result, never a model call.
+export function internalTextSteps({ graph, inputs, outputs }: TechniqueData) {
+  const exposed = new Set([...inputs, ...outputs].map(slot => slot.id));
+  const reached = reachableNodes(graph.edges, inputs.map(slot => slot.promptFor ?? slot.id));
+  return graph.nodes.filter(isCanvasTextNode).filter(node =>
+    !node.data.textSource && !exposed.has(node.id) && reached.has(node.id)
+  );
 }
 // Validate only the branches included in the preview. Unrelated unfinished
 // nodes elsewhere on the canvas must not block this technique.

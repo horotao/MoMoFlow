@@ -1,6 +1,7 @@
+import { normalMapId } from './model.ts';
 import { perceptionMapTemplate } from './perceptionMap.ts';
 
-export const normalMapId = 'normal-map';
+export { normalMapId };
 
 // https://aistudio.google.com/learn/visual-perception-with-nano-banana-3
 // In this camera-space convention red increases toward the viewer's left.

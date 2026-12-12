@@ -3,15 +3,21 @@ import test from 'node:test';
 import { prepareModel } from '../../nodes/executionGraph.ts';
 import { composerChannel, composerExecutionNode, composerModelId } from '../../nodes/imageComposerSettings.ts';
 import { nanoBanana3Model } from '../../nodes/nanoBanana.ts';
+import { exampleView, startRun } from '../../nodes/techniqueHistory.ts';
 import { bindings, prepareTechnique } from '../../nodes/techniqueRun.ts';
+import { deepSeekFlashModel, textGenerationInput, textModels } from '../../nodes/textGeneration.ts';
 import { isCanvasImageNode, isCanvasTextNode, isCanvasVideo } from '../../nodes/types.ts';
 import { libraryNodeFactories as create } from '../libraryCatalog.ts';
 import { imagePromptModels, inpaintModels } from '../image-prompt-node/imagePromptModels.ts';
 import { characterLockGraph } from './characterLock.ts';
+import { depthMapTemplate } from './depthMap.ts';
 import { candidates } from './model.ts';
+import { normalMapTemplate } from './normalMap.ts';
 import { restoreOutputModelFields } from './outputModels.ts';
-import { changeOutputSetting, outputSettings, type OutputRow } from './outputSettings.ts';
+import { changeOutputSetting, outputSettings, textStepSettings, type OutputRow } from './outputSettings.ts';
 import { swapBackgroundTemplate } from './swapBackground.ts';
+import { insertTechnique, techniqueTemplate, wire } from './techniqueLibrary.ts';
+import { techniqueSummary } from './techniqueSummary.ts';
 
 const swap = () => swapBackgroundTemplate('http://localhost:5173');
 function field(rows: OutputRow[], name: string) {
@@ -84,6 +90,159 @@ test('switches change the actual image request and preserve both references and 
   assert.equal(data.runs, undefined);
 });
 
+test('内置技法的文本模型独立切换，保留参考图、图片设置和以往运行记录', () => {
+  for (const template of [swapBackgroundTemplate, normalMapTemplate, depthMapTemplate]) {
+    const recipe = template('http://localhost:5173');
+    const { data } = recipe;
+    const inputs = bindings(recipe, [], []);
+    const urls = inputs.map(({ slot }) => 'blob:' + slot.id);
+    inputs.forEach((input, i) => {
+      input.value = { kind: 'image', id: input.slot.id, name: input.slot.name, url: urls[i] };
+    });
+    const before = data.graph;
+    const text = before.nodes.find(isCanvasTextNode)!;
+    const row = field(textStepSettings(data)[0].rows, '模型');
+    assert.deepEqual(row.ids, [text.id]);
+    assert.equal(row.value, deepSeekFlashModel);
+    assert.equal(row.modelMenu?.models, textModels);
+    const { order } = prepareTechnique(data, inputs);
+    const previous = startRun(data, inputs, order);
+    for (const model of textModels) {
+      data.graph = changeOutputSetting(data, row, model.id);
+      const { graph } = prepareTechnique(data, inputs);
+      const request = textGenerationInput(text.id, graph.nodes, graph.edges);
+      assert.equal(request.model, model.id);
+      assert.equal(request.prompt, text.data.textComposer.prompt);
+      assert.deepEqual(request.images, urls);
+      assert.equal(startRun(data, inputs, order).view.internal[0].model, model.name);
+      assert.ok(techniqueSummary(data).models.includes(model.name));
+      assert.equal(field(textStepSettings(JSON.parse(JSON.stringify(data)))[0].rows, '模型').value, model.id);
+      before.nodes.forEach((node, i) => {
+        if (node.id !== text.id) assert.equal(data.graph.nodes[i], node);
+      });
+    }
+    assert.equal(previous.view.internal[0].model, 'DeepSeek V4.1 Flash');
+    assert.deepEqual(text.data.textComposer.selection.modelIds, [deepSeekFlashModel]);
+  }
+});
+
+test('文本思考强度跟随模型，保留原档位直到用户明确调整，发送当前可用的值', () => {
+  const recipe = swap();
+  const { data } = recipe;
+  const inputs = bindings(recipe, [], []);
+  for (const input of inputs) {
+    input.value = { kind: 'image', id: input.slot.id, name: input.slot.name, url: 'blob:' + input.slot.id };
+  }
+  const row = (label: string) => field(textStepSettings(data)[0].rows, label);
+  const change = (label: string, value: string) => {
+    data.graph = changeOutputSetting(data, row(label), value);
+  };
+  function checkEffort(expected: string) {
+    assert.equal(row('推理强度').value, expected);
+    const { graph, order } = prepareTechnique(data, inputs);
+    assert.equal(textGenerationInput(order[0], graph.nodes, graph.edges).reasoningEffort, expected);
+  }
+  checkEffort('high');
+  change('模型', 'gpt-6.1-terra');
+  checkEffort('high');
+  assert.deepEqual(row('推理强度').labels, ['低', '中', '高', '超高', '最高']);
+  change('推理强度', 'xhigh');
+  change('模型', deepSeekFlashModel);
+  assert.deepEqual(row('推理强度').labels, ['低', '高', '最高']);
+  checkEffort('max');
+  change('推理强度', 'medium');
+  checkEffort('max');
+  change('模型', 'gpt-6.2-sol');
+  checkEffort('xhigh');
+  change('推理强度', 'medium');
+  change('模型', deepSeekFlashModel);
+  checkEffort('high');
+  change('推理强度', 'low');
+  change('模型', 'gpt-6-luna');
+  checkEffort('low');
+});
+
+test('自定义技法按步骤选文本模型，排除固定提示词、输入和由构建器控制的文本输出', () => {
+  assert.deepEqual(textStepSettings(characterLockGraph().data), []);
+  const { data } = swap();
+  const [source, first, second, output] = ['原文', '提取', '润色', '翻译'].map(label => {
+    const node = create.text({ x: 0, y: 0 });
+    node.data.label = label;
+    node.data.text = label;
+    return node;
+  });
+  const nodes = [source, first, second, output];
+  const edges = nodes.slice(1).map((node, i) => wire(nodes[i], node, 'text', 'text'));
+  const { content } = candidates(nodes, edges);
+  data.graph = { nodes, edges };
+  data.inputs = [content.get(source.id)!];
+  data.outputs = [content.get(output.id)!];
+  assert.deepEqual(data.outputs[0].enabled, ['模型', '推理强度']);
+  data.outputs[0].enabled = [];
+  restoreOutputModelFields(data);
+  assert.deepEqual(outputSettings(data).groups, []);
+  const steps = textStepSettings(data);
+  assert.deepEqual(steps.map(step => step.id), [first.id, second.id]);
+  const model = field(steps[1].rows, '模型');
+  data.graph = changeOutputSetting(data, model, deepSeekFlashModel);
+  data.graph = changeOutputSetting(data, field(steps[1].rows, '推理强度'), 'max');
+  assert.equal(field(textStepSettings(data)[1].rows, '推理强度').value, 'max');
+  assert.equal(data.graph.nodes[1], first);
+  assert.equal(data.graph.nodes[3], output);
+  assert.equal(exampleView(data).internal[1].model, 'DeepSeek V4.1 Flash');
+  data.inputs = [content.get(second.id)!];
+  assert.deepEqual(textStepSettings(data), []);
+  assert.deepEqual(changeOutputSetting(data, model, 'gpt-6-luna'), data.graph);
+  data.outputs[0].enabled = ['模型'];
+  assert.deepEqual(outputSettings(data).groups[0].rows[0].ids, [output.id]);
+});
+
+test('旧画布和旧技法库的文本输出补齐模型与思考强度，保留已选参数和之后的开关', () => {
+  const { data } = swap();
+  data.techniqueId = 'old-custom';
+  const text = data.graph.nodes.find(isCanvasTextNode)!;
+  text.data.textComposer.selection.modelIds = ['gpt-6.1-terra'];
+  text.data.textComposer.reasoningEffort = 'low';
+  const slot = candidates(data.graph.nodes, data.graph.edges).content.get(text.id)!;
+  data.outputs = [slot, ...data.outputs];
+  delete slot.textSettingsVersion;
+  slot.settings = ['推理强度', '联网搜索'];
+  slot.enabled = ['联网搜索'];
+  const before = structuredClone(data);
+  const template = techniqueTemplate(data, 'old-custom');
+  template.data.outputs[0].settings.unshift('模型');
+  template.data.outputs[0].enabled = [];
+  restoreOutputModelFields(data);
+  restoreOutputModelFields(template.data);
+  assert.deepEqual(data.graph, before.graph);
+  assert.deepEqual(data.outputs[1], before.outputs[1]);
+  assert.deepEqual(slot.enabled, ['模型', '推理强度', '联网搜索']);
+  assert.deepEqual(slot.settings, slot.enabled);
+  assert.deepEqual(textStepSettings(data), []);
+  const copy = insertTechnique(template, { x: 0, y: 0 });
+  const rows = outputSettings(copy.data).groups[0].rows;
+  assert.deepEqual(rows.map(row => row.label), ['模型', '推理强度']);
+  assert.equal(rows[0].value, 'gpt-6.1-terra');
+  assert.equal(rows[1].value, 'low');
+  copy.data.graph = changeOutputSetting(copy.data, rows[0], deepSeekFlashModel);
+  copy.data.graph = changeOutputSetting(copy.data, rows[1], 'max');
+  const inputs = bindings(copy, [], []);
+  for (const input of inputs) {
+    const { id, name } = input.slot;
+    input.value = { kind: 'image', id, name, url: 'blob:' + id };
+  }
+  const { graph } = prepareTechnique(copy.data, inputs);
+  const request = textGenerationInput(text.id, graph.nodes, graph.edges);
+  assert.equal(request.model, deepSeekFlashModel);
+  assert.equal(request.reasoningEffort, 'max');
+  assert.deepEqual(template.data.graph, before.graph);
+  copy.data.outputs[0].enabled = ['推理强度'];
+  const saved = JSON.parse(JSON.stringify(copy.data));
+  restoreOutputModelFields(saved);
+  assert.deepEqual(saved.outputs[0].enabled, ['推理强度']);
+  assert.equal(outputSettings(saved).groups[0].rows[0].value, 'max');
+});
+
 test('model pickers share the image catalog and restrict bulk menus to compatible entries', () => {
   const { data } = characterLockGraph();
   const masked = data.graph.nodes.find(n => n.id === data.outputs[1].id);
@@ -102,7 +261,12 @@ test('Character Lock changes all eight image steps together, but only one angle 
   const images = () => data.graph.nodes.filter(isCanvasImageNode).filter(n => n.id !== input);
   const shared = (name: string) => field(outputSettings(data).shared, name);
   assert.equal(images().length, 8);
+  assert.equal(shared('渠道商').value, 'APIMart EXT');
+  assert.ok(images().every(n => composerModelId(n.data) === 'gpt-image-2-6' && composerChannel(n.data) === 'gpt-image-2.6-ext'));
+  assert.deepEqual(images().map(n => n.data.size), ['1:1', '1:1', '1:1', '1:1', '3:4', '3:4', '3:4', '3:4']);
   assert.equal(shared('模型').ids.length, 6);
+  data.graph = changeOutputSetting(data, shared('渠道商'), 'OpenAI 官方');
+  assert.ok(images().every(n => composerChannel(n.data) === 'openai'));
   data.graph = changeOutputSetting(data, shared('模型'), 'gpt-image-2-6-flare');
   data.graph = changeOutputSetting(data, shared('渠道商'), 'APIMart EXT');
   assert.ok(images().every(n => composerModelId(n.data) === 'gpt-image-2-6-flare' && composerChannel(n.data) === 'gpt-image-2.6-ext'));

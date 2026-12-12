@@ -5,7 +5,7 @@ import { packageTechnique } from '../../nodes/technique.ts';
 import type { FileAsset } from '../../nodes/types.ts';
 import { libraryNodeFactories as create } from '../libraryCatalog.ts';
 import { candidates, initialListing } from './model.ts';
-import { techniqueTemplate, wire } from './techniqueLibrary.ts';
+import { techniqueTemplate, techniqueTextDefaults, wire } from './techniqueLibrary.ts';
 
 type MapRecipe = {
   id: string;
@@ -27,7 +27,7 @@ export function perceptionMapTemplate(origin: string, recipe: MapRecipe) {
   text.data.textComposer = {
     ...text.data.textComposer,
     prompt: recipe.analysis.instruction,
-    selection: { modelIds: ['gpt-6.1-terra'], autoSelect: false, multiple: false },
+    ...techniqueTextDefaults(),
   };
   text.data.text = recipe.analysis.example;
 
@@ -43,7 +43,7 @@ export function perceptionMapTemplate(origin: string, recipe: MapRecipe) {
       ratio: 'auto',
       selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false },
       modelSettings: {
-        'nano-banana-3': { channel: nanoBanana3ExtModel, resolution: '2K', thinkingLevel: 'high', background: 'auto' },
+        'nano-banana-3': { channel: nanoBanana3ExtModel, resolution: '1K', thinkingLevel: 'high', background: 'auto' },
       },
     },
     results: [result],
