@@ -6,10 +6,10 @@ import { ImagePromptIcon } from './ImagePromptIcon';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-generation-options.css';
 
-export function GenerationOptionsPanel({ children, label = '生成选项', icon, className = '' }: {
-  children: ReactNode; label?: string; icon?: ReactNode; className?: string;
+export function GenerationOptionsPanel({ children, label = '生成选项', icon, className = '', defaultExpanded = true }: {
+  children: ReactNode; label?: string; icon?: ReactNode; className?: string; defaultExpanded?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const viewportRef = useRef<HTMLDivElement>(null);
   const id = useId();
   return <Tooltip.Provider delayDuration={300}><section className={`image-generation-options nodrag nopan nowheel ${className}`} aria-label={label}

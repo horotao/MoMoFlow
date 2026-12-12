@@ -258,6 +258,7 @@ export function TechniqueDetails({
           <TechniqueSettings id={id} data={data} disabled={busy} />
           <GenerationOptionsPanel
             label="示例预设"
+            defaultExpanded={false}
             className="tb-fold-card tb-presets-card"
             icon={<Layers size={14} />}
           >
