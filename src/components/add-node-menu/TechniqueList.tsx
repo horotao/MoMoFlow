@@ -5,7 +5,10 @@ import type { CanvasTechnique } from '../../nodes/technique';
 import { characterLockGraph } from '../technique/characterLock';
 import { techniqueTemplate } from '../technique/techniqueLibrary';
 import reference from './assets/character-lock/reference.webp';
-import { CharacterLockPreview } from './CharacterLockPreview';
+import swapPoster from './assets/swap-background/poster.jpg';
+import { swapBackgroundId } from '../../nodes/swapBackgroundExample';
+import { swapBackgroundTemplate } from '../technique/swapBackground';
+import { TechniquePreview } from './TechniquePreview';
 
 export type TechniqueMenu = {
   items: CanvasTechnique[];
@@ -16,14 +19,21 @@ export type TechniqueMenu = {
 
 export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term: string; close: () => void }) {
   const featured = useMemo(() => {
-    if (menu.items.some((item) => item.id === 'character-lock' || item.data.name === characterLockListing.name)) return [];
-    const { data, id } = characterLockGraph();
-    return [techniqueTemplate(data, id)];
+    const items: CanvasTechnique[] = [];
+    if (!menu.items.some((item) => item.id === 'character-lock' || item.data.name === characterLockListing.name)) {
+      const { data, id } = characterLockGraph();
+      items.push(techniqueTemplate(data, id));
+    }
+    if (!menu.items.some((item) => item.id === swapBackgroundId)) {
+      items.push(swapBackgroundTemplate(window.location.origin));
+    }
+    return items;
   }, [menu.items]);
   const matches = (item: CanvasTechnique) =>
     [
       item.data.name,
       item.data.description,
+      ...(item.id === swapBackgroundId ? ['swap background'] : []),
       ...item.data.inputs.map((slot) => slot.name),
       ...item.data.outputs.map((slot) => slot.name),
     ].some((text) => text.toLowerCase().includes(term));
@@ -40,7 +50,9 @@ export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term
           const characterLock =
             item.id === 'character-lock' ||
             (item.data.name === characterLockListing.name && item.data.description === characterLockListing.description);
-          const cover = item.data.cover || item.data.outputs.find((slot) => slot.kind === 'image')?.presets[0] ||
+          const cover = item.id === swapBackgroundId && item.data.cover?.endsWith('/techniques/swap-background/result.jpg')
+            ? swapPoster
+            : item.data.cover || item.data.outputs.find((slot) => slot.kind === 'image')?.presets[0] ||
             (characterLock ? reference : undefined);
           const row = (
             <button
@@ -61,7 +73,9 @@ export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term
               {shortcut && <span aria-hidden="true">{shortcut}</span>}
             </button>
           );
-          return characterLock ? <CharacterLockPreview key={item.id}>{row}</CharacterLockPreview> : row;
+          return characterLock || item.id === swapBackgroundId
+            ? <TechniquePreview key={item.id} item={item}>{row}</TechniquePreview>
+            : row;
         })}
       </div>
     );

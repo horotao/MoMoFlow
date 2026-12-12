@@ -6,7 +6,7 @@ import { exampleView, type WorkflowView, type ViewItem } from '../../nodes/techn
 type TileData =
   | { role: 'frame'; name: string }
   | { role: 'port' }
-  | { role: 'internal'; name: string; slot: ViewItem }
+  | { role: 'internal'; name: string; slot: ViewItem; references?: ViewItem[] }
   | { role: 'input' | 'output'; slot: ViewItem; model?: string };
 export type PreviewTile = Node<TileData, 'tile'>;
 
@@ -21,7 +21,7 @@ const rowCenter = (index: number, count: number) => (index - (count - 1) / 2) * 
 
 export function workflowPreviewGraph(data: TechniqueData | WorkflowView) {
   const { internal, edges, inputs, outputs, label } = 'graph' in data ? exampleView(data) : data;
-  const byId = new Map(internal.map(item => [item.id, item]));
+  const items = new Map([...inputs, ...internal, ...outputs].map(item => [item.id, item]));
   const parents = new Map<string, string[]>();
   for (const { source, target } of edges) {
     const list = parents.get(target) ?? [];
@@ -59,7 +59,8 @@ export function workflowPreviewGraph(data: TechniqueData | WorkflowView) {
   const nodes: PreviewTile[] = [];
   const wires: Edge[] = [];
   function tile(id: string, data: TileData, x: number, y: number, w: number, h = w) {
-    nodes.push({ id, data, type: 'tile', position: { x, y: y - h / 2 }, width: w, height: h });
+    const zIndex = data.role === 'internal' && data.slot.vision ? 2 : 0;
+    nodes.push({ id, data, type: 'tile', position: { x, y: y - h / 2 }, width: w, height: h, zIndex });
   }
   const endpoints = new Map<string, string>();
   tile('frame', { role: 'frame', name: label }, 0, 0, width, height);
@@ -67,10 +68,14 @@ export function workflowPreviewGraph(data: TechniqueData | WorkflowView) {
   orderedColumns.forEach(([, column], col) => {
     column.forEach((id, row) => {
       endpoints.set(id, 'node:' + id);
-      const slot = byId.get(id)!;
+      const slot = items.get(id)!;
       const name = slot.name;
       const x = framePadding + col * columnStep;
-      tile('node:' + id, { role: 'internal', slot, name }, x, rowCenter(row, column.length), contentSize);
+      const references = slot.vision?.imageIds.flatMap(source => {
+        const item = items.get(source);
+        return item?.kind === 'image' && item.value ? [item] : [];
+      });
+      tile('node:' + id, { role: 'internal', slot, name, references }, x, rowCenter(row, column.length), contentSize);
     });
   });
 

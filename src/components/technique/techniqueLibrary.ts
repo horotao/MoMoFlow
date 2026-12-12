@@ -3,6 +3,14 @@ import { isTechnique, type CanvasTechnique, type TechniqueData } from '../../nod
 import type { AppNode } from '../../nodes/types.ts';
 import type { XYPosition } from '@xyflow/react';
 
+export const wire = (source: AppNode, target: AppNode, targetHandle: string, sourceHandle = 'result') => ({
+  id: crypto.randomUUID(),
+  source: source.id,
+  target: target.id,
+  sourceHandle,
+  targetHandle,
+});
+
 // Persist the recipe and its example media, never an instance's history or lock.
 export function techniqueTemplate(data: TechniqueData, fallbackId: string): CanvasTechnique {
   const id = data.techniqueId ?? fallbackId;

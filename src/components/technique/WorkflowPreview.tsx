@@ -4,7 +4,8 @@ import { AlignLeft, AudioLines, Box, Image, Joystick, Video, Eye, RotateCcw } fr
 import type { TechniqueData } from '../../nodes/technique';
 import { useModelTaskStore } from '../useModelTasks';
 import { bindings, outputTargets, prepareTechnique, valueOf, type Value } from '../../nodes/techniqueRun';
-import { exampleView, canvasView, startRun, type WorkflowView } from '../../nodes/techniqueHistory';
+import { exampleView, canvasView, startRun, type ViewItem, type WorkflowView } from '../../nodes/techniqueHistory';
+import { ScrollArea } from '../ui/scroll-area';
 import type { AppNode } from '../../nodes/types';
 import { ImagePromptGeneration } from '../image-prompt-node/ImagePromptGeneration';
 import { Media } from './Controls';
@@ -15,6 +16,22 @@ const icons = { text: AlignLeft, image: Image, audio: AudioLines, video: Video, 
 
 const stepLabels = { pending: '等待中', running: '生成中', failed: '生成失败', skipped: '未执行', unavailable: '未保存' };
 const statusLabels = { running: '运行中', done: '已完成', failed: '失败' };
+
+function VisionStep({ slot, references }: { slot: ViewItem; references?: ViewItem[] }) {
+  return (
+    <div className="tb-vision">
+      <div className="tb-vision-images">
+        {references?.map(({ id, name, value }) => <img key={id} src={value} alt={name} draggable={false} />)}
+      </div>
+      <ScrollArea className="tb-preview-nopan tb-preview-nowheel" viewportProps={{ 'aria-label': '识别指令' }}>
+        {slot.vision?.instruction}
+      </ScrollArea>
+      <ScrollArea className="tb-preview-nopan tb-preview-nowheel tb-vision-result" viewportProps={{ 'aria-label': '生成的提示词' }}>
+        {slot.state ? (slot.state === 'running' ? '正在识别参考图…' : stepLabels[slot.state]) : slot.value || '未生成'}
+      </ScrollArea>
+    </div>
+  );
+}
 
 function TileView({ data }: NodeProps<PreviewTile>) {
   if (data.role === 'frame') {
@@ -34,6 +51,7 @@ function TileView({ data }: NodeProps<PreviewTile>) {
       {data.role !== 'input' && <Handle type="target" position={Position.Left} />}
       {data.role !== 'port' && (
         <div className="tb-tile-title">
+          {data.role === 'internal' && slot?.vision && <AlignLeft size={12} />}
           {data.role !== 'internal' && Icon && (
             <b>
               <Icon size={12} />
@@ -41,10 +59,13 @@ function TileView({ data }: NodeProps<PreviewTile>) {
             </b>
           )}
           <span>{data.role === 'internal' ? data.name : data.slot.name}</span>
+          {data.role === 'internal' && slot?.model && <small>{slot.model}</small>}
           {data.role === 'output' && data.model && <small>{data.model}</small>}
         </div>
       )}
-      {slot?.state ? (
+      {data.role === 'internal' && data.slot.vision ? (
+        <VisionStep slot={data.slot} references={data.references} />
+      ) : slot?.state ? (
         <span className="tb-step-state" data-state={slot.state}>
           {slot.state !== 'running' && stepLabels[slot.state]}
         </span>

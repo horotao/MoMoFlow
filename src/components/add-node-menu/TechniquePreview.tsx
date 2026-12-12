@@ -1,6 +1,10 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { characterLockListing } from '../../nodes/characterLockListing';
+import type { CanvasTechnique } from '../../nodes/technique';
+import { useReducedMotion } from 'motion/react';
+import { swapBackgroundId } from '../../nodes/swapBackgroundExample';
+import swapPoster from './assets/swap-background/poster.jpg';
+import swapPreview from './assets/swap-background/preview.mp4';
 import reference from './assets/character-lock/reference.webp';
 import headBack from './assets/character-lock/head-back.webp';
 import headProfile from './assets/character-lock/head-profile.webp';
@@ -11,7 +15,24 @@ import bodyThreeQuarter from './assets/character-lock/body-three-quarter.webp';
 
 const angles = [headBack, headProfile, headThreeQuarter, bodyBack, bodyProfile, bodyThreeQuarter];
 
-function Demo() {
+function SwapDemo({ cover }: { cover: string }) {
+  const reduced = useReducedMotion();
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="flora-technique-demo flora-swap-demo" aria-hidden="true">
+      {reduced || failed ? <img src={cover} alt="" draggable={false} /> : (
+        <video
+          muted autoPlay playsInline loop disablePictureInPicture
+          poster={swapPoster}
+          src={swapPreview}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+function CharacterLockDemo() {
   return (
     <div className="flora-technique-demo" aria-hidden="true">
       <img className="flora-technique-reference" src={reference} alt="" draggable={false} />
@@ -34,7 +55,8 @@ function previewPlacement(trigger: HTMLButtonElement | null) {
     : { side: 'bottom', sideOffset: menu.bottom - row.bottom + 8 } as const;
 }
 
-export function CharacterLockPreview({ children }: { children: ReactElement }) {
+export function TechniquePreview({ children, item }: { children: ReactElement; item: CanvasTechnique }) {
+  const swap = item.id === swapBackgroundId;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState(() => previewPlacement(null));
@@ -72,10 +94,10 @@ export function CharacterLockPreview({ children }: { children: ReactElement }) {
             onPointerEnter={cancelClose}
             onPointerLeave={() => changeOpen(false)}
           >
-            <Demo />
+            {swap ? <SwapDemo cover={item.data.cover} /> : <CharacterLockDemo />}
             <div className="flora-technique-caption">
-              <strong>{characterLockListing.name}</strong>
-              <span>同一角色，6 个不同角度</span>
+              <strong>{item.data.name}</strong>
+              <span>{swap ? item.data.description : '同一角色，6 个不同角度'}</span>
             </div>
           </Tooltip.Content>
         </Tooltip.Portal>

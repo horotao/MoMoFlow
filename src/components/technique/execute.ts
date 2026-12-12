@@ -57,12 +57,11 @@ export async function executeTechnique(
       } else if (isCanvasTextNode(node)) {
         const request = textGenerationInput(id, graph.nodes, graph.edges);
         const result = await requestText(request, signal, () => {});
+        signal.throwIfAborted();
         if (!result.text.trim()) throw new Error('未收到文本结果。');
         if (data.outputs.some((slot) => slot.id === id))
           completed.set(id, { ...result, id: crypto.randomUUID(), prompt: request.prompt, createdAt: Date.now() });
         node.data.text = result.text;
-        node.data.textHistory = [];
-        node.data.activeTextResultId = undefined;
       } else if (isCanvasVideo(node) && node.data.videoComposer) {
         const config = normalizeVideoComposer(node.data.videoComposer);
         const p = videoRunInput(id, config, graph);

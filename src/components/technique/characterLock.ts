@@ -6,6 +6,7 @@ import { createImportedCanvasImage } from '../../nodes/importCanvasImage.ts';
 import { canConnect } from '../../nodes/connectionRules.ts';
 import { characterLockListing } from '../../nodes/characterLockListing.ts';
 import { packageTechnique } from '../../nodes/technique.ts';
+import { wire } from './techniqueLibrary.ts';
 
 // Adapted from DJ Kim's FLORA Character Lock. Keep the sample's port order.
 const portrait =
@@ -46,14 +47,6 @@ export const steps = [
   ['angle5', '全身 · 90°', 'body', orbit(body, 90)],
   ['angle6', '全身 · 45°', 'body', orbit(body, 45)],
 ];
-export const wire = (source: AppNode, target: AppNode, targetHandle: string, sourceHandle = 'result') => ({
-  id: crypto.randomUUID(),
-  source: source.id,
-  target: target.id,
-  sourceHandle,
-  targetHandle,
-});
-
 export function characterLockGraph(media: Record<string, FileAsset> = {}) {
   const reference = { ...media.character, name: '角色参考图' };
   const position = { x: 0, y: 1780 };

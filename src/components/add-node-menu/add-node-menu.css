@@ -202,6 +202,12 @@
   border-radius: var(--radius-sm);
   background: #d8d0c7;
 }
+.flora-swap-demo :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .flora-technique-reference, .flora-technique-angles {
   position: absolute;
   inset: 0;

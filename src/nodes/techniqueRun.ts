@@ -109,6 +109,14 @@ export function prepareTechnique(data: TechniqueData, inputs: ReturnType<typeof 
       )
     )
       throw new Error('暂不支持自动执行“' + (n?.data.label ?? id) + '”，可拆分后运行。');
+    // The preview keeps the example. A scheduled text step starts without a
+    // selected answer and must finish before any dependent image step runs.
+    if (isCanvasTextNode(n)) {
+      n.data.text = '';
+      delete n.data.textHistory;
+      delete n.data.activeTextResultId;
+      delete n.data.textGeneration;
+    }
     order.push(id);
     visiting.delete(id);
   }

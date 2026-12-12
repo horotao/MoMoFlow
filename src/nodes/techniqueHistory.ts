@@ -2,7 +2,9 @@ import { candidates, type Slot } from '../components/technique/model.ts';
 import { techniqueModelName } from '../components/technique/techniqueSummary.ts';
 import type { TechniqueData } from './technique.ts';
 import type { Value, bindings } from './techniqueRun.ts';
-import { isCanvasImageNode, type FileAsset } from './types.ts';
+import { isCanvasImageNode, isCanvasTextNode, type FileAsset } from './types.ts';
+import { textReferenceEdges } from './textReferences.ts';
+import { isImageInputHandle } from './connectionRules.ts';
 import { composerModelId } from './imageComposerSettings.ts';
 import { imageRunEstimates } from '../components/image-prompt-node/imagePromptModels.ts';
 
@@ -12,6 +14,7 @@ export type ViewItem = {
   kind?: Slot['kind'];
   value?: string;
   model?: string;
+  vision?: { instruction: string; imageIds: string[] };
   generation?: { id: string; startedAt: number; estimatedSeconds: number };
   state?: 'pending' | 'running' | 'failed' | 'skipped' | 'unavailable';
 };
@@ -48,6 +51,19 @@ export function exampleView({ graph, label, inputs, outputs }: TechniqueData): W
     }),
     internal: graph.nodes.filter(node => !exposed.has(node.id)).map(node => {
       const slot = content.get(node.id);
+      if (isCanvasTextNode(node) && !node.data.textSource) {
+        const imageIds = textReferenceEdges(node.id, edges)
+          .filter(edge => isImageInputHandle(edge.targetHandle)).map(edge => edge.source);
+        // Store IDs, so a run always resolves its own images after reload or a preset change.
+        if (imageIds.length) return {
+          id: node.id,
+          name: node.data.label || '图像转文本',
+          kind: 'text' as const,
+          model: techniqueModelName(node),
+          vision: { instruction: node.data.textComposer.prompt, imageIds },
+          value: node.data.text.trim() ? slot?.presets[0] : undefined,
+        };
+      }
       return slot ? item(slot) : { id: node.id, name: String(node.data.label || node.type) };
     }),
   };
