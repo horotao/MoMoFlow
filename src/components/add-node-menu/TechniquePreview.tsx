@@ -2,8 +2,6 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { CanvasTechnique } from '../../nodes/technique';
 import { useReducedMotion } from 'motion/react';
-import { swapBackgroundId } from '../../nodes/swapBackgroundExample';
-import { normalMapId } from '../technique/normalMap';
 import swapPoster from './assets/swap-background/poster.jpg';
 import swapPreview from './assets/swap-background/preview.mp4';
 import reference from './assets/character-lock/reference.webp';
@@ -56,9 +54,11 @@ function previewPlacement(trigger: HTMLButtonElement | null) {
     : { side: 'bottom', sideOffset: menu.bottom - row.bottom + 8 } as const;
 }
 
-export function TechniquePreview({ children, item }: { children: ReactElement; item: CanvasTechnique }) {
-  const swap = item.id === swapBackgroundId;
-  const normals = item.id === normalMapId;
+export function TechniquePreview({ children, item, demo }: {
+  children: ReactElement;
+  item: CanvasTechnique;
+  demo: 'character' | 'swap' | 'map';
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState(() => previewPlacement(null));
@@ -96,15 +96,15 @@ export function TechniquePreview({ children, item }: { children: ReactElement; i
             onPointerEnter={cancelClose}
             onPointerLeave={() => changeOpen(false)}
           >
-            {normals ? (
-              <div className="flora-technique-demo flora-normal-demo" aria-hidden="true">
+            {demo === 'map' ? (
+              <div className="flora-technique-demo flora-map-demo" aria-hidden="true">
                 <img src={item.data.inputs[0]?.presets[0]} alt="" draggable={false} />
                 <img src={item.data.cover} alt="" draggable={false} />
               </div>
-            ) : swap ? <SwapDemo cover={item.data.cover} /> : <CharacterLockDemo />}
+            ) : demo === 'swap' ? <SwapDemo cover={item.data.cover} /> : <CharacterLockDemo />}
             <div className="flora-technique-caption">
               <strong>{item.data.name}</strong>
-              <span>{swap || normals ? item.data.description : '同一角色，6 个不同角度'}</span>
+              <span>{demo === 'character' ? '同一角色，6 个不同角度' : item.data.description}</span>
             </div>
           </Tooltip.Content>
         </Tooltip.Portal>

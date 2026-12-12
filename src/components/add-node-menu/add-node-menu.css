@@ -202,17 +202,17 @@
   border-radius: var(--radius-sm);
   background: #d8d0c7;
 }
-.flora-swap-demo :is(img, video), .flora-normal-demo img {
+.flora-swap-demo :is(img, video), .flora-map-demo img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.flora-normal-demo img { position: absolute; inset: 0; }
+.flora-map-demo img { position: absolute; inset: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .flora-normal-demo img:last-child { animation: technique-normal-reveal 2.8s ease-in-out infinite; }
+  .flora-map-demo img:last-child { animation: technique-map-reveal 2.8s ease-in-out infinite; }
 }
-@keyframes technique-normal-reveal {
+@keyframes technique-map-reveal {
   0%, 16%, 100% { clip-path: inset(0 100% 0 0); }
   49%, 74% { clip-path: inset(0); }
 }

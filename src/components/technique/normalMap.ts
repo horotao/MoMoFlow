@@ -1,11 +1,4 @@
-import { createImportedCanvasImage } from '../../nodes/importCanvasImage.ts';
-import { nanoBanana3ExtModel } from '../../nodes/nanoBanana.ts';
-import { defaultSunburstSettings } from '../../nodes/sunburst.ts';
-import { packageTechnique } from '../../nodes/technique.ts';
-import type { FileAsset } from '../../nodes/types.ts';
-import { libraryNodeFactories as create } from '../libraryCatalog.ts';
-import { candidates, initialListing } from './model.ts';
-import { techniqueTemplate, wire } from './techniqueLibrary.ts';
+import { perceptionMapTemplate } from './perceptionMap.ts';
 
 export const normalMapId = 'normal-map';
 
@@ -28,57 +21,22 @@ const instruction = [
 ].join('\n\n');
 
 export function normalMapTemplate(origin: string) {
-  // Both examples are passes of the same procedural 3D scene.
-  function sample(file: string, name: string): FileAsset {
-    const url = new URL('/techniques/normal-map/' + file + '.png', origin).href;
-    return { id: crypto.randomUUID(), kind: 'image', name, url, width: 960, height: 640, mimeType: 'image/png' };
-  }
-  const source = createImportedCanvasImage(sample('camera', '原图'), { x: 0, y: 384 });
-  const text = create.text({ x: 800, y: 0 });
-  text.data.label = '分析表面并生成提示词';
-  text.data.textComposer = {
-    ...text.data.textComposer,
-    prompt: instruction,
-    selection: { modelIds: ['gpt-6.1-terra'], autoSelect: false, multiple: false },
-  };
-  text.data.text = promptTemplate.replace(
-    '[SCENE]',
-    'Separate the rounded camera body, raised shutter button and stepped cylindrical lens rings. Follow the convex front glass through its highlights and the smooth sweep from floor to backdrop.'
-  );
-
-  const result = sample('normals', 'RGB 法线图');
-  const image = create.image({ x: 1504, y: 384 });
-  image.data = {
-    ...defaultSunburstSettings,
-    label: result.name,
-    imageInputs: 16,
-    composer: {
-      prompt: '',
-      quantity: 1,
-      ratio: 'auto',
-      selection: { modelIds: ['nano-banana-3'], autoSelect: false, multiple: false },
-      modelSettings: {
-        'nano-banana-3': { channel: nanoBanana3ExtModel, resolution: '2K', thinkingLevel: 'high', background: 'auto' },
-      },
-    },
-    results: [result],
-    activeResultId: result.id,
-  };
-  const nodes = [source, text, image];
-  const edges = [wire(source, text, 'image-0'), wire(source, image, 'image-0'), wire(text, image, 'prompt', 'text')];
-  const { content } = candidates(nodes, edges);
-  const input = content.get(source.id)!;
-  input.description = '上传或连接一张要转换的图片。';
-  const output = content.get(image.id)!;
-  output.description = '相机空间法线图。正对镜头的表面为浅蓝色，向左偏红，向右偏青。';
-  output.enabled = ['模型', '渠道商', '宽高比', '分辨率', '思考'];
-  const listing = {
-    ...initialListing,
+  return perceptionMapTemplate(origin, {
+    id: normalMapId,
     name: '图片转法线图',
     description: '根据原图的表面起伏生成提示词，再用 Nano Banana 3 生成相机空间法线图。',
-    cover: result.url,
-    coverOutput: image.id,
-  };
-  const data = packageTechnique(listing, [input], [output], nodes, edges, normalMapId);
-  return techniqueTemplate(data, normalMapId);
+    analysis: {
+      label: '分析表面并生成提示词',
+      instruction,
+      example: promptTemplate.replace(
+        '[SCENE]',
+        'Separate the rounded camera body, raised shutter button and stepped cylindrical lens rings. Follow the convex front glass through its highlights and the smooth sweep from floor to backdrop.'
+      ),
+    },
+    output: {
+      name: 'RGB 法线图',
+      file: 'normal-map/normals.png',
+      description: '相机空间法线图。正对镜头的表面为浅蓝色，向左偏红，向右偏青。',
+    },
+  });
 }
