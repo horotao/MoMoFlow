@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { CanvasTechnique } from '../../nodes/technique';
 import { useReducedMotion } from 'motion/react';
 import { swapBackgroundId } from '../../nodes/swapBackgroundExample';
+import { normalMapId } from '../technique/normalMap';
 import swapPoster from './assets/swap-background/poster.jpg';
 import swapPreview from './assets/swap-background/preview.mp4';
 import reference from './assets/character-lock/reference.webp';
@@ -57,6 +58,7 @@ function previewPlacement(trigger: HTMLButtonElement | null) {
 
 export function TechniquePreview({ children, item }: { children: ReactElement; item: CanvasTechnique }) {
   const swap = item.id === swapBackgroundId;
+  const normals = item.id === normalMapId;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState(() => previewPlacement(null));
@@ -94,10 +96,15 @@ export function TechniquePreview({ children, item }: { children: ReactElement; i
             onPointerEnter={cancelClose}
             onPointerLeave={() => changeOpen(false)}
           >
-            {swap ? <SwapDemo cover={item.data.cover} /> : <CharacterLockDemo />}
+            {normals ? (
+              <div className="flora-technique-demo flora-normal-demo" aria-hidden="true">
+                <img src={item.data.inputs[0]?.presets[0]} alt="" draggable={false} />
+                <img src={item.data.cover} alt="" draggable={false} />
+              </div>
+            ) : swap ? <SwapDemo cover={item.data.cover} /> : <CharacterLockDemo />}
             <div className="flora-technique-caption">
               <strong>{item.data.name}</strong>
-              <span>{swap ? item.data.description : '同一角色，6 个不同角度'}</span>
+              <span>{swap || normals ? item.data.description : '同一角色，6 个不同角度'}</span>
             </div>
           </Tooltip.Content>
         </Tooltip.Portal>
