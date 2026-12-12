@@ -76,7 +76,7 @@
 @media (prefers-reduced-motion: reduce) { .canvas-video-controls { transition: none; } }
 
 .video-toolbar-duration { min-width: var(--control-xs); text-align: center; font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-variant-numeric: tabular-nums; }
-.canvas-generated-video.has-text-input .image-node-inputs { top: calc(50% - 56px); }
+.canvas-generated-video.has-text-input .image-node-inputs:has(> :nth-child(3)) { top: calc(50% - 56px); }
 .canvas-generated-video.has-text-input .image-node-inputs:has(> :nth-child(4)) { top: calc(50% - 76px); }
 .canvas-generated-video.has-text-input .image-node-inputs:has(> :nth-child(5)) { top: calc(50% - 96px); }
 .canvas-generated-video .image-node-reference-thumbnail:has(.video-frame-badge) { position: relative; }

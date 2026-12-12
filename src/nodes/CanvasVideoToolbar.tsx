@@ -6,7 +6,7 @@ import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon
 import { MediaToolbarAction } from '../components/image-prompt-node/ImportedMediaToolbar';
 import { NodeToolbarTooltip, NodeToolbarTooltipScope } from '../components/NodeToolbarTooltip';
 import { NodeColorTagButton } from '../components/NodeColorTagButton';
-import { magiOutputRatios, videoCapabilities, videoOptions } from './apimartVideo';
+import { magiOutputRatios, videoCapabilities, videoOutputSeconds } from './apimartVideo';
 import type { VideoComposer } from './types';
 
 interface Props {
@@ -22,7 +22,7 @@ export function CanvasVideoToolbar({ composer, locked, running, hasResult, follo
   const closeRatio = useCallback((focus = false) => { setRatioOpen(false); if (focus) ratioButton.current?.focus(); }, []);
   const disabled = locked || running;
   const cap = videoCapabilities[composer.model];
-  const autoDuration = composer.seconds === -1 || composer.model === 'happywan' && videoOptions(composer).mode === 'edit';
+  const autoDuration = videoOutputSeconds(composer) === -1;
   const divider = <span className="image-node-separator" />;
   return <NodeToolbarTooltipScope><div role="toolbar" aria-label="Video node tools" className="image-node-toolbar nodrag nopan" onKeyDown={event => event.stopPropagation()}>
     <VideoModelPicker appearance="toolbar" composer={composer} disabled={disabled} onEdit={onEdit} />

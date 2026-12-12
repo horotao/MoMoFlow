@@ -8,7 +8,7 @@ import { grokImageMaxReferences, grokImageModel } from './grokImage.ts';
 import { batchKind, batchSlots, isBatchKind } from './batch.ts';
 import { canvasOutputHandle, expectedSourceHandle, relayHandles, routerTypes } from './router.ts';
 import { videoCapabilities, videoModelId, videoOptions } from './apimartVideo.ts';
-import { activeVideoFrameHandles, acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, videoImageHandles, videoInputHandles } from './videoComposer.ts';
+import { activeVideoFrameHandles, acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, isVideoFrameHandle, usesDedicatedFrameInputs, videoImageHandles, videoInputHandles } from './videoComposer.ts';
 import { isCanvasVideo, isVideoComposerNode, isCanvasImageNode, isCanvasTextNode, isImportedCanvasImage, isNodeLocked, type AppNode } from './types.ts';
 
 export const imageInputHandles = Array.from({ length: 16 }, (_, index) => `image-${index}`);
@@ -123,7 +123,7 @@ function acceptsInput(target: AppNode, input?: string | null) {
   if (input === 'prompt' || isVideoFrameHandle(input)) return true;
   const composer = target.data.videoComposer ?? defaultVideoComposer;
   const model = videoModelId(composer);
-  if ((model === 'magi' || model === 'happywan') && videoOptions(composer).imageMode === 'first-last') return false;
+  if (usesDedicatedFrameInputs(composer)) return false;
   const cap = videoCapabilities[model];
   return videoImageHandles.slice(0, cap.imageMax).includes(input ?? '') || videoInputHandles.slice(0, cap.videoMax).includes(input ?? '')
     || acceptsVideoAudio(composer) && videoAudioHandles.slice(0, cap.audioMax).includes(input ?? '');

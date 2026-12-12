@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeVideoComposer, videoOptions, parseVideoTaskResult, planVideoRequest } from './apimartVideo.ts';
+import { normalizeVideoComposer, videoOptions, parseVideoTaskResult, planVideoRequest, videoFollowsInputRatio, videoGenerationCredits, videoOutputSeconds, type VideoMode } from './apimartVideo.ts';
+import { defaultVideoComposer } from './videoComposer.ts';
 
 test('Seedance sends Flash model, editable options and the native ordered frame roles', () => {
   const plan = planVideoRequest({ model: 'seedance', prompt: 'Motion', seconds: 12, ratio: '21:9', options: {
@@ -77,6 +78,55 @@ test('Seedance uses connected images as references even when a saved node select
   assert.equal(body.resolution, '480p');
   assert.deepEqual(body.image_urls, ['reference']);
   assert.ok(!('omni_reference_task_type' in body) && !('image_with_roles' in body));
+});
+
+test('Seedance modes survive canvas edits and reloads without overwriting the manual ratio or duration', () => {
+  let composer = normalizeVideoComposer({ ...defaultVideoComposer, prompt: 'Motion', ratio: '9:16', seconds: 8 });
+  function select(mode: VideoMode) {
+    composer = normalizeVideoComposer({ ...composer, modelOptions: { seedance: { ...videoOptions(composer), mode } } });
+    composer = normalizeVideoComposer(JSON.parse(JSON.stringify(composer)));
+    const options = videoOptions(composer);
+    assert.equal(options.mode, mode);
+    assert.equal(composer.seconds, 8);
+    assert.equal(composer.ratio, '9:16');
+    assert.equal(videoOutputSeconds(composer), mode === 'edit' ? -1 : 8);
+    return { ...composer, options };
+  }
+  const text = planVideoRequest(select('auto'), 0, 0, 0).body;
+  assert.equal(text.size, '9:16');
+  assert.equal(text.omni_reference_task_type, undefined);
+  assert.equal(videoFollowsInputRatio(composer, true), true);
+  const first = planVideoRequest(select('first'), 1, 0, 0).withMedia(['start'], [], []);
+  assert.equal(videoFollowsInputRatio(composer, false), true);
+  assert.deepEqual(first.image_with_roles, [{ url: 'start', role: 'first_frame' }]);
+  assert.equal(first.size, 'adaptive');
+  assert.equal(first.omni_reference_task_type, undefined);
+  assert.equal(select('first-last').options.imageMode, 'first-last');
+  for (const mode of ['edit', 'extend'] as const) {
+    const input = select(mode);
+    assert.equal(videoFollowsInputRatio(composer, false), true);
+    assert.equal(videoGenerationCredits(composer, 1, [6]), ((mode === 'edit' ? 30 : 8) + 6) * 0.864);
+    assert.throws(() => planVideoRequest(input, 1, 0, 1), /视频/);
+    const payload = planVideoRequest(input, 1, 1, 1).withMedia(['style'], ['source'], ['song']);
+    assert.equal(payload.size, 'adaptive');
+    assert.equal(payload.duration, mode === 'edit' ? -1 : 8);
+    assert.equal(payload.omni_reference_task_type, mode);
+    assert.deepEqual(payload.video_urls, ['source']);
+    assert.deepEqual(payload.audio_urls, ['song']);
+  }
+  const reference = select('reference');
+  assert.equal(videoFollowsInputRatio(composer, true), false);
+  const payload = planVideoRequest(reference, 1, 1, 1).withMedia(['style'], ['clip'], ['music']);
+  assert.equal(payload.omni_reference_task_type, 'reference');
+  assert.equal(payload.size, '9:16');
+  assert.deepEqual(payload.image_urls, ['style']);
+  assert.equal(planVideoRequest(reference, 0, 0, 1).body.omni_reference_task_type, 'reference');
+  assert.throws(() => planVideoRequest(reference, 0, 0, 0), /参考素材/);
+  assert.equal(planVideoRequest(reference, 10, 5, 5).body.duration, 8);
+  for (const [images, videos, audio] of [[11, 0, 0], [0, 6, 0], [0, 0, 6]]) {
+    assert.throws(() => planVideoRequest(reference, images, videos, audio), /上限/);
+  }
+  assert.throws(() => planVideoRequest({ ...reference, options: { mode: 'last' } }, 1, 0, 0));
 });
 
 test('Kling and MiniMax resume saved manual modes using the connected media', () => {

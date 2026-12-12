@@ -11,7 +11,7 @@ import { ImageElementEditorContext } from './ImageElementEditorContext';
 import type { FileAsset, PromptMention } from '../../nodes/types';
 import type { MentionCandidate, MentionEdit, MentionSources } from '../../nodes/promptMentions';
 import { ImagePromptModelBrand } from './ImagePromptModelMenu';
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
 import { ImagePromptHistory, type ImagePromptVariant } from './ImagePromptHistory';
@@ -35,7 +35,7 @@ export interface ImagePromptNodeProps {
   kind?: 'image' | 'text' | 'video' | 'audio';
   videoInput?: ReactNode;
   audioInput?: ReactNode;
-  frameInputs?: ReactNode;
+  frameInputs?: ReactElement[] | false;
   playbackSlot?: (element: HTMLDivElement | null) => void;
   playbackBelowActions?: boolean;
   textResult?: ReactNode;
@@ -186,7 +186,7 @@ export function ImagePromptNode({
   const quantityEnabled = hasPrompt || (isText && canGenerateWithoutPrompt);
   const hasReferences = !assetKind && references.length > 0;
   const hasImageInput = kind !== 'audio' && imageInputLimit > 0;
-  const ports = useMagneticPorts(Boolean(videoInput), Boolean(frameInputs), Boolean(audioInput), hasImageInput);
+  const ports = useMagneticPorts(Boolean(videoInput), frameInputs && frameInputs.map(port => port.key).join(), Boolean(audioInput), hasImageInput);
   const referenceStrip = hasReferences && <ImagePromptReferences references={batchReference ? references.map(ref => ref.id === batchReference.id ? { ...ref, ...batchReference } : ref) : references} onRemove={locked ? undefined : onRemoveReference}
     onReorder={locked ? undefined : onReorderReferences} scale={referenceScale}
     restoreFocus={() => ports.node.current?.focus({ preventScroll: true })} />;

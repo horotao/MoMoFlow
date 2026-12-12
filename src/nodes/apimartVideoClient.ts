@@ -1,7 +1,7 @@
 import { apiCredentialHeaders, validApiKey, validBaseUrl } from '../components/apiSettings.ts';
 import { downloadMedia, requestMediaTask } from './apimartMediaClient.ts';
 import { uploadApimartImages } from './apimartUpload.ts';
-import { planVideoRequest, videoCapabilities, videoOptions, videoReferenceUrl } from './apimartVideo.ts';
+import { planVideoRequest, videoCapabilities, videoFollowsInputRatio, videoOptions, videoOutputSeconds, videoReferenceUrl } from './apimartVideo.ts';
 import { videoReferenceAudioByteLimit, videoReferenceAudioFormat, validateVideoReferenceAudio } from './videoReferenceAudio.ts';
 import { assetBlob } from './fileMedia.ts';
 import { assetResources } from './assetResources.ts';
@@ -50,7 +50,10 @@ function validateMedia(composer: VideoComposer, images: FileAsset[], videos: Fil
   if (!magi && images.some(({ width, height }) => width && height && (width < min || height < min || width > max || height > max || width / height < .4 || width / height > 2.5))) {
     throw new Error(`参考图片的宽高需至少 ${min}px，宽高比需在 2:5 至 5:2 之间，并符合模型尺寸上限。`);
   }
-  const minLength = model === 'kling' ? (plan.extending ? 0 : 3) : model === 'seedance' && plan.editing ? 4 : 2;
+  const minLength = model === 'kling' ? (plan.extending ? 0 : 3) : 2;
+  if (model === 'seedance' && plan.editing && videos[0]?.duration !== undefined && videos[0].duration + .05 < 4) {
+    throw new Error('Seedance 视频编辑需要 4–30 秒的源视频，请检查第一段视频。');
+  }
   const maxLength = model === 'seedance' || magi ? 30 : model === 'kling' ? (plan.extending ? Infinity : 20) : 15;
   if (videos.some(({ duration, size, width, height }) => {
     if (size && size > videoCapabilities[model].videoMB * 1e6 || duration && (duration + .05 < minLength || duration > maxLength + .05)) return true;
@@ -68,8 +71,8 @@ export async function generateApimartVideo(composer: VideoComposer, prompt: stri
   const magi = composer.model === 'magi';
   const settings = videoOptions(composer);
   const options = magi && settings.imageMode === 'first-last' && images.length === 1 ? { ...settings, mode: 'first' as const } : settings;
-  const autoRatio = composer.model === 'happywan' ? settings.mode === 'edit' || settings.mode === 'extend' : magi ? settings.imageMode === 'first-last' : Boolean(images.length || videos.length);
-  const input = { model: composer.model, prompt, ratio: autoRatio ? 'auto' : composer.ratio, seconds: composer.seconds, options };
+  const autoRatio = videoFollowsInputRatio(composer, Boolean(images.length || videos.length));
+  const input = { model: composer.model, prompt, ratio: autoRatio ? 'auto' : composer.ratio, seconds: videoOutputSeconds(composer), options };
   const preliminary = planVideoRequest(input, images.length, videos.length, audio.length);
   const imageRefs = images.map(({ nodeId, asset }) => ({ nodeId, url: asset.url }));
   input.prompt = numberedMentionPrompt(prompt, mentions, imageRefs, imageRefs.map(ref => ref.url), index => preliminary.frames

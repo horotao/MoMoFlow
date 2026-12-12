@@ -84,6 +84,18 @@ test('Only exposed parameters take part and shared menus use compatible choices'
   }
 });
 
+test('Seedance outputs omit controls fixed by the selected generation mode', () => {
+  const data = example();
+  const video = create.video({ x: 0, y: 0 });
+  data.graph.nodes = [video];
+  data.outputs = [{ ...data.outputs[0], id: video.id, kind: 'video', enabled: ['模型', '宽高比', '时长'] }];
+  for (const mode of ['reference', 'first', 'first-last', 'edit', 'extend'] as const) {
+    video.data.videoComposer!.modelOptions = { seedance: { mode, imageMode: mode.startsWith('first') ? 'first-last' : 'auto' } };
+    const labels = outputSettings(data).groups[0].rows.map(row => row.label);
+    assert.deepEqual(labels, mode === 'edit' ? ['模型'] : mode === 'reference' ? ['模型', '宽高比', '时长'] : ['模型', '时长']);
+  }
+});
+
 test('Different media do not share ratios and single outputs retain their controls', () => {
   const data = example();
   data.outputs = data.outputs.slice(0, 1);

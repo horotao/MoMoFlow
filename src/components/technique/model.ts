@@ -13,6 +13,7 @@ import { activeFileAsset } from '../../nodes/fileCollection.ts';
 import { selectedImageResult } from '../../nodes/annotationGraph.ts';
 import { resolveTextValue } from '../../nodes/textVariables.ts';
 import { composerModelId } from '../../nodes/imageComposerSettings.ts';
+import { videoFollowsInputRatio, videoModelId, videoOptions } from '../../nodes/apimartVideo.ts';
 import { routedEdges } from '../../nodes/router.ts';
 import { outputModelFields } from './outputModels.ts';
 import { grokImageModel } from '../../nodes/grokImage.ts';
@@ -42,7 +43,14 @@ export const validSlots = (items: Slot[]) => items.length > 0 && items.every((it
 export const ready = (listing: Listing) => Boolean(listing.name.trim());
 export function outputParameters(node: AppNode) {
   if (isCanvasTextNode(node)) return ['推理强度', '联网搜索'];
-  if (isCanvasVideo(node) && node.data.videoComposer) return ['宽高比', '时长'];
+  if (isCanvasVideo(node) && node.data.videoComposer) {
+    const composer = node.data.videoComposer;
+    if (videoModelId(composer) === 'seedance') {
+      if (videoOptions(composer).mode === 'edit') return [];
+      if (videoFollowsInputRatio(composer, false)) return ['时长'];
+    }
+    return ['宽高比', '时长'];
+  }
   if (!isImageGeneratorNode(node) || isImportedCanvasImage(node)) return [];
   const model = node.type === 'sunburst' ? composerModelId(node.data) : node.type;
   if (model === grokImageModel) return ['宽高比'];

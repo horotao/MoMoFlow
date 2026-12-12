@@ -53,9 +53,9 @@ test('Video enforces three typed inputs, slot limits and compatible forward and 
   const still = createLibraryNode('image', position), prompt = createLibraryNode('text', position);
   const nodes = [target, movie, still, prompt];
   const wire = (source: string, sourceHandle: string, targetHandle: string) => ({ id: source, source, sourceHandle, target: target.id, targetHandle });
-  const inputs = [wire(prompt.id, 'text', 'prompt'), wire(still.id, 'result', 'image-8'), wire(movie.id, 'video', 'video-2')];
+  const inputs = [wire(prompt.id, 'text', 'prompt'), wire(still.id, 'result', 'image-9'), wire(movie.id, 'video', 'video-4')];
   for (const edge of inputs) assert.ok(canConnect(edge, nodes, []));
-  for (const edge of [wire(prompt.id, 'text', 'video-0'), wire(still.id, 'result', 'image-9'), wire(movie.id, 'video', 'video-3'),
+  for (const edge of [wire(prompt.id, 'text', 'video-0'), wire(still.id, 'result', 'image-10'), wire(movie.id, 'video', 'video-5'),
     { ...inputs[2], target: movie.id }, { ...inputs[0], target: movie.id }]) assert.equal(canConnect(edge, nodes, []), false);
   assert.equal(canConnect(inputs[2], nodes, inputs), false);
   assert.deepEqual(connectionChoices(pending(movie.id, 'source', 'video'), nodes).map(choice => choice.handleId), ['video-0', 'item-0', 'in']);
@@ -63,6 +63,42 @@ test('Video enforces three typed inputs, slot limits and compatible forward and 
   for (const legacy of [[], [text]]) {
     const restored = migrateLegacyImageGraph([...nodes, ...legacy], inputs);
     assert.deepEqual(new Set(restored.edges.map(edge => edge.id)), new Set(inputs.map(edge => edge.id)));
+  }
+});
+
+test('Seedance frame ports, mentions and generation agree after mode switches', async () => {
+  const { libraryNodeFactories: create } = await import('../components/libraryCatalog.ts');
+  const { editPromptMentions } = await import('./promptMentions.ts');
+  const { videoRunInput } = await import('./videoRunInput.ts');
+  const position = { x: 0, y: 0 };
+  const video = create.video(position);
+  const first = create.image(position), last = create.image(position);
+  for (const node of [first, last]) node.data.results = [{ id: node.id, name: 'image.png', url: 'blob:' + node.id, kind: 'image' }];
+  const nodes = [first, last, video, create.video(position), create.audio(position)];
+  const wire = (index: number, sourceHandle: string, targetHandle: string) => ({
+    id: targetHandle, source: nodes[index].id, sourceHandle, target: video.id, targetHandle,
+  });
+  const start = wire(0, 'result', 'first-frame'), end = wire(1, 'result', 'last-frame');
+  const ref = wire(0, 'result', 'image-0'), clip = wire(3, 'video', 'video-0'), music = wire(4, 'audio', 'audio-0');
+  const run = (...edges: typeof start[]) => videoRunInput(video.id, video.data.videoComposer!, { nodes, edges });
+  video.data.videoComposer!.modelOptions = { seedance: { mode: 'first' } };
+  assert.ok(canConnect(start, nodes, []));
+  for (const edge of [end, ref, clip, music]) {
+    assert.equal(canConnect(edge, nodes, []), false);
+    assert.throws(() => run(start, edge), /帧图片/);
+  }
+  assert.equal(editPromptMentions(video.id, { prompt: '', mentions: [] }, nodes, [], first.id)?.added?.targetHandle, 'first-frame');
+  assert.throws(() => run(), /帧图片/);
+  assert.deepEqual(run(start).images.map(image => image.nodeId), [first.id]);
+  video.data.videoComposer!.modelOptions = { seedance: { imageMode: 'first-last' } };
+  assert.ok(canConnect(end, nodes, [start]));
+  assert.throws(() => run(start), /帧图片/);
+  assert.deepEqual(run(end, start).images.map(image => image.nodeId), [first.id, last.id]);
+  for (const mode of ['reference', 'edit', 'extend'] as const) {
+    video.data.videoComposer!.modelOptions = { seedance: { mode } };
+    for (const edge of [ref, clip, music]) assert.ok(canConnect(edge, nodes, []));
+    assert.throws(() => run(start), /断开帧图片/);
+    assert.throws(() => run(), mode === 'reference' ? /参考素材/ : /视频/);
   }
 });
 

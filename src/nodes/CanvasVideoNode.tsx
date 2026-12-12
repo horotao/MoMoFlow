@@ -24,9 +24,9 @@ import { readCanvasVideo } from './importCanvasVideo';
 import { downloadAsset, measureAsset } from './fileMedia';
 import { composerRunEvent, type ComposerRunRequest } from './canvasComposerRun';
 import { textOutputValue } from './textGeneration';
-import { activeVideoFrameHandles, acceptsVideoAudio, videoAudioHandles, defaultVideoComposer, videoFrameHandles, videoImageHandles, videoInputHandles, videoModelDisplay } from './videoComposer';
+import { activeVideoFrameHandles, acceptsVideoAudio, usesDedicatedFrameInputs, videoAudioHandles, defaultVideoComposer, videoFrameHandles, videoImageHandles, videoInputHandles, videoModelDisplay } from './videoComposer';
 import { generateApimartVideo, videoStopNotice } from './apimartVideoClient';
-import { normalizeVideoComposer, videoCapabilities, videoGenerationCredits, videoOptions } from './apimartVideo';
+import { normalizeVideoComposer, videoCapabilities, videoFollowsInputRatio, videoGenerationCredits, videoOptions } from './apimartVideo';
 import { selectedImageResult } from './annotationGraph';
 import { usePublishNodeGeneration } from './visibleCanvasText';
 import { isCanvasVideo, isNodeLocked, type AppNode, type CanvasAudio, type CanvasImage, type CanvasText, type CanvasVideo, type FileAsset, type VideoComposer } from './types';
@@ -69,9 +69,10 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const promptSource = sources.find(source => source.id === promptEdge?.source);
   const prompt = promptEdge ? promptSource?.type === 'batch' ? (batchReference?.prompt ?? '') : promptSource?.type === 'text' ? textOutputValue(promptSource.data) : '' : composer.prompt;
   const mentions = useCanvasMentions(id);
-  const frameMode = videoOptions(composer).imageMode === 'first-last';
   const options = videoOptions(composer);
-  const dedicatedFrames = frameMode && (composer.model === 'happywan' || composer.model === 'magi');
+  const frameMode = options.imageMode === 'first-last';
+  const frameHandles = activeVideoFrameHandles(composer);
+  const dedicatedFrames = usesDedicatedFrameInputs(composer);
   const magiFrames = composer.model === 'magi' && frameMode;
   const audioEnabled = !imported && acceptsVideoAudio(composer);
   const mediaInputs = [...videoFrameHandles, ...videoImageHandles, ...videoInputHandles, ...videoAudioHandles].flatMap(handle => {
@@ -102,9 +103,10 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
     } catch { return undefined; } // Connected batch or reference assets may still be loading.
   });
   const references = promptEdge ? [{ id: promptEdge.id, kind: 'text' as const, name: promptSource?.data.label || '上游 Text' }, ...mediaInputs] : mediaInputs;
-  const followsInputRatio = composer.model === 'happywan' ? options.mode === 'edit' || options.mode === 'extend' : composer.model === 'magi' ? magiFrames : mediaInputs.some(input => input.kind !== 'audio');
+  const followsInputRatio = videoFollowsInputRatio(composer, mediaInputs.some(input => input.kind !== 'audio'));
+  const sourceVideo = composer.model === 'seedance' && (options.mode === 'edit' || options.mode === 'extend');
   const reference = followsInputRatio
-    ? mediaInputs.find(input => input.asset && (magiFrames ? input.videoImageRole === 'First' : input.kind !== 'audio'))?.asset
+    ? mediaInputs.find(input => input.asset && (sourceVideo ? input.kind === 'video' : dedicatedFrames ? input.videoImageRole === 'First' : input.kind !== 'audio'))?.asset
     : undefined;
   const [measured, setMeasured] = useState<FileAsset>();
   useEffect(() => {
@@ -117,7 +119,7 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
   const nextRatio = dimensions ? `${dimensions.width}:${dimensions.height}` : magiFrames ? '16:9' : composer.ratio;
   const size = canvasImageSize(generation?.ratio ?? nextRatio, !generation && !dimensions && asset && hasImageDimensions(asset) ? asset : undefined);
   const internals = useUpdateNodeInternals();
-  useLayoutEffect(() => internals(id), [id, internals, size.width, size.height, incoming, imported, frameMode, audioEnabled, composer.model]);
+  useLayoutEffect(() => internals(id), [id, internals, size.width, size.height, incoming, imported, options.mode, audioEnabled, composer.model]);
   usePublishNodeGeneration(id, Boolean(generation));
   useLayoutEffect(() => {
     pendingUrls.current = pendingUrls.current.filter(url => url !== asset?.url && url !== data.lastFrame?.url);
@@ -285,13 +287,12 @@ export function CanvasVideoNode({ id, data, selected, isConnectable }: NodeProps
       textInput={!imported && <button type="button" className="image-node-input" disabled={locked} aria-label="Prompt input" data-connection-port="text" data-connected={Boolean(promptEdge) || undefined}>
         <span className="image-node-port-label"><ImagePromptIcon name="text" />Prompt</span><InputPortRing />
         <Handle type="target" id="prompt" position={Position.Left} isConnectable={connectable} /></button>}
-      frameInputs={frameMode && videoFrameHandles.map((handle, i) => {
-        if (composer.model === 'happywan' && !occupied.has(handle) && !activeVideoFrameHandles(composer).includes(handle)) return null;
-        const label = i === 0 ? 'First frame' : 'Last frame';
+      frameInputs={frameMode && videoFrameHandles.filter(handle => occupied.has(handle) || frameHandles.includes(handle)).map(handle => {
+        const label = handle === 'first-frame' ? 'First frame' : 'Last frame';
         return <button key={handle} type="button" aria-label={label} className="image-node-input" data-connection-port={handle}
           data-connected={occupied.has(handle) || undefined} disabled={locked}>
           <span className="image-node-port-label"><span className="image-node-port-icon image-node-port-icon-image" aria-hidden="true" />{label}</span>
-          <InputPortRing /><Handle type="target" position={Position.Left} id={handle} isConnectable={connectable} />
+          <InputPortRing /><Handle type="target" position={Position.Left} id={handle} isConnectable={connectable && frameHandles.includes(handle)} />
         </button>;
       })}
       videoInput={!imported && (!dedicatedFrames || videoCount > 0) && <button type="button" className="image-node-input" disabled={locked} aria-label="Video input" data-connection-port="video" data-connected={videoCount > 0 || undefined}>

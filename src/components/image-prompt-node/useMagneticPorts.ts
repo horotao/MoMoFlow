@@ -5,7 +5,7 @@ import { inputPortMinimumSpacing, inputPortSpacing, separateInputPorts } from '.
 // FLORA's rendered handle geometry: 160-unit attraction radius, 35% pull,
 // capped at 20 units, retargeted from the current position over 500ms (easeOutCubic).
 // Magnetic movement and the separate 150ms reveal never share a transform.
-export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, hasAudioInput = false, hasImageInput = true, slotLayoutKey?: string) {
+export function useMagneticPorts(hasVideoInput = false, frameLayoutKey: string | false = false, hasAudioInput = false, hasImageInput = true, slotLayoutKey?: string) {
   const register = useContext(CanvasPortPointerContext);
   const node = useRef<HTMLElement>(null);
   const input = useRef<HTMLButtonElement>(null);
@@ -169,7 +169,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       reduced.removeEventListener('change', retarget);
       finePointer.removeEventListener('change', retarget);
     };
-  }, [register, hasVideoInput, hasFrameInputs, hasAudioInput, hasImageInput, slotLayoutKey]);
+  }, [register, hasVideoInput, frameLayoutKey, hasAudioInput, hasImageInput, slotLayoutKey]);
 
   return { node, input, secondInput, output, textInput, videoInput, audioInput };
 }

@@ -1,7 +1,7 @@
 import { selectedAudioAsset } from './audioPreview.ts';
 import { textOutputValue } from './textGeneration.ts';
-import { activeVideoFrameHandles, videoAudioHandles, videoFrameHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
-import { videoOptions } from './apimartVideo.ts';
+import { activeVideoFrameHandles, isVideoFrameHandle, videoAudioHandles, videoFrameHandles, videoImageHandles, videoInputHandles } from './videoComposer.ts';
+import { requireVideoReferences, videoOptions } from './apimartVideo.ts';
 import { selectedImageResult } from './annotationGraph.ts';
 import { isCanvasAudio, isCanvasTextNode, isCanvasVideo, isImageGeneratorNode, type AppNode, type FileAsset, type VideoComposer } from './types.ts';
 
@@ -19,14 +19,15 @@ export function videoRunInput(id: string, config: VideoComposer, graph: { nodes:
   });
   const options = videoOptions(config);
   const useFrames = options.imageMode === 'first-last';
-  if (useFrames && liveEdges.some(edge => videoImageHandles.includes(edge.targetHandle ?? '') || videoInputHandles.includes(edge.targetHandle ?? ''))) {
-    throw new Error(`首尾帧模式只接收帧图片。请断开普通参考素材，或切换到${config.model === 'happywan' ? '「文本或参考素材」' : config.model === 'magi' ? '「参考素材」' : ' Auto'}。`);
-  }
+  const explicitMode = config.model === 'happywan' || config.model === 'seedance';
   if (useFrames) {
-    if (config.model === 'happywan') {
+    if (liveEdges.some(({ targetHandle }) => videoImageHandles.includes(targetHandle ?? '') || videoInputHandles.includes(targetHandle ?? '') || videoAudioHandles.includes(targetHandle ?? ''))) {
+      throw new Error('帧图片不能与普通参考素材混用。请断开参考素材或切换生成模式。');
+    }
+    if (explicitMode) {
       const required = activeVideoFrameHandles(config);
       if (!required.every(handle => liveEdges.some(edge => edge.targetHandle === handle))
-        || liveEdges.some(edge => videoFrameHandles.some(handle => handle === edge.targetHandle) && !required.includes(edge.targetHandle ?? ''))) {
+        || liveEdges.some(edge => isVideoFrameHandle(edge.targetHandle) && !required.includes(edge.targetHandle ?? ''))) {
         throw new Error('请按所选生成模式连接对应的帧图片。');
       }
     } else if (config.model === 'magi') {
@@ -35,11 +36,12 @@ export function videoRunInput(id: string, config: VideoComposer, graph: { nodes:
       throw new Error('请分别连接首帧和尾帧图片。');
     }
   }
-  if (config.model === 'happywan' && !useFrames && liveEdges.some(edge => videoFrameHandles.some(handle => handle === edge.targetHandle))) {
+  if (explicitMode && !useFrames && liveEdges.some(edge => isVideoFrameHandle(edge.targetHandle))) {
     throw new Error('请断开帧图片，再连接参考素材。');
   }
   const images = inputs([...videoFrameHandles, ...videoImageHandles], node => isImageGeneratorNode(node) ? selectedImageResult(node) : undefined);
   const videos = inputs(videoInputHandles, node => isCanvasVideo(node) ? node.data.asset : undefined).map(ref => ref.asset);
   const audio = inputs(videoAudioHandles, node => isCanvasAudio(node) ? selectedAudioAsset(node.data) : undefined).map(ref => ref.asset);
+  requireVideoReferences(options.mode, images.length, videos.length, audio.length);
   return { runPrompt, mentions: textEdge ? undefined : config.mentions, images, videos, audio };
 }

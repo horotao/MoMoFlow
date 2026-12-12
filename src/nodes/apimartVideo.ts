@@ -10,7 +10,7 @@ export const magiOutputRatios = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] as
 export const videoRatios = [...magiOutputRatios, 'auto'] as const;
 export const videoCapabilities = {
   seedance: { apiModel: 'seedance-2-5-flash', resolutions: ['720p', '480p'], min: 4, max: 30, ratios: videoRatios,
-    modes: ['auto', 'reference', 'first', 'first-last', 'edit', 'extend'], imageMax: 9, videoMax: 3, audioMax: 5, videoMB: 200 },
+    modes: ['auto', 'reference', 'first', 'first-last', 'edit', 'extend'], imageMax: 10, videoMax: 5, audioMax: 5, videoMB: 200 },
   kling: { apiModel: 'kling-v4-flash', resolutions: ['720p'], min: 3, max: 20,
     ratios: ['16:9', '1:1', '9:16', '21:9', 'auto'], modes: ['auto', 'reference', 'first', 'edit', 'extend'], imageMax: 9, videoMax: 3, audioMax: 0, videoMB: 200 },
   minimax: { apiModel: 'MiniMax-H3', resolutions: ['2K', '768P'], min: 4, max: 15, ratios: videoRatios,
@@ -41,17 +41,39 @@ export function normalizeVideoComposer(composer: VideoComposer): VideoComposer {
 
 export function videoOptions(composer: VideoComposer, model = videoModelId(composer)): VideoOptions {
   // Only forward current canvas settings, including when reopening older workflows.
-  const { resolution, generateAudio, keepAudio, imageMode } = composer.modelOptions?.[model] ?? {};
-  if (model === 'happywan') {
-    const mode = videoCapabilities.happywan.modes.find(value => value === composer.modelOptions?.happywan?.mode) ?? 'auto';
+  const { resolution, generateAudio, keepAudio, imageMode, mode: savedMode } = composer.modelOptions?.[model] ?? {};
+  if (model === 'happywan' || model === 'seedance') {
+    // Old Seedance nodes used imageMode to opt into frame ports. A legacy mode alone never did.
+    const requested = model === 'seedance' && (!savedMode || savedMode === 'first-last' && !imageMode) ? imageMode : savedMode;
+    const mode = videoCapabilities[model].modes.find(value => value === requested) ?? 'auto';
     return { mode, imageMode: ['first', 'last', 'first-last'].includes(mode) ? 'first-last' : 'auto', resolution, generateAudio };
   }
   const mode = model !== 'kling' && imageMode === 'first-last' ? 'first-last' : 'auto';
   return { imageMode: mode, mode, resolution, generateAudio, keepAudio };
 }
+
+export function videoFollowsInputRatio(composer: VideoComposer, hasVisualInput: boolean) {
+  const model = videoModelId(composer);
+  const { mode, imageMode } = videoOptions(composer, model);
+  if (mode === 'edit' || mode === 'extend') return true;
+  if (model === 'seedance') return imageMode === 'first-last' || mode === 'auto' && hasVisualInput;
+  if (model === 'happywan') return false;
+  if (model === 'magi') return imageMode === 'first-last';
+  return hasVisualInput;
+}
+
+export function videoOutputSeconds(composer: VideoComposer) {
+  return videoOptions(composer).mode === 'edit' ? -1 : composer.seconds;
+}
+
 export function videoReferenceUrl(value: unknown) {
   if (typeof value === 'string' && /^asset:\/\/[\w-]{1,256}$/.test(value)) return value;
   try { return apimartInputUrl(value); } catch { throw new Error('参考素材需要公开 HTTPS 地址或已审核的 APIMart 素材 ID。'); }
+}
+
+export function requireVideoReferences(mode: VideoMode | undefined, imageCount: number, videoCount: number, audioCount: number) {
+  if (mode === 'reference' && !imageCount && !videoCount && !audioCount) throw new Error('请先连接参考素材。');
+  if ((mode === 'edit' || mode === 'extend') && !videoCount) throw new Error('请连接待编辑或延长的视频。');
 }
 
 type OptionsInput = Record<string, unknown>;
@@ -78,11 +100,10 @@ export function planVideoRequest(input: OptionsInput, imageCount: number, videoC
   if (frames && (imageCount !== (mode === 'first-last' ? 2 : 1) || videoCount || audioCount)) {
     throw new Error(mode === 'first-last' ? '首尾帧模式需要按顺序连接两张图片，不可混用视频或音频。' : '此帧模式需要恰好一张图片，不可混用视频或音频。');
   }
-  if (mode === 'reference' && !hasRefs) throw new Error('请先连接参考素材。');
+  requireVideoReferences(mode, imageCount, videoCount, audioCount);
   if (id === 'minimax' && audioCount && !imageCount && !videoCount) throw new Error('MiniMax H3 的参考音频需与图片或视频一起使用。');
   if (id === 'happywan' && extending && audioCount) throw new Error('视频延长不支持参考音频。');
-  if (id === 'happywan' && (editing || extending) && !videoCount) throw new Error('请连接待编辑或延长的视频。');
-  if ((editing || extending) && (id === 'kling' ? videoCount !== 1 : !videoCount)) throw new Error('请连接所需的源视频：可灵需要恰好一段，Seedance 至少一段。');
+  if (id === 'kling' && (editing || extending) && videoCount !== 1) throw new Error('可灵需要恰好一段源视频。');
   if (id === 'kling' && extending && imageCount) throw new Error('可灵续写只接收一段源视频，不能添加参考图。');
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   if (id === 'happywan') {
@@ -174,7 +195,8 @@ export function parseVideoTaskResult(result: { videos?: { url?: unknown; last_fr
 // Gold prices per second. Reference clips affect each model's billable duration differently.
 export function videoGenerationCredits(composer: VideoComposer, imageCount: number, videoDurations: (number | undefined)[]) {
   if (composer.model === 'happywan') return undefined; // APIMart publishes the final cost with the task.
-  const output = composer.seconds === -1 ? 30 : composer.seconds;
+  const seconds = videoOutputSeconds(composer);
+  const output = seconds === -1 ? 30 : seconds;
   if (composer.model === 'magi') return output * 0.8;
   let input = 0;
   for (const duration of videoDurations) {
