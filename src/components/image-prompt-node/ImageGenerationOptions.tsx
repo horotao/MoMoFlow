@@ -6,9 +6,8 @@ import { useState } from 'react';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { resolveTextValue } from '../../nodes/textVariables';
 import { isImageInputHandle } from '../../nodes/connectionRules';
-import { imageComposerCredits } from '../../nodes/imageComposerPricing';
+import { imageComposerEstimate, imageEstimateLabel } from '../../nodes/imageComposerPricing';
 import { routedEdges } from '../../nodes/router';
-import { creditLabel } from '../../nodes/mediaCredits';
 import { GenerationOptionsPanel } from './GenerationOptionsPanel';
 import type { AppNode, SunburstNode } from '../../nodes/types';
 import { changeComposerChannel, changeComposerSettings, composerAspectRatio, composerAspectRatios, composerChannel, composerModelId, composerModelSelection, composerSettings } from '../../nodes/imageComposerSettings';
@@ -77,7 +76,15 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   const channel = composerChannel(data);
   const gpt25 = channel.startsWith('gpt-image-2.5');
   const prompts = (batchPrompts ?? [prompt]).map(value => value ?? prompt ?? composer.prompt);
-  const estimate = imageComposerCredits(data, prompts, referenceCount);
+  const estimate = imageComposerEstimate(data, prompts, referenceCount);
+  const hasUsd = estimate?.usd !== undefined;
+  const creditTip = selection.modelIds.includes('nano-banana-3')
+    ? '按 APIMart 黄金价估算。Nano Banana 3 每次按一张输出预估。标准版计入提示词和参考图，按实际 Token 结算。EXT 按分辨率和实际输出张数结算。'
+    : '按 APIMart 黄金价和本次生成参数估算。按 token 计费的模型以实际用量结算。';
+  const costTip = !hasUsd ? creditTip : estimate.credits !== undefined
+    ? 'OpenAI 官方费用按美元估算，APIMart 用量按积分估算。各渠道分别结算。'
+    : estimate.usd === null ? 'OpenAI 官方按实际用量以美元结算，当前设置无法提前估算费用。'
+    : '按 OpenAI 官方美元定价估算，包含提示词、参考图和图像输出的预计费用。实际费用以 OpenAI 账单为准。';
   const showBackground = nano3 || !nano && !kling && !mj && !grok && (seedream || !isApimartExt(channel));
   const transparent = showBackground && settings.background === 'transparent';
   const svgAvailable = channel === 'openai' && !inpaintOnly
@@ -137,10 +144,8 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
         choices={formats} labels={formats.map(format => format.toUpperCase())}
         disabled={locked} onChange={value => setSetting('outputFormat', value)} /></div>}
       {data.lessonPreset ? <div className="generation-options-cost"><span>课程预设</span><span>不消耗积分</span></div> : <div className="generation-options-cost">
-        <span>预计用量<ImagePromptInfoTip label="生成费用">{selection.modelIds.includes('nano-banana-3')
-          ? '按 APIMart 黄金价估算。Nano Banana 3 每次按一张输出预估。标准版计入提示词和参考图，按实际 Token 结算。EXT 按分辨率和实际输出张数结算。'
-          : '按 APIMart 黄金价和本次生成参数估算。按 token 计费的模型以实际用量结算。'}</ImagePromptInfoTip></span>
-        <span aria-live="polite">{estimate === undefined ? '待确定' : creditLabel(estimate)}</span>
+        <span>{hasUsd ? '预计费用' : '预计用量'}<ImagePromptInfoTip label="生成费用">{costTip}</ImagePromptInfoTip></span>
+        <span aria-live="polite">{(estimate && imageEstimateLabel(estimate)) ?? '待确定'}</span>
       </div>}
   </GenerationOptionsPanel>;
 }

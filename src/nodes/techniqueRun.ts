@@ -1,6 +1,6 @@
 import { duplicateNodes } from './duplicateNodes.ts';
 import { composerModelId } from './imageComposerSettings.ts';
-import { imageComposerCredits } from './imageComposerPricing.ts';
+import { imageComposerEstimate, sumImageEstimates, type ImageEstimate } from './imageComposerPricing.ts';
 import type { Edge, Rect } from '@xyflow/react';
 import { libraryNodeFactories as create } from '../components/libraryCatalog.ts';
 import type { Slot } from '../components/technique/model.ts';
@@ -294,10 +294,10 @@ export function resultColumn(
 
 // Use the same estimate as the image inspector. Do not quote a partial total
 // for workflows containing metered text, audio or video steps.
-export function estimatedCredits(data: TechniqueData, inputs: ReturnType<typeof bindings>) {
+export function estimateTechniqueCost(data: TechniqueData, inputs: ReturnType<typeof bindings>) {
   try {
     const { graph, order } = prepareTechnique(data, inputs);
-    let total = 0;
+    const estimates: ImageEstimate[] = [];
     for (const id of order) {
       const n = graph.nodes.find((n) => n.id === id);
       if (!n || !isCanvasImageNode(n)) return;
@@ -306,15 +306,15 @@ export function estimatedCredits(data: TechniqueData, inputs: ReturnType<typeof 
       const prompt = source ? valueOf(graph.nodes.find((n) => n.id === source)) : n.data.composer.prompt;
       if (typeof prompt !== 'string') return;
       const selection = { modelIds: [composerModelId(n.data)], autoSelect: false, multiple: false };
-      const cost = imageComposerCredits(
+      const cost = imageComposerEstimate(
         { ...n.data, composer: { ...n.data.composer, quantity: 1, selection } },
         [prompt],
         edges.filter((e) => e.targetHandle?.startsWith('image-')).length
       );
       if (cost === undefined) return;
-      total += cost;
+      estimates.push(cost);
     }
-    return total;
+    return sumImageEstimates(estimates);
   } catch {
     return;
   }

@@ -1,5 +1,8 @@
 import { changeComposerSettings, composerChannel, composerModelId, composerModelSelection, composerSettings } from './imageComposerSettings.ts';
+import { gptImageVariants } from '../components/image-prompt-node/imagePromptModels.ts';
 import { estimateApimartImageCredits, estimateImageCost, estimatedPromptTokens } from './imagePricing.ts';
+import { creditLabel } from './mediaCredits.ts';
+import { textCostLabel as usdLabel } from './textPricing.ts';
 import { extImageOutputCredits, isApimartExt, sunburstResolutions } from './sunburst.ts';
 import { nanoBanana3ExtModel } from './nanoBanana.ts';
 import { klingImageOutputCredits, klingImageResolutions } from './klingImage.ts';
@@ -8,7 +11,30 @@ import type { SunburstNode } from './types.ts';
 
 type ImageData = SunburstNode['data'];
 
-function modelCredits(data: ImageData, prompts: string[], references: number) {
+// An absent unit is unused. A null amount means the channel bills by actual usage.
+export type ImageEstimate = { usd?: number | null; credits?: number | null };
+
+export function sumImageEstimates(estimates: ImageEstimate[]) {
+  const total: ImageEstimate = {};
+  for (const estimate of estimates) {
+    for (const unit of ['usd', 'credits'] as const) {
+      const amount = estimate[unit];
+      if (amount === undefined || total[unit] === null) continue;
+      total[unit] = amount === null ? null : (total[unit] ?? 0) + amount;
+    }
+  }
+  return total;
+}
+
+export function imageEstimateLabel({ usd, credits }: ImageEstimate, count = 1) {
+  if (usd === null || credits === null) return;
+  const parts = [];
+  if (usd !== undefined) parts.push(usdLabel(usd * count, true));
+  if (credits !== undefined) parts.push(creditLabel(credits * count));
+  return parts.join(' + ');
+}
+
+function modelCost(data: ImageData, prompts: string[], references: number) {
   const model = composerModelId(data);
   const { resolution, channel: nanoChannel } = composerSettings(data);
   const quantity = data.composer!.quantity;
@@ -48,26 +74,24 @@ function modelCredits(data: ImageData, prompts: string[], references: number) {
   }
   let total = 0;
   for (const prompt of prompts) {
-    // Pixel-sized direct requests use the output calculator at the equivalent Gold token rates.
-    const credits = channel === 'openai' ? estimateImageCost(data, prompt, references, quantity)
+    const cost = channel === 'openai' ? estimateImageCost(data, prompt, references, quantity)
       : estimateApimartImageCredits({ ...data, channelModel: channel }, prompt, references, quantity);
-    if (credits === undefined) return;
-    total += channel === 'openai' ? credits * 8 : credits;
+    if (cost === undefined) return;
+    total += cost;
   }
   return total;
 }
 
-export function imageComposerCredits(data: ImageData, prompts: string[], references: number) {
+export function imageComposerEstimate(data: ImageData, prompts: string[], references: number) {
   const selection = composerModelSelection(data);
   if (!data.composer || selection.autoSelect || !selection.modelIds.length) return;
-  let total = 0;
+  const estimates: ImageEstimate[] = [];
   for (const model of new Set(selection.modelIds)) {
     const branch = model === composerModelId(data) ? data : { ...data, ...changeComposerSettings(data, {
       selection: { modelIds: [model], autoSelect: false, multiple: false },
     }) };
-    const credits = modelCredits(branch, prompts, references);
-    if (credits === undefined) return;
-    total += credits;
+    const amount = modelCost(branch, prompts, references) ?? null;
+    estimates.push(gptImageVariants[model] && composerChannel(branch) === 'openai' ? { usd: amount } : { credits: amount });
   }
-  return total;
+  return sumImageEstimates(estimates);
 }

@@ -14,8 +14,8 @@ import { isTechnique, type CanvasTechnique } from '../../nodes/technique';
 import { syncImageReferenceRatios } from '../../nodes/imageReferenceRatio';
 import { isActiveTask } from '../../nodes/taskQueue';
 import { composerRunEvent, type ComposerRunRequest } from '../../nodes/canvasComposerRun';
-import { creditLabel } from '../../nodes/mediaCredits';
-import { estimatedCredits, bindings, outputTargets, resultColumn, type Value } from '../../nodes/techniqueRun';
+import { imageEstimateLabel } from '../../nodes/imageComposerPricing';
+import { estimateTechniqueCost, bindings, outputTargets, resultColumn, type Value } from '../../nodes/techniqueRun';
 import { inputPort, outputPort } from '../../nodes/techniquePorts';
 import { livePreview } from '../../nodes/techniqueHistory';
 import { executeTechnique } from './execute';
@@ -175,7 +175,7 @@ function useTechniqueInputs(id: string, data: CanvasTechnique['data']) {
       a.every((item, i) => item.slot === b[i].slot && item.wire?.id === b[i].wire?.id && item.value === b[i].value)
   );
 
-  const cost = useMemo(() => estimatedCredits(data, inputs), [data, inputs]);
+  const cost = useMemo(() => estimateTechniqueCost(data, inputs), [data, inputs]);
   return { inputs, cost };
 }
 
@@ -206,7 +206,8 @@ export function LiveTechnique({
     locked = !!data.locked || !connectable;
   const { inputs, cost } = useTechniqueInputs(id, data);
   const missing = inputs.find((i) => !i.value && (!i.slot.optional || i.wire));
-  const price = cost === undefined ? undefined : '预计使用 ' + creditLabel(cost * count);
+  const amount = cost && imageEstimateLabel(cost, count);
+  const price = amount && (cost.usd !== undefined ? '预计费用 ' : '预计使用 ') + amount;
   useLayoutEffect(() => () => active.current?.abort(), [inputs, data.graph, data.locked]);
   const report = (error: unknown) =>
     show({ kind: 'model-run', description: error instanceof Error ? error.message : '技法运行失败。' });

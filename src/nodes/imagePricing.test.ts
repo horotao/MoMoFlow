@@ -6,8 +6,9 @@ import { defaultSunburstSettings } from './sunburst.ts';
 const settings = { ...defaultSunburstSettings, size: '1024x1024', quality: 'low' } as const;
 
 test('GPT Image 2.6 matches the official calculator and prices inputs for each image', () => {
-  assert.equal(estimateImageCost(settings, '', 0, 1), 0.02469);
-  assert.equal(estimateImageCost(settings, 'test画', 1, 3), (24690 + 10 + 12288) * 3 / 1e6);
+  assert.equal(estimateImageCost(settings, '', 0, 1), 0.02472);
+  assert.equal(estimateImageCost(settings, 'test画', 1, 3), (24720 + 10 + 12288) * 3 / 1e6);
+  assert.equal(estimateImageCost({ ...settings, size: '1536x1152', quality: 'medium' }, '', 0, 1), 1347 * 30 / 1e6);
   assert.equal(estimateImageCost({ ...settings, size: '2048x2048', quality: 'xhigh' }, '', 0, 1), 0.19029);
 });
 

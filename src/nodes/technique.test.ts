@@ -59,11 +59,13 @@ import {
   outputTargets,
   unpackTechnique,
   bindings,
+  estimateTechniqueCost,
   prepareTechnique,
   resultColumn,
   material,
   valueOf,
 } from './techniqueRun.ts';
+import { imageEstimateLabel } from './imageComposerPricing.ts';
 import { inputPort, outputPort } from './techniquePorts.ts';
 import { canConnect, withoutReplacedInput } from './connectionRules.ts';
 import { migrateLegacyImageGraph } from '../persistence/legacyImageMigration.ts';
@@ -105,6 +107,20 @@ test('technique ports enforce types, replacement, missing inputs and fresh upstr
   assert.deepEqual(plan.order, [b.id, c.id, d.id]);
   assert.equal(valueOf(plan.graph.nodes.find((n) => n.id === a.id)), 'new prompt');
   assert.equal(valueOf(node.data.graph.nodes.find((n) => n.id === a.id)), 'example');
+});
+test('technique estimates keep OpenAI steps in dollars and APIMart steps in credits', () => {
+  const { node, input, wire, b } = recipe();
+  for (const step of node.data.graph.nodes) {
+    if (!isCanvasImageNode(step)) continue;
+    step.data.provider = step.id === b.id ? 'openai' : 'apimart';
+    step.data.channelModel = 'gpt-image-2.6-ext';
+    step.data.size = step.id === b.id ? '1024x1024' : '1:1';
+    step.data.resolution = '1K';
+    step.data.quality = 'xhigh';
+  }
+  const estimate = estimateTechniqueCost(node.data, bindings(node, [node, input], [wire]));
+  assert.ok(estimate);
+  assert.equal(imageEstimateLabel(estimate, 2), '≈$0.18735 + 0.34 积分');
 });
 test('independent result nodes retain their wires and order across project migration', () => {
   const { node, input, wire } = recipe();

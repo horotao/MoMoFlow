@@ -1,6 +1,6 @@
 import { validateSunburstSize, type SunburstSettings } from './sunburst.ts';
 
-// OpenAI GPT Image 2.6 output calculator, checked 2026-11-24.
+// OpenAI GPT Image 2.6 output calculator, checked 2026-12-12.
 // https://developers.openai.com/api/docs/guides/image-generation#calculating-costs
 const qualityGrid = {
   low: [16, 4.2], medium: [24, 3.3], high: [48, 1], xhigh: [64, 1], max: [96, 1],
@@ -19,7 +19,7 @@ export function estimateImageCost(settings: Pick<SunburstSettings, 'quality' | '
   // The calculator rounds exact half-grid ties to the nearest even integer.
   const rounded = shortGrid - floor === 0.5 ? floor + floor % 2 : Math.round(shortGrid);
   const base = Math.ceil(longGrid * rounded * (2_000_000 + width * height) / 4_000_000);
-  const outputTokens = Math.round(base * multiplier);
+  const outputTokens = Math.ceil(base * multiplier);
   return quantity * (estimatedPromptTokens(prompt) * 5 + referenceCount * 1536 * 8 + outputTokens * 30) / 1_000_000;
 }
 
