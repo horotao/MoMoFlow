@@ -1,9 +1,11 @@
-import { Joystick, ScanFace } from 'lucide-react';
+import { Joystick } from 'lucide-react';
 import { useMemo } from 'react';
 import { characterLockListing } from '../../nodes/characterLockListing';
 import type { CanvasTechnique } from '../../nodes/technique';
 import { characterLockGraph } from '../technique/characterLock';
 import { techniqueTemplate } from '../technique/techniqueLibrary';
+import reference from './assets/character-lock/reference.webp';
+import { CharacterLockPreview } from './CharacterLockPreview';
 
 export type TechniqueMenu = {
   items: CanvasTechnique[];
@@ -35,8 +37,12 @@ export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term
         {items.map((item, index) => {
           const number = offset + index + 1;
           const shortcut = number <= 9 ? String(number) : undefined;
-          const cover = item.data.cover || item.data.outputs.find((slot) => slot.kind === 'image')?.presets[0];
-          return (
+          const characterLock =
+            item.id === 'character-lock' ||
+            (item.data.name === characterLockListing.name && item.data.description === characterLockListing.description);
+          const cover = item.data.cover || item.data.outputs.find((slot) => slot.kind === 'image')?.presets[0] ||
+            (characterLock ? reference : undefined);
+          const row = (
             <button
               key={item.id}
               type="button"
@@ -49,18 +55,13 @@ export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term
               }}
             >
               <span className="flora-technique-cover">
-                {cover ? (
-                  <img src={cover} alt="" draggable={false} />
-                ) : item.id === 'character-lock' ? (
-                  <ScanFace size={20} />
-                ) : (
-                  <Joystick size={18} />
-                )}
+                {cover ? <img src={cover} alt="" draggable={false} /> : <Joystick size={18} />}
               </span>
               <span className="flora-technique-name">{item.data.name}</span>
               {shortcut && <span aria-hidden="true">{shortcut}</span>}
             </button>
           );
+          return characterLock ? <CharacterLockPreview key={item.id}>{row}</CharacterLockPreview> : row;
         })}
       </div>
     );

@@ -164,3 +164,86 @@
   color: var(--muted-foreground);
 }
 .flora-technique-build:is(:hover, :focus-visible) { color: var(--foreground); background: var(--menu-option-fill); }
+
+.flora-technique-item:is([data-state='delayed-open'], [data-state='instant-open']) { background: var(--menu-option-fill); }
+.flora-technique-preview {
+  z-index: 1201;
+  width: min(256px, var(--radix-tooltip-content-available-width));
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground-subtle);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: blur(var(--blur-md));
+  box-shadow: var(--shadow-overlay);
+  font: var(--type-body-size)/1.25 var(--font-ui);
+  user-select: none;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+  --preview-ease: cubic-bezier(.22, 1, .36, 1);
+  animation: technique-preview-in 150ms var(--preview-ease) both;
+}
+.flora-technique-preview[data-state='closed'] {
+  pointer-events: none;
+  animation: technique-preview-out 80ms var(--preview-ease) both;
+}
+@keyframes technique-preview-in {
+  from { opacity: 0; scale: .97; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes technique-preview-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: .97; }
+}
+.flora-technique-demo {
+  position: relative;
+  aspect-ratio: 919 / 586;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #d8d0c7;
+}
+.flora-technique-reference, .flora-technique-angles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flora-technique-reference {
+  object-fit: cover;
+  object-position: center 9%;
+  animation: technique-reference-fade 2050ms linear infinite;
+}
+.flora-technique-angles {
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px 8px;
+  animation: technique-angles-reveal 2050ms cubic-bezier(.2, .7, .3, 1) infinite;
+}
+.flora-technique-angles img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-xs);
+  background: white;
+}
+/* Fade the input, then reveal both rows from the center and hold the six views. */
+@keyframes technique-reference-fade {
+  0%, 14% { opacity: 1; }
+  31%, 100% { opacity: 0; }
+}
+@keyframes technique-angles-reveal {
+  0%, 24% { clip-path: inset(50% 0); }
+  41%, 100% { clip-path: inset(0); }
+}
+.flora-technique-caption {
+  display: grid;
+  margin: 16px 4px 0;
+  row-gap: 2px;
+}
+.flora-technique-caption strong { color: var(--foreground); font-weight: var(--font-weight-semibold); }
+@media (prefers-reduced-motion: reduce) {
+  .flora-technique-preview, .flora-technique-preview[data-state='closed'],
+  .flora-technique-reference, .flora-technique-angles { animation: none; }
+  .flora-technique-reference { display: none; }
+}
