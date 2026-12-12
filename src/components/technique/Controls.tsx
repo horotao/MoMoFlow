@@ -3,12 +3,16 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
+import inputFilm from './assets/select-input.mp4';
+import inputStill from './assets/select-input.jpg';
+import outputFilm from './assets/select-output.mp4';
+import outputStill from './assets/select-output.jpg';
 import introFilm from './assets/workflow-intro.mp4';
 import introStill from './assets/workflow-intro.jpg';
 import reuseFilm from './assets/workflow-reuse.mp4';
 import reuseStill from './assets/workflow-reuse.jpg';
 
-import { guide, mediaRoot, type Slot } from './model';
+import type { Slot } from './model';
 
 export function Hint({ text, children }: { text: string; children: ReactNode }) {
   return (
@@ -201,7 +205,15 @@ const introSlides = [
   },
 ];
 
-function IntroFilm({ slide, active }: { slide: typeof introSlides[number]; active: boolean }) {
+function GuideFilm({
+  slide,
+  active,
+  className,
+}: {
+  slide: { film: string; still: string; description: string };
+  active: boolean;
+  className?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const reduced = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -233,10 +245,11 @@ function IntroFilm({ slide, active }: { slide: typeof introSlides[number]; activ
       window.removeEventListener('pageshow', resume);
     };
   }, [active, reduced, failed]);
-  if (reduced || failed) return <img src={still} alt={description} />;
+  if (reduced || failed) return <img className={className} src={still} alt={description} />;
   return (
     <video
       ref={ref}
+      className={className}
       src={film}
       aria-label={description}
       autoPlay={active}
@@ -281,7 +294,7 @@ export function Intro({ close }: { close: () => void }) {
           >
             {introSlides.map((slide, i) => (
               <div key={slide.film} aria-hidden={index !== i}>
-                <IntroFilm slide={slide} active={index === i} />
+                <GuideFilm slide={slide} active={index === i} />
               </div>
             ))}
           </div>
@@ -317,13 +330,19 @@ export function Intro({ close }: { close: () => void }) {
   );
 }
 
-export function Demo({ name }: { name: string }) {
-  const [failed, set] = useState('');
-  return failed === name ? (
-    <a className="tb-demo" href={guide} target="_blank" rel="noreferrer">
-      了解更多
-    </a>
-  ) : (
-    <video className="tb-demo" key={name} src={mediaRoot + name} autoPlay muted loop playsInline onError={() => set(name)} />
-  );
+const selectionDemos = {
+  input: {
+    film: inputFilm,
+    still: inputStill,
+    description: '依次点击西装和模特照节点，将两张图片添加为输入。',
+  },
+  output: {
+    film: outputFilm,
+    still: outputStill,
+    description: '点击右下角的正面视频节点，将这段视频添加为输出。',
+  },
+};
+
+export function Demo({ side, active }: { side: 'input' | 'output'; active: boolean }) {
+  return <GuideFilm key={side} className="tb-demo" slide={selectionDemos[side]} active={active} />;
 }

@@ -339,7 +339,7 @@ export function TechniqueBuilder({
                     : '在画布上选择工作流中的输出节点。这些选项决定了其他人运行此技法时会获得哪些生成结果。'}
               </p>
               {!items.length ? (
-                <Demo name={(input ? 'Input' : 'Output') + '.mp4?tr=h-276'} />
+                <Demo side={side} active={modal === null} />
               ) : (
                 <Cards input={input} items={items} edges={graph.edges} set={update} url={url} />
               )}

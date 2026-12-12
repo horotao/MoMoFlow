@@ -185,5 +185,4 @@ export function canOmit(id: string, inputs: Slot[], edges: Edge[]) {
     .filter((e) => e.source === id)
     .every((e) => edges.some((other) => other.target === e.target && !missing.has(other.source)));
 }
-export const mediaRoot = 'https://media.flora.ai/Technique%20builder/';
 export const guide = 'https://docs.flora.ai/nodes/technique-builder#step-2-define-inputs';
