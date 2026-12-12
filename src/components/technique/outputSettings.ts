@@ -19,7 +19,7 @@ import { midjourneyRanges, midjourneySettings } from '../../nodes/midjourney.ts'
 import { magiOutputRatios, videoCapabilities, videoModelId } from '../../nodes/apimartVideo.ts';
 import type { ActionRange } from '../../nodes/actionNode/shared/range.ts';
 import { internalTextSteps, kindName, outputParameters } from './model.ts';
-import { isCharacterLock, outputModelSetting, routingFields, type OutputModelMenu } from './outputModels.ts';
+import { isCharacterLock, outputModelSetting, routingFields, textStepFields, type OutputModelMenu } from './outputModels.ts';
 
 const thinkingLevelLabels: Record<string, string> = {
   minimal: '最低',
@@ -207,8 +207,6 @@ function settingRows(node: AppNode, fields: string[]) {
   }
   return rows;
 }
-
-const textStepFields = ['模型', '推理强度'];
 
 export function textStepSettings(data: TechniqueData) {
   return internalTextSteps(data).map((node, index, steps) => ({

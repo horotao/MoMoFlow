@@ -15,10 +15,12 @@ import { resolveTextValue } from '../../nodes/textVariables.ts';
 import { composerModelId } from '../../nodes/imageComposerSettings.ts';
 import { routedEdges } from '../../nodes/router.ts';
 import type { TechniqueData } from '../../nodes/technique.ts';
-import { outputModelFields } from './outputModels.ts';
+import { enableTextOutputDefaults, outputModelFields } from './outputModels.ts';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 
 export const kindName = { text: '文本', image: '图片', video: '视频', audio: '音频', '3d': '三维模型' };
+// Keep the stored switch key compatible with previously saved techniques.
+export const settingName = (key: string) => key === '推理强度' ? '思考强度' : key;
 export type Slot = {
   id: string;
   promptFor?: string;
@@ -30,6 +32,7 @@ export type Slot = {
   placeholder: string;
   settings: string[];
   enabled: string[];
+  textSettingsVersion?: 1;
 };
 export const initialListing = {
   name: '',
@@ -118,7 +121,10 @@ export function candidates(nodes: AppNode[], connections: Edge[]) {
     content.set(node.id, item);
     const hasTextResult = isCanvasTextNode(node) && Boolean(node.data.text.trim());
     if ((!wiredInputs.has(node.id) || hasTextResult) && outgoing.has(node.id)) inputs.push(item);
-    if (incoming.has(node.id) && (!outgoing.has(node.id) || hasTextResult)) outputs.push(item);
+    if (incoming.has(node.id) && (!outgoing.has(node.id) || hasTextResult)) {
+      enableTextOutputDefaults(item, node);
+      outputs.push(item);
+    }
   }
   return { inputs, outputs, edges, content };
 }

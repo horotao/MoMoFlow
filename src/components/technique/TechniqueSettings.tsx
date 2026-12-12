@@ -9,6 +9,7 @@ import { deepSeekFlashModel } from '../../nodes/textGeneration';
 import { defaultPinnedImageModelIds } from '../image-prompt-node/imagePromptModels';
 import { GenerationOptionSelect } from '../image-prompt-node/GenerationOptionSelect';
 import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
+import { settingName } from './model';
 import { changeOutputSetting, outputSettings, textStepSettings, type OutputRow } from './outputSettings';
 
 export function TechniqueSettings({ id, data, disabled }: { id: string; data: TechniqueData; disabled: boolean }) {
@@ -20,7 +21,7 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
   function renderRow(row: OutputRow) {
     const { label, scope, range, choices, labels, value, modelMenu } = row;
     const key = label + '/' + scope;
-    const displayLabel = row.internalText && label === '推理强度' ? '思考强度' : label;
+    const displayLabel = settingName(label);
     const change = (next: string) => {
       if (disabled) return;
       updateNodeData(id, (current) => {
@@ -35,7 +36,7 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
           {scope && <h4>{scope}</h4>}
           <MediaModelPicker
             appearance="inspector"
-            label={row.internalText ? modelMenu.label : '选择生成模型'}
+            label={modelMenu.label === '选择文本模型' ? modelMenu.label : '选择生成模型'}
             menuLabel={modelMenu.label}
             name={model?.name ?? '各自设置'}
             brand={model?.brand}

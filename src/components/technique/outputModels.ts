@@ -12,8 +12,19 @@ import { isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isImportedCanvasIma
 import { videoModels } from '../../nodes/videoComposer.ts';
 import type { PromptModelOption } from '../image-prompt-node/ImagePromptModelMenu';
 import { gptImage25Channels, gptImageVariants, imagePromptModels, inpaintModels } from '../image-prompt-node/imagePromptModels.ts';
+import type { Slot } from './model.ts';
 
 export const routingFields = ['模型', '渠道商'];
+export const textStepFields = ['模型', '推理强度'];
+
+// Earlier builders saved text outputs with both controls off by default.
+// Mark the slot once so subsequent builder edits, including opt-outs, survive reload.
+export function enableTextOutputDefaults(slot: Slot, node: AppNode | undefined) {
+  if (slot.kind !== 'text' || slot.textSettingsVersion || !node || !isCanvasTextNode(node) || node.data.textSource) return;
+  slot.settings = [...new Set([...textStepFields, ...slot.settings])];
+  slot.enabled = [...new Set([...textStepFields, ...slot.enabled])];
+  slot.textSettingsVersion = 1;
+}
 
 export function outputModelFields(node: AppNode) {
   if (isCanvasImageNode(node) && !isImportedCanvasImage(node))
@@ -34,6 +45,7 @@ export function restoreOutputModelFields(data: TechniqueData) {
   const builtIn = data.techniqueId === swapBackgroundId || isCharacterLock(data);
   for (const slot of data.outputs) {
     const node = data.graph.nodes.find(item => item.id === slot.id);
+    enableTextOutputDefaults(slot, node);
     if (!node || slot.settings.includes('模型')) continue;
     const fields = outputModelFields(node);
     if (!fields.length) continue;

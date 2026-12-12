@@ -1,6 +1,6 @@
 import { migrateCharacterLockListing } from '../nodes/characterLockListing.ts';
 import { migrateSwapBackgroundExample } from '../nodes/swapBackgroundExample.ts';
-import { restoreOutputModelFields } from '../components/technique/outputModels.ts';
+import { enableTextOutputDefaults, restoreOutputModelFields } from '../components/technique/outputModels.ts';
 import { isTechnique, mapTechniqueMedia, mapTechniqueSourceMedia, type TechniqueSourceGraph } from '../nodes/technique.ts';
 import { pruneTechniqueSources } from '../nodes/techniqueSource.ts';
 import { isCanvasBatch } from '../nodes/types.ts';
@@ -177,7 +177,12 @@ export class WorkflowStorage {
       migrateSwapBackgroundExample(node.data);
       restoreOutputModelFields(node.data);
     }
-    for (const source of restoredSources) migrateCharacterLockListing(source);
+    for (const source of restoredSources) {
+      migrateCharacterLockListing(source);
+      for (const slot of source.outputs) {
+        if (slot.kind === 'text') enableTextOutputDefaults(slot, nodes.find(node => node.id === slot.id));
+      }
+    }
     const loaded: Workflow = { ...saved, nodes, edges: graph.edges, colorMode: 'dark' };
     if (restoredSources.length) loaded.techniqueSources = restoredSources;
     else delete loaded.techniqueSources;

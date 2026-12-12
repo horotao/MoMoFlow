@@ -16,7 +16,7 @@ import { normalMapTemplate } from './normalMap.ts';
 import { restoreOutputModelFields } from './outputModels.ts';
 import { changeOutputSetting, outputSettings, textStepSettings, type OutputRow } from './outputSettings.ts';
 import { swapBackgroundTemplate } from './swapBackground.ts';
-import { wire } from './techniqueLibrary.ts';
+import { insertTechnique, techniqueTemplate, wire } from './techniqueLibrary.ts';
 import { techniqueSummary } from './techniqueSummary.ts';
 
 const swap = () => swapBackgroundTemplate('http://localhost:5173');
@@ -175,6 +175,9 @@ test('自定义技法按步骤选文本模型，排除固定提示词、输入�
   data.graph = { nodes, edges };
   data.inputs = [content.get(source.id)!];
   data.outputs = [content.get(output.id)!];
+  assert.deepEqual(data.outputs[0].enabled, ['模型', '推理强度']);
+  data.outputs[0].enabled = [];
+  restoreOutputModelFields(data);
   assert.deepEqual(outputSettings(data).groups, []);
   const steps = textStepSettings(data);
   assert.deepEqual(steps.map(step => step.id), [first.id, second.id]);
@@ -190,6 +193,50 @@ test('自定义技法按步骤选文本模型，排除固定提示词、输入�
   assert.deepEqual(changeOutputSetting(data, model, 'gpt-6-luna'), data.graph);
   data.outputs[0].enabled = ['模型'];
   assert.deepEqual(outputSettings(data).groups[0].rows[0].ids, [output.id]);
+});
+
+test('旧画布和旧技法库的文本输出补齐模型与思考强度，保留已选参数和之后的开关', () => {
+  const { data } = swap();
+  data.techniqueId = 'old-custom';
+  const text = data.graph.nodes.find(isCanvasTextNode)!;
+  const slot = candidates(data.graph.nodes, data.graph.edges).content.get(text.id)!;
+  data.outputs = [slot, ...data.outputs];
+  delete slot.textSettingsVersion;
+  slot.settings = ['推理强度', '联网搜索'];
+  slot.enabled = ['联网搜索'];
+  const before = structuredClone(data);
+  const template = techniqueTemplate(data, 'old-custom');
+  template.data.outputs[0].settings.unshift('模型');
+  template.data.outputs[0].enabled = [];
+  restoreOutputModelFields(data);
+  restoreOutputModelFields(template.data);
+  assert.deepEqual(data.graph, before.graph);
+  assert.deepEqual(data.outputs[1], before.outputs[1]);
+  assert.deepEqual(slot.enabled, ['模型', '推理强度', '联网搜索']);
+  assert.deepEqual(slot.settings, slot.enabled);
+  assert.deepEqual(textStepSettings(data), []);
+  const copy = insertTechnique(template, { x: 0, y: 0 });
+  const rows = outputSettings(copy.data).groups[0].rows;
+  assert.deepEqual(rows.map(row => row.label), ['模型', '推理强度']);
+  assert.equal(rows[0].value, 'gpt-6.1-terra');
+  assert.equal(rows[1].value, 'low');
+  copy.data.graph = changeOutputSetting(copy.data, rows[0], deepSeekFlashModel);
+  copy.data.graph = changeOutputSetting(copy.data, rows[1], 'max');
+  const inputs = bindings(copy, [], []);
+  for (const input of inputs) {
+    const { id, name } = input.slot;
+    input.value = { kind: 'image', id, name, url: 'blob:' + id };
+  }
+  const { graph } = prepareTechnique(copy.data, inputs);
+  const request = textGenerationInput(text.id, graph.nodes, graph.edges);
+  assert.equal(request.model, deepSeekFlashModel);
+  assert.equal(request.reasoningEffort, 'max');
+  assert.deepEqual(template.data.graph, before.graph);
+  copy.data.outputs[0].enabled = ['推理强度'];
+  const saved = JSON.parse(JSON.stringify(copy.data));
+  restoreOutputModelFields(saved);
+  assert.deepEqual(saved.outputs[0].enabled, ['推理强度']);
+  assert.equal(outputSettings(saved).groups[0].rows[0].value, 'max');
 });
 
 test('model pickers share the image catalog and restrict bulk menus to compatible entries', () => {

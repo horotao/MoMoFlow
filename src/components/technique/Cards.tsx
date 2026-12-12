@@ -9,7 +9,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import type { Edge } from '@xyflow/react';
-import { kindName, canOmit, type Slot } from './model';
+import { kindName, canOmit, settingName, type Slot } from './model';
 import { Description, Media, Tip, Toggle, Upload } from './Controls';
 import './imageInputCard.css';
 
@@ -133,9 +133,9 @@ function Card({
               const checked = item.enabled.includes(key);
               return (
                 <div className="tb-row tb-setting-row" data-checked={checked ? 'true' : undefined} key={key}>
-                  <span className="tb-setting-name">{key}</span>
+                  <span className="tb-setting-name">{settingName(key)}</span>
                   <Toggle
-                    label={'允许调整' + key}
+                    label={'允许调整' + settingName(key)}
                     value={checked}
                     onChange={() =>
                       patch({
