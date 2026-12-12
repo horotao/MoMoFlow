@@ -12,6 +12,8 @@ function example() {
   ]));
   const { data } = characterLockGraph(media);
   for (const slot of data.outputs) slot.enabled = [...slot.settings];
+  // Exercise OpenAI-specific background controls and pixel sizes.
+  data.graph = changeOutputSetting(data, field(outputSettings(data).shared, '渠道商'), 'OpenAI 官方');
   return data;
 }
 

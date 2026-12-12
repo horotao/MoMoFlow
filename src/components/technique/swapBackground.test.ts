@@ -28,7 +28,7 @@ test('更换背景 provides a complete example and can be detached into four edi
     assert.ok(item.value && existsSync('public' + new URL(item.value).pathname));
   }
   assert.equal(view.internal.length, 1);
-  assert.equal(view.internal[0].model, 'GPT-6.1 Terra');
+  assert.equal(view.internal[0].model, 'DeepSeek V4.1 Flash');
   assert.deepEqual(view.internal[0].vision?.imageIds, data.inputs.map(item => item.id));
   assert.match(view.internal[0].vision?.instruction ?? '', /图二/);
   assert.match(view.internal[0].value ?? '', /perfume bottle/);
@@ -38,7 +38,7 @@ test('更换背景 provides a complete example and can be detached into four edi
   unpacked.edges.forEach((edge, i) => assert.ok(canConnect(edge, unpacked.nodes, unpacked.edges.slice(0, i))));
 });
 
-test('更换背景 requires both images and sends the new pair in order to both OpenAI steps', () => {
+test('更换背景按顺序将两张参考图传给 DeepSeek 和 APIMart EXT 的 GPT Image 2.6', () => {
   const node = swapBackgroundTemplate('http://localhost:5173');
   const inputs = bindings(node, [], []);
   const urls = ['blob:subject', 'blob:scene'];
@@ -58,7 +58,8 @@ test('更换背景 requires both images and sends the new pair in order to both 
   assert.deepEqual(tile.references?.map(item => item.value), urls);
   const request = textGenerationInput(order[0], graph.nodes, graph.edges);
   assert.deepEqual(request.images, urls);
-  assert.equal(request.model, 'gpt-6.1-terra');
+  assert.equal(request.model, 'deepseek-v4.1-flash');
+  assert.equal(request.reasoningEffort, 'high');
   const text = graph.nodes.find(n => n.id === order[0]);
   assert.ok(text && isCanvasTextNode(text));
   assert.equal(text.data.text, '');
@@ -71,7 +72,10 @@ test('更换背景 requires both images and sends the new pair in order to both 
   assert.equal(tasks.length, 1);
   const edit = tasks[0].imageRequest;
   assert.ok(edit);
-  assert.equal(edit.provider, 'openai');
+  assert.equal(edit.provider, 'apimart');
+  assert.equal(edit.channelModel, 'gpt-image-2.6-ext');
+  assert.equal(edit.variant, 'Sunburst');
+  assert.equal(edit.size, '4:3');
   assert.equal(edit.prompt, text.data.text);
   assert.deepEqual(edit.images, urls);
 });

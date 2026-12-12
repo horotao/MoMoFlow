@@ -49,7 +49,8 @@ test('深度图换图后重新分析，向 Nano Banana 3 传递同一张原图�
     const run = startRun(node.data, inputs, order);
     assert.equal(failRun(run).view.outputs[0].state, 'skipped');
     const request = textGenerationInput(text.id, graph.nodes, graph.edges);
-    assert.equal(request.model, 'gpt-6.1-terra');
+    assert.equal(request.model, 'deepseek-v4.1-flash');
+    assert.equal(request.reasoningEffort, 'high');
     assert.deepEqual(request.images, [url]);
     assert.doesNotMatch(request.prompt, /convex lens/);
     const template = request.prompt.split('\n\n').pop()!;
@@ -58,7 +59,7 @@ test('深度图换图后重新分析，向 Nano Banana 3 传递同一张原图�
     const [task] = prepareModel(graph, order[1]);
     assert.deepEqual(task.nanoBananaRequest, {
       model: 'nano-banana-3-ext', images: [url], prompt: text.data.text, aspectRatio: 'auto',
-      imageSize: '2K', outputFormat: 'png', thinkingLevel: 'high', background: 'auto',
+      imageSize: '1K', outputFormat: 'png', thinkingLevel: 'high', background: 'auto',
     });
   }
 });

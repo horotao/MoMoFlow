@@ -3,7 +3,7 @@ import { packageTechnique } from '../../nodes/technique.ts';
 import type { FileAsset } from '../../nodes/types.ts';
 import { libraryNodeFactories as create } from '../libraryCatalog.ts';
 import { candidates, initialListing } from './model.ts';
-import { techniqueTemplate, wire } from './techniqueLibrary.ts';
+import { techniqueSunburstDefaults, techniqueTemplate, techniqueTextDefaults, wire } from './techniqueLibrary.ts';
 import { swapBackgroundId, example, instruction, scenePresets } from '../../nodes/swapBackgroundExample.ts';
 
 export function swapBackgroundTemplate(origin: string) {
@@ -21,21 +21,15 @@ export function swapBackgroundTemplate(origin: string) {
   text.data.textComposer = {
     ...text.data.textComposer,
     prompt: instruction,
-    reasoningEffort: 'low',
-    selection: { modelIds: ['gpt-6.1-terra'], autoSelect: false, multiple: false },
+    ...techniqueTextDefaults(),
   };
 
   const result = photo('result', '换背景后的图片', 1536, 1152);
   const image = create.image({ x: 1536, y: 320 });
   image.data = {
     label: result.name,
-    provider: 'openai',
-    variant: 'Sunburst',
-    size: '1536x1152',
-    resolution: '1K',
-    quality: 'medium',
-    background: 'auto',
-    outputFormat: 'png',
+    ...techniqueSunburstDefaults,
+    size: '4:3',
     imageInputs: 16,
     composer: {
       prompt: '',

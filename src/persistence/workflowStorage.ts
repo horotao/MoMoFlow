@@ -7,6 +7,7 @@ import { isCanvasBatch } from '../nodes/types.ts';
 import { isCanvasAudio, isCanvasVideo, isFileNode, isImageGeneratorNode, isInteractiveEditNode } from '../nodes/types.ts';
 import { assetResources, nodeAssetUrls, techniqueSourceAssetUrls } from '../nodes/assetResources.ts';
 import { hasLegacyImageGraph, migrateLegacyImageGraph } from './legacyImageMigration.ts';
+import { migrateTechniqueDefaults } from './techniqueDefaults.ts';
 import type { Edge, Viewport } from '@xyflow/react';
 import type { AppNode, FileAsset } from '../nodes/types';
 
@@ -175,6 +176,7 @@ export class WorkflowStorage {
     for (const node of nodes) if (isTechnique(node)) {
       migrateCharacterLockListing(node.data);
       migrateSwapBackgroundExample(node.data);
+      migrateTechniqueDefaults(node.data);
       restoreOutputModelFields(node.data);
     }
     for (const source of restoredSources) {

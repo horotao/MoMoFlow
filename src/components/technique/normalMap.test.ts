@@ -52,7 +52,8 @@ test('Each normal map run analyzes the current image and sends it with the new p
     assert.equal(run.view.internal[0].value, undefined);
     assert.equal(failRun(run).view.outputs[0].state, 'skipped');
     const analysis = textGenerationInput(text.id, graph.nodes, graph.edges);
-    assert.equal(analysis.model, 'gpt-6.1-terra');
+    assert.equal(analysis.model, 'deepseek-v4.1-flash');
+    assert.equal(analysis.reasoningEffort, 'high');
     assert.deepEqual(analysis.images, [url]);
     assert.match(analysis.prompt, /1-nx, 1\+ny, 1\+nz/);
     assert.doesNotMatch(analysis.prompt, /lens rings/);
@@ -65,7 +66,7 @@ test('Each normal map run analyzes the current image and sends it with the new p
       model: 'nano-banana-3-ext',
       prompt: text.data.text,
       aspect_ratio: 'auto',
-      resolution: '2K',
+      resolution: '1K',
       thinking_level: 'high',
       background: 'auto',
       output_format: 'png',

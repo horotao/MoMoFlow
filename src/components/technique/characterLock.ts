@@ -7,7 +7,7 @@ import { createImportedCanvasImage } from '../../nodes/importCanvasImage.ts';
 import { canConnect } from '../../nodes/connectionRules.ts';
 import { characterLockListing } from '../../nodes/characterLockListing.ts';
 import { packageTechnique } from '../../nodes/technique.ts';
-import { wire } from './techniqueLibrary.ts';
+import { techniqueSunburstDefaults, wire } from './techniqueLibrary.ts';
 
 // Adapted from DJ Kim's FLORA Character Lock. Keep the sample's port order.
 const portrait =
@@ -70,20 +70,12 @@ export function characterLockGraph(media: Record<string, FileAsset> = {}) {
     text.data.textComposer.prompt = prompt;
     const image = create.image({ x: base ? 900 : 1800, y });
     const data = image.data;
-    delete data.channelModel;
-    Object.assign(data, {
-      label,
-      provider: 'openai',
-      variant: 'Sunburst',
-      size: full ? '1152x1536' : '1024x1024',
-      resolution: '1K',
-      quality: 'medium',
-      outputFormat: 'png',
-    });
+    const ratio = full ? '3:4' : '1:1';
+    Object.assign(data, { ...techniqueSunburstDefaults, label, size: ratio });
     data.composer = {
       prompt: '',
       quantity: 1,
-      ratio: full ? '3:4' : '1:1',
+      ratio,
       selection: { modelIds: ['gpt-image-2-6'], autoSelect: false, multiple: false },
     };
     if (media[key]) {

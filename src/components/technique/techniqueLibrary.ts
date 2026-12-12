@@ -1,7 +1,25 @@
 import { omit } from '../../lib/omit.ts';
+import { apimartFixedSettings, defaultSunburstSettings } from '../../nodes/sunburst.ts';
 import { isTechnique, type CanvasTechnique, type TechniqueData } from '../../nodes/technique.ts';
-import type { AppNode } from '../../nodes/types.ts';
+import { deepSeekFlashModel } from '../../nodes/textGeneration.ts';
+import type { AppNode, TextComposerData } from '../../nodes/types.ts';
 import type { XYPosition } from '@xyflow/react';
+
+export function techniqueTextDefaults(): Pick<TextComposerData, 'selection' | 'reasoningEffort'> {
+  return {
+    selection: { modelIds: [deepSeekFlashModel], autoSelect: false, multiple: false },
+    reasoningEffort: 'high',
+  };
+}
+
+export const techniqueSunburstDefaults = {
+  ...defaultSunburstSettings,
+  ...apimartFixedSettings,
+  provider: 'apimart',
+  channelModel: 'gpt-image-2.6-ext',
+  variant: 'Sunburst',
+  resolution: '1K',
+} as const;
 
 export const wire = (source: AppNode, target: AppNode, targetHandle: string, sourceHandle = 'result') => ({
   id: crypto.randomUUID(),

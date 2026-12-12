@@ -103,7 +103,7 @@ test('内置技法的文本模型独立切换，保留参考图、图片设置�
     const text = before.nodes.find(isCanvasTextNode)!;
     const row = field(textStepSettings(data)[0].rows, '模型');
     assert.deepEqual(row.ids, [text.id]);
-    assert.equal(row.value, 'gpt-6.1-terra');
+    assert.equal(row.value, deepSeekFlashModel);
     assert.equal(row.modelMenu?.models, textModels);
     const { order } = prepareTechnique(data, inputs);
     const previous = startRun(data, inputs, order);
@@ -121,8 +121,8 @@ test('内置技法的文本模型独立切换，保留参考图、图片设置�
         if (node.id !== text.id) assert.equal(data.graph.nodes[i], node);
       });
     }
-    assert.equal(previous.view.internal[0].model, 'GPT-6.1 Terra');
-    assert.deepEqual(text.data.textComposer.selection.modelIds, ['gpt-6.1-terra']);
+    assert.equal(previous.view.internal[0].model, 'DeepSeek V4.1 Flash');
+    assert.deepEqual(text.data.textComposer.selection.modelIds, [deepSeekFlashModel]);
   }
 });
 
@@ -142,7 +142,9 @@ test('文本思考强度跟随模型，保留原档位直到用户明确调整�
     const { graph, order } = prepareTechnique(data, inputs);
     assert.equal(textGenerationInput(order[0], graph.nodes, graph.edges).reasoningEffort, expected);
   }
-  checkEffort('low');
+  checkEffort('high');
+  change('模型', 'gpt-6.1-terra');
+  checkEffort('high');
   assert.deepEqual(row('推理强度').labels, ['低', '中', '高', '超高', '最高']);
   change('推理强度', 'xhigh');
   change('模型', deepSeekFlashModel);
@@ -199,6 +201,8 @@ test('旧画布和旧技法库的文本输出补齐模型与思考强度，保�
   const { data } = swap();
   data.techniqueId = 'old-custom';
   const text = data.graph.nodes.find(isCanvasTextNode)!;
+  text.data.textComposer.selection.modelIds = ['gpt-6.1-terra'];
+  text.data.textComposer.reasoningEffort = 'low';
   const slot = candidates(data.graph.nodes, data.graph.edges).content.get(text.id)!;
   data.outputs = [slot, ...data.outputs];
   delete slot.textSettingsVersion;
@@ -257,7 +261,12 @@ test('Character Lock changes all eight image steps together, but only one angle 
   const images = () => data.graph.nodes.filter(isCanvasImageNode).filter(n => n.id !== input);
   const shared = (name: string) => field(outputSettings(data).shared, name);
   assert.equal(images().length, 8);
+  assert.equal(shared('渠道商').value, 'APIMart EXT');
+  assert.ok(images().every(n => composerModelId(n.data) === 'gpt-image-2-6' && composerChannel(n.data) === 'gpt-image-2.6-ext'));
+  assert.deepEqual(images().map(n => n.data.size), ['1:1', '1:1', '1:1', '1:1', '3:4', '3:4', '3:4', '3:4']);
   assert.equal(shared('模型').ids.length, 6);
+  data.graph = changeOutputSetting(data, shared('渠道商'), 'OpenAI 官方');
+  assert.ok(images().every(n => composerChannel(n.data) === 'openai'));
   data.graph = changeOutputSetting(data, shared('模型'), 'gpt-image-2-6-flare');
   data.graph = changeOutputSetting(data, shared('渠道商'), 'APIMart EXT');
   assert.ok(images().every(n => composerModelId(n.data) === 'gpt-image-2-6-flare' && composerChannel(n.data) === 'gpt-image-2.6-ext'));
