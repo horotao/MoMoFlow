@@ -75,3 +75,22 @@ test('更换背景 requires both images and sends the new pair in order to both 
   assert.equal(edit.prompt, text.data.text);
   assert.deepEqual(edit.images, urls);
 });
+
+test('Preview uses actual input dimensions, then the requested ratio until the result arrives', () => {
+  const node = swapBackgroundTemplate('http://localhost:5173');
+  const example = exampleView(node.data);
+  assert.deepEqual(example.inputs.map(item => item.imageRatio), ['900:1200', '1536:1152']);
+  assert.equal(example.outputs[0].imageRatio, '1536:1152');
+  const inputs = bindings(node, [], []);
+  for (const input of inputs) {
+    input.value = { id: input.slot.id, name: input.slot.name, kind: 'image', url: 'blob:input', width: 600, height: 900 };
+  }
+  const { order } = prepareTechnique(node.data, inputs);
+  const run = startRun(node.data, inputs, order);
+  assert.equal(run.view.inputs[0].imageRatio, '600:900');
+  assert.equal(run.view.outputs[0].imageRatio, '4:3');
+  const next = finishStep(run, 'new prompt');
+  const done = finishStep(next, { id: 'out', name: 'out', kind: 'image', url: 'blob:out', width: 900, height: 1600 });
+  assert.equal(done.view.outputs[0].imageRatio, '900:1600');
+  assert.equal(next.view.outputs[0].imageRatio, '4:3');
+});

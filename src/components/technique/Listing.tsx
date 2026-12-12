@@ -1,32 +1,7 @@
 import { ScanFace, Upload as UploadIcon } from 'lucide-react';
 import { Description, Media, Tip, Upload } from './Controls';
 import type { Listing, Slot } from './model';
-export function Cost({ title = '暂无法估算费用' }: { title?: string }) {
-  return (
-    <span className="tb-cost" title={title} aria-label={title}>
-      {[0, 1, 2].map((i) => (
-        <svg
-          key={i}
-          aria-hidden
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        >
-          {[0, 90, 180, 270].map((angle) => (
-            <path
-              key={angle}
-              transform={'rotate(' + angle + ' 12 12)'}
-              d="M12 12C6 12 2 10 2 6a4 4 0 0 1 4-4c4 0 6 4 6 10Z"
-            />
-          ))}
-        </svg>
-      ))}
-    </span>
-  );
-}
+
 export function TechniqueCover({ data: d, cover }: { data: Listing; cover: Slot }) {
   const image = d.cover || (cover.kind === 'image' ? cover.presets[0] : '');
   return (
@@ -74,10 +49,6 @@ export function ListingForm({
         <input placeholder="例如，商品摄影生成器" value={d.name} onChange={(e) => patch({ name: e.target.value })} />
       </label>
       <Description value={d.description} onChange={(description) => patch({ description })} />
-      <section>
-        使用费用 <Tip label="如何计算使用费用？" text="费用取决于工作流和模型设置。当前预览暂无法估算费用。" />
-        <Cost />
-      </section>
       <section>
         缩略图 <Tip label="缩略图有什么用途？" text="选中技法节点时，详情面板会显示这张封面。" />
         <TechniqueCover data={d} cover={cover} />

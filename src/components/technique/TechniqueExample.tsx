@@ -13,11 +13,13 @@ export function ExampleRow({
   slot,
   output,
   disabled,
+  singleExample,
 }: {
   id: string;
   slot: Slot;
   output: boolean;
   disabled: boolean;
+  singleExample: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null),
@@ -122,7 +124,7 @@ export function ExampleRow({
             <section>
               <b>{slot.name}</b>
               {slot.description && <p>{slot.description}</p>}
-              {slot.presets.map((value, i) => (
+              {(singleExample ? slot.presets.slice(0, 1) : slot.presets).map((value, i) => (
                 <div key={i} className="tb-sample">
                   <Media kind={slot.kind} value={value} />
                   {!output && !wired && (

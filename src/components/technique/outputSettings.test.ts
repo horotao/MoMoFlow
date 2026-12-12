@@ -25,7 +25,7 @@ test('Six Character Lock outputs share controls without flattening portrait and 
   const data = example();
   const { shared, groups } = outputSettings(data);
   assert.equal(groups.length, 6);
-  assert.equal(shared.length, 5);
+  assert.deepEqual(shared.map(row => row.label), ['模型', '渠道商', '宽高比', '分辨率', '质量', '背景', '输出格式']);
   assert.equal(field(shared, '宽高比').value, undefined);
   assert.equal(field(shared, '质量').value, 'medium');
   const original = data.graph;

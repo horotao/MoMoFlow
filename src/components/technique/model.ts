@@ -14,6 +14,8 @@ import { selectedImageResult } from '../../nodes/annotationGraph.ts';
 import { resolveTextValue } from '../../nodes/textVariables.ts';
 import { composerModelId } from '../../nodes/imageComposerSettings.ts';
 import { routedEdges } from '../../nodes/router.ts';
+import { outputModelFields } from './outputModels.ts';
+import { grokImageModel } from '../../nodes/grokImage.ts';
 
 export const kindName = { text: '文本', image: '图片', video: '视频', audio: '音频', '3d': '三维模型' };
 export type Slot = {
@@ -32,18 +34,19 @@ export const initialListing = {
   name: '',
   description: '',
   cover: '',
-  fill: false,
+  fill: true,
   coverOutput: '',
 };
 export type Listing = typeof initialListing;
 export const validSlots = (items: Slot[]) => items.length > 0 && items.every((item) => item.name.trim());
 export const ready = (listing: Listing) => Boolean(listing.name.trim());
-function settings(node: AppNode) {
+export function outputParameters(node: AppNode) {
   if (isCanvasTextNode(node)) return ['推理强度', '联网搜索'];
   if (isCanvasVideo(node) && node.data.videoComposer) return ['宽高比', '时长'];
   if (!isImageGeneratorNode(node) || isImportedCanvasImage(node)) return [];
   const model = node.type === 'sunburst' ? composerModelId(node.data) : node.type;
-  if (model === 'nano-banana-3') return ['宽高比', '分辨率', '思考'];
+  if (model === grokImageModel) return ['宽高比'];
+  if (model === 'nano-banana-3') return ['宽高比', '分辨率', '思考', '背景'];
   if (model.startsWith('gpt-image')) return ['宽高比', '分辨率', '质量', '背景', '输出格式'];
   if (model.startsWith('midjourney')) return ['宽高比', '风格化', '多样性', '怪异度'];
   return ['宽高比', '分辨率'];
@@ -110,7 +113,7 @@ export function candidates(nodes: AppNode[], connections: Edge[]) {
     if (!value.trim()) continue;
     const kind = asset?.kind ?? 'text';
     const item = slot(node.id, node.data.label || kindName[kind], kind, value);
-    item.settings = settings(node);
+    item.settings = [...outputModelFields(node), ...outputParameters(node)];
     content.set(node.id, item);
     const hasTextResult = isCanvasTextNode(node) && Boolean(node.data.text.trim());
     if ((!wiredInputs.has(node.id) || hasTextResult) && outgoing.has(node.id)) inputs.push(item);

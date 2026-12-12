@@ -10,6 +10,8 @@ export interface ImagePromptGenerationState {
   estimatedSeconds?: number;
   /** Optional explicit visual progress, from 0 to 1. */
   progress?: number;
+  /** Blend frequent progress samples without easing to a stop between updates. */
+  smoothingMs?: number;
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -35,6 +37,7 @@ export function ImagePromptGeneration({ state, borderOnly = false, fillOnly = fa
   const startedAt = state?.startedAt;
   const estimate = state?.estimatedSeconds;
   const progress = state?.progress;
+  const smoothingMs = state?.smoothingMs;
   const [retained, setRetained] = useState(active);
   const fill = useRef<HTMLDivElement>(null);
   const previousId = useRef<string | number | undefined>(undefined);
@@ -111,10 +114,12 @@ export function ImagePromptGeneration({ state, borderOnly = false, fillOnly = fa
       else {
         // Timing corrections start at the painted position, including during another correction.
         const current = getComputedStyle(element).transform;
+        const smoothing = explicit && smoothingMs;
+        const duration = smoothing || 280;
         animation = element.animate([
-          { transform: current }, { transform: `scaleX(${scaleAt(Date.now() + 280)})` },
-        ], { duration: 280, easing: 'cubic-bezier(0, 0, .58, 1)', fill: 'forwards' });
-        bridgeTimer = setTimeout(playTimeline, 280);
+          { transform: current }, { transform: `scaleX(${scaleAt(Date.now() + duration)})` },
+        ], { duration, easing: smoothing ? 'linear' : 'cubic-bezier(0, 0, .58, 1)', fill: 'forwards' });
+        bridgeTimer = setTimeout(playTimeline, duration);
       }
     } else {
       complete();
@@ -126,7 +131,7 @@ export function ImagePromptGeneration({ state, borderOnly = false, fillOnly = fa
     }
     reduced.addEventListener('change', onMotionChange);
     return cleanup;
-  }, [active, id, startedAt, estimate, progress]);
+  }, [active, id, startedAt, estimate, progress, smoothingMs]);
 
   if (!active && (borderOnly || !retained)) return null;
   return <div className={fillOnly ? 'image-node-thumbnail-generation' : 'image-node-generation'} data-phase={active ? 'running' : 'finishing'}

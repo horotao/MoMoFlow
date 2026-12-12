@@ -338,11 +338,6 @@ export function TechniqueBuilder({
                     ? '更新工作流中的输出节点。这些选项决定了其他人运行此技法时会获得哪些生成结果。'
                     : '在画布上选择工作流中的输出节点。这些选项决定了其他人运行此技法时会获得哪些生成结果。'}
               </p>
-              {!input && (
-                <a href={guide.replace('2-define-inputs', '3-define-outputs')} target="_blank" rel="noreferrer">
-                  了解更多
-                </a>
-              )}
               {!items.length ? (
                 <Demo name={(input ? 'Input' : 'Output') + '.mp4?tr=h-276'} />
               ) : (

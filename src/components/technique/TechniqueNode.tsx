@@ -8,6 +8,7 @@ import { Layers, LogIn, LogOut, MoreHorizontal, Pencil } from 'lucide-react';
 import type { AppNode } from '../../nodes/types';
 import { isTechnique, type CanvasTechnique } from '../../nodes/technique';
 import { unpackTechnique } from '../../nodes/techniqueRun';
+import { swapBackgroundId } from '../../nodes/swapBackgroundExample';
 import { LiveTechnique } from './LiveTechnique';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ScrollArea } from '../ui/scroll-area';
@@ -265,7 +266,14 @@ export function TechniqueDetails({
                   </div>
                   <div className="tb-example-list">
                     {slots.map((slot) => (
-                      <ExampleRow key={slot.id} id={id} slot={slot} output={output} disabled={busy} />
+                      <ExampleRow
+                        key={slot.id}
+                        id={id}
+                        slot={slot}
+                        output={output}
+                        disabled={busy}
+                        singleExample={data.techniqueId === swapBackgroundId}
+                      />
                     ))}
                   </div>
                 </div>

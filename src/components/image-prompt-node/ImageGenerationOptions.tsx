@@ -2,7 +2,7 @@ import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
 import { midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions } from '../../nodes/midjourney';
 import { consumerBatch } from '../../nodes/batch';
 import { grokImageModel } from '../../nodes/grokImage.ts';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { resolveTextValue } from '../../nodes/textVariables';
 import { isImageInputHandle } from '../../nodes/connectionRules';
@@ -18,8 +18,7 @@ import { klingImageModel, klingImageModes, klingImageResolutions } from '../../n
 import { nanoBanana3Choices, nanoBanana3ExtModel } from '../../nodes/nanoBanana.ts';
 import { imagePromptGenerationAspectRatios } from './imagePromptAspectRatios';
 import { defaultPinnedImageModelIds, gptImageVariants, gptImage25Channels, imagePromptModels, inpaintModels, type ImagePromptModelId } from './imagePromptModels';
-import { ImagePromptModelBrand, ImagePromptModelMenu } from './ImagePromptModelMenu';
-import { ImagePromptIcon } from './ImagePromptIcon';
+import { MediaModelPicker } from '../../nodes/MediaModelPicker';
 import { ImagePromptInfoTip } from './ImagePromptInfoTip';
 import { GenerationOptionSelect } from './GenerationOptionSelect';
 import { sunburstPreset } from '../imageNodePresets';
@@ -60,16 +59,8 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
   referenceCount?: number;
   batchPrompts?: (string | undefined)[];
 }) {
-  const [modelOpen, setModelOpen] = useState(false);
   const [pinned, setPinned] = useState<ImagePromptModelId[]>(() => [...defaultPinnedImageModelIds]);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
   const locked = Boolean(data.locked || (data.lessonPreset && !data.results?.length));
-  useEffect(() => { if (locked) setModelOpen(false); }, [locked]);
-  const closeModel = useCallback((restoreFocus = false) => {
-    setModelOpen(false);
-    if (restoreFocus) trigger.current?.focus({ preventScroll: true });
-  }, []);
   if (!data?.composer) return null;
   const composer = data.composer;
   const selection = composerModelSelection(data);
@@ -104,17 +95,13 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
       [key]: value, ...(!nano3 && key === 'background' && value === 'transparent' && !(svgAvailable && settings.outputFormat === 'svg') ? { outputFormat: 'png' } : {}),
     }));
   }
-  return <GenerationOptionsPanel className={className} onCollapse={() => setModelOpen(false)}>
-      <button ref={trigger} type="button" className="generation-options-model" disabled={locked}
-        aria-label={`选择生成模型：${model?.name ?? '自动选择模型'}`} aria-haspopup="dialog" aria-expanded={modelOpen && !locked}
-        onClick={() => setModelOpen(!modelOpen)}>
-        <ImagePromptModelBrand brand={model?.brand ?? 'openai'} /><span>{selection.autoSelect ? '自动选择模型'
-          : selection.modelIds.length > 1 ? `${selection.modelIds.length} 个模型` : model?.name}</span><ImagePromptIcon name="chevron" />
-      </button>
-      {modelOpen && !locked && <ImagePromptModelMenu models={inpaintOnly ? inpaintModels : imagePromptModels} singleSelection={inpaintOnly}
-        id={`${id}-models`} anchor={trigger} selection={selection}
-        pinned={pinned} onPinnedChange={setPinned} onClose={closeModel}
-        onChange={selection => edit(changeComposerSettings(data, { selection }))} />}
+  return <GenerationOptionsPanel className={className}>
+      <MediaModelPicker appearance="inspector" label="选择生成模型" menuLabel="选择图像模型"
+        name={selection.autoSelect ? '自动选择模型' : selection.modelIds.length > 1 ? `${selection.modelIds.length} 个模型` : model?.name ?? '自动选择模型'}
+        brand={model?.brand ?? 'openai'} models={inpaintOnly ? inpaintModels : imagePromptModels}
+        singleSelection={inpaintOnly} selection={selection} disabled={locked}
+        pinned={pinned} onPinnedChange={setPinned}
+        onChange={selection => edit(changeComposerSettings(data, { selection }))} />
       {nano3 && <div className="generation-option-row"><span>渠道商</span><GenerationOptionSelect label="渠道商" value={settings.channel ?? nanoBanana3ExtModel}
         choices={nanoBanana3Choices.channel} labels={['APIMart 标准', 'APIMart EXT']} disabled={locked}
         onChange={value => setSetting('channel', value)} /></div>}

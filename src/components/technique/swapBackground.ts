@@ -60,7 +60,7 @@ export function swapBackgroundTemplate(origin: string) {
   const output = content.get(image.id)!;
   inputs[1].presets = scenePresets(inputs[1].presets[0]);
   output.presets = scenePresets(result.url, '-out');
-  output.enabled = ['宽高比', '分辨率', '质量'];
+  output.enabled = ['模型', '渠道商', '宽高比', '分辨率', '质量'];
   const listing = {
     ...initialListing,
     name: '更换背景',

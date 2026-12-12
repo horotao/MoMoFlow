@@ -376,7 +376,7 @@
   width: 12px;
   height: 12px;
 }
-.tb-details .tb-settings-card .generation-options-content {
+.tb-details .tb-settings-card .generation-options-content:not(:has(.generation-options-model)) {
   padding: 4px 12px;
 }
 .tb-runtime-settings {
@@ -432,6 +432,7 @@
   min-height: 52px;
 }
 .tb-settings-card .generation-option-value {
+  max-width: 78%;
   background: transparent;
   transition: color 150ms ease;
 }

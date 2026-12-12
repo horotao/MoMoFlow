@@ -4,15 +4,22 @@ import {
   changeComposerSettings,
   composerAspectRatio,
   composerAspectRatios,
+  composerChannel,
   composerModelId,
   composerSettings,
 } from '../../nodes/imageComposerSettings.ts';
-import { imageQualityLabels, imageQualities } from '../../nodes/sunburst.ts';
+import { imageQualityLabels, imageQualities, isApimartExt } from '../../nodes/sunburst.ts';
 import { nanoBanana3Choices } from '../../nodes/nanoBanana.ts';
+import { klingImageModel, klingImageResolutions } from '../../nodes/klingImage.ts';
+import { seedreamResolutions } from '../../nodes/seedream.ts';
+import {
+  deepSeekFlashModel, deepSeekReasoningEfforts, textModelEffort, textModelSelection, textReasoningEfforts,
+} from '../../nodes/textGeneration.ts';
 import { midjourneyRanges, midjourneySettings } from '../../nodes/midjourney.ts';
-import { videoCapabilities, videoModelId } from '../../nodes/apimartVideo.ts';
+import { magiOutputRatios, videoCapabilities, videoModelId } from '../../nodes/apimartVideo.ts';
 import type { ActionRange } from '../../nodes/actionNode/shared/range.ts';
-import { kindName } from './model.ts';
+import { kindName, outputParameters } from './model.ts';
+import { isCharacterLock, outputModelSetting, routingFields, type OutputModelMenu } from './outputModels.ts';
 
 const thinkingLevelLabels: Record<string, string> = {
   minimal: '最低',
@@ -45,10 +52,13 @@ type Setting = {
   choices: readonly string[];
   labels?: readonly string[];
   range?: ActionRange;
+  modelMenu?: OutputModelMenu;
   patch: (value: string) => object;
 };
 
 function settingFor(node: AppNode, label: string): Setting | undefined {
+  if (routingFields.includes(label)) return outputModelSetting(node, label);
+  if (!outputParameters(node).includes(label)) return;
   function selectRow(
     value: string,
     choices: readonly string[],
@@ -78,7 +88,9 @@ function settingFor(node: AppNode, label: string): Setting | undefined {
       );
     }
     if (label === '分辨率') {
-      const resolutions = model === 'nano-banana-3' ? nanoBanana3Choices.resolution : (['1K', '2K', '4K'] as const);
+      const resolutions = model === 'nano-banana-3' ? nanoBanana3Choices.resolution
+        : model === 'seedream-5-5' ? seedreamResolutions
+        : model === klingImageModel ? klingImageResolutions : ['1K', '2K', '4K'];
       return selectRow(settings.resolution, resolutions, (v) => set('resolution', v));
     }
     if (label === '质量') {
@@ -90,6 +102,7 @@ function settingFor(node: AppNode, label: string): Setting | undefined {
       );
     }
     if (label === '背景') {
+      if (model.startsWith('gpt-image') && isApimartExt(composerChannel(data))) return;
       const choices = ['auto', 'transparent', 'opaque'] as const;
       return selectRow(
         settings.background ?? 'auto',
@@ -131,16 +144,17 @@ function settingFor(node: AppNode, label: string): Setting | undefined {
 
   if (isCanvasTextNode(node)) {
     const c = node.data.textComposer;
+    const model = textModelSelection(c.selection).modelIds[0];
     if (label === '推理强度') {
-      const choices = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+      const choices = model === deepSeekFlashModel ? deepSeekReasoningEfforts : textReasoningEfforts;
       return selectRow(
-        c.reasoningEffort ?? 'medium',
+        model === deepSeekFlashModel ? textModelEffort(model, c.reasoningEffort ?? 'low') : c.reasoningEffort ?? 'low',
         choices,
         (v) => ({ textComposer: { ...c, reasoningEffort: v } }),
         choices.map((v) => reasoningEffortLabels[v])
       );
     }
-    if (label === '联网搜索') {
+    if (label === '联网搜索' && model !== deepSeekFlashModel) {
       const choices = ['false', 'true'] as const;
       return selectRow(
         String(!!c.webSearch),
@@ -153,13 +167,15 @@ function settingFor(node: AppNode, label: string): Setting | undefined {
 
   if (isCanvasVideo(node) && node.data.videoComposer) {
     const c = node.data.videoComposer;
-    const cap = videoCapabilities[videoModelId(c)];
+    const model = videoModelId(c);
+    const cap = videoCapabilities[model];
     if (label === '宽高比') {
+      const ratios = model === 'magi' ? magiOutputRatios : cap.ratios;
       return selectRow(
         c.ratio,
-        cap.ratios,
+        ratios,
         (ratio) => ({ videoComposer: { ...c, ratio } }),
-        cap.ratios.map((ratio) => (ratio === 'auto' ? '自动' : ratio))
+        ratios.map((ratio) => (ratio === 'auto' ? '自动' : ratio))
       );
     }
     if (label === '时长') {
@@ -185,11 +201,12 @@ export function outputSettings({ outputs, graph }: TechniqueData) {
   const groups = outputs.map(({ id, name, kind, enabled }) => {
     const node = nodes.get(id);
     const rows: OutputRow[] = [];
-    for (const label of enabled) {
+    const ordered = [...routingFields.filter(key => enabled.includes(key)), ...enabled.filter(key => !routingFields.includes(key))];
+    for (const label of ordered) {
       const setting = node && settingFor(node, label);
       if (!setting) continue;
-      const { value, choices, labels, range } = setting;
-      rows.push({ label, value, choices, labels, range, ids: [id] });
+      const { value, choices, labels, range, modelMenu } = setting;
+      rows.push({ label, value, choices, labels, range, modelMenu, ids: [id] });
     }
     return { id, name, kind, rows };
   }).filter((group) => group.rows.length);
@@ -215,6 +232,10 @@ export function outputSettings({ outputs, graph }: TechniqueData) {
       ...first,
       ids,
       choices,
+      modelMenu: first.modelMenu && {
+        ...first.modelMenu,
+        models: first.modelMenu.models.filter(model => choices.includes(model.id)),
+      },
       labels: first.labels && choices.map((v) => first.labels![first.choices.indexOf(v)]),
       value: rows.every((row) => row.value === first.value) ? first.value : undefined,
       scope: rows.length === groups.length ? undefined : kindName[kind] + ' × ' + rows.length,
@@ -228,6 +249,15 @@ export function changeOutputSetting(data: TechniqueData, row: OutputRow, value: 
   const targets = new Set(data.outputs
     .filter((slot) => row.ids.includes(slot.id) && slot.enabled.includes(row.label))
     .map((slot) => slot.id));
+  // The six angles depend on two generated front views. Only a full shared
+  // routing edit should also change those views, never a single-angle edit.
+  if (routingFields.includes(row.label) && targets.size === 6 && data.outputs.length === 6 && isCharacterLock(data)) {
+    const inputs = new Set(data.inputs.map(slot => slot.id));
+    for (const edge of data.graph.edges) {
+      if (row.ids.includes(edge.target) && edge.targetHandle === 'image-0' && !inputs.has(edge.source))
+        targets.add(edge.source);
+    }
+  }
   const nodes = data.graph.nodes.map((node) => {
     if (!targets.has(node.id)) return node;
     const setting = settingFor(node, row.label);

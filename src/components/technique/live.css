@@ -61,7 +61,15 @@
   opacity: 1;
 }
 .tb-live .image-node-model {
-  color: var(--mint);
+  color: #71d083;
+  font-variant-numeric: tabular-nums;
+}
+.tb-live .image-node-generate-group {
+  box-shadow: var(--shadow-overlay);
+}
+.tb-live .tb-node-preview > .image-node-thumbnail-generation {
+  --accent: rgb(129 253 150 / 6%);
+  z-index: -1;
 }
 .tb-live [aria-busy='true'] section {
   opacity: 0.45;

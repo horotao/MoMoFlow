@@ -2,10 +2,11 @@ import { candidates, type Slot } from '../components/technique/model.ts';
 import { techniqueModelName } from '../components/technique/techniqueSummary.ts';
 import type { TechniqueData } from './technique.ts';
 import type { Value, bindings } from './techniqueRun.ts';
-import { isCanvasImageNode, isCanvasTextNode, type FileAsset } from './types.ts';
+import { isCanvasImageNode, isCanvasTextNode, isImageGeneratorNode, type AppNode, type FileAsset } from './types.ts';
+import { hasImageDimensions } from './canvasImageGeometry.ts';
 import { textReferenceEdges } from './textReferences.ts';
 import { isImageInputHandle } from './connectionRules.ts';
-import { composerModelId } from './imageComposerSettings.ts';
+import { composerAspectRatio, composerModelId } from './imageComposerSettings.ts';
 import { imageRunEstimates } from '../components/image-prompt-node/imagePromptModels.ts';
 
 export type ViewItem = {
@@ -13,6 +14,7 @@ export type ViewItem = {
   name: string;
   kind?: Slot['kind'];
   value?: string;
+  imageRatio?: string;
   model?: string;
   vision?: { instruction: string; imageIds: string[] };
   generation?: { id: string; startedAt: number; estimatedSeconds: number };
@@ -34,13 +36,29 @@ export type TechniqueRun = {
   view: WorkflowView;
 };
 
+function imageRatio(value?: Value) {
+  if (typeof value === 'object' && value.kind === 'image' && hasImageDimensions(value))
+    return `${value.width}:${value.height}`;
+}
+
+function requestedRatio(node?: AppNode) {
+  return node && isCanvasImageNode(node) ? composerAspectRatio(node.data) : undefined;
+}
+
 // Keep only what was displayed, never an executable copy with its entire media history.
 // Retain the wiring and names so editing a technique cannot change an earlier run.
 export function exampleView({ graph, label, inputs, outputs }: TechniqueData): WorkflowView {
   const { edges, content } = candidates(graph.nodes, graph.edges);
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
   const exposed = new Set([...inputs, ...outputs].map(slot => slot.id));
-  const item = ({ id, name, kind, presets }: Slot): ViewItem => ({ id, name, kind, value: presets[0] });
+  const item = ({ id, name, kind, presets }: Slot): ViewItem => {
+    const value = presets[0];
+    const node = byId.get(id);
+    const asset = kind === 'image' && isImageGeneratorNode(node)
+      ? node.data.results?.find(result => result.url === value) : undefined;
+    const ratio = kind === 'image' ? imageRatio(asset) ?? requestedRatio(node) : undefined;
+    return { id, name, kind, value, imageRatio: ratio };
+  };
   return {
     label,
     edges: edges.map(({ id, source, target }) => ({ id, source, target })),
@@ -64,7 +82,11 @@ export function exampleView({ graph, label, inputs, outputs }: TechniqueData): W
           value: node.data.text.trim() ? slot?.presets[0] : undefined,
         };
       }
-      return slot ? item(slot) : { id: node.id, name: String(node.data.label || node.type) };
+      if (slot) return item(slot);
+      const empty = { id: node.id, name: String(node.data.label || node.type) };
+      return isCanvasImageNode(node)
+        ? { ...empty, kind: 'image' as const, imageRatio: requestedRatio(node) }
+        : empty;
     }),
   };
 }
@@ -73,11 +95,15 @@ const content = (value?: Value) => typeof value === 'string' ? value : value?.ur
 export function startRun(data: TechniqueData, inputs: ReturnType<typeof bindings>, order: string[]): TechniqueRun {
   const view = exampleView(data);
   const pending = new Set(order);
-  const reset = (item: ViewItem): ViewItem => pending.has(item.id)
-    ? { ...item, value: undefined, state: item.id === order[0] ? 'running' : 'pending' } : item;
-  view.inputs = view.inputs.map(item => ({
-    ...item, value: content(inputs.find(input => input.slot.id === item.id)?.value),
-  }));
+  const reset = (item: ViewItem): ViewItem => {
+    if (!pending.has(item.id)) return item;
+    const node = data.graph.nodes.find(n => n.id === item.id);
+    return { ...item, value: undefined, imageRatio: requestedRatio(node), state: item.id === order[0] ? 'running' : 'pending' };
+  };
+  view.inputs = view.inputs.map(item => {
+    const value = inputs.find(input => input.slot.id === item.id)?.value;
+    return { ...item, value: content(value), imageRatio: imageRatio(value) };
+  });
   view.internal = view.internal.map(reset);
   view.outputs = view.outputs.map(reset);
   return { id: crypto.randomUUID(), startedAt: Date.now(), status: 'running', done: 0, order, view };
@@ -104,7 +130,13 @@ export function finishStep(run: TechniqueRun, result: Value): TechniqueRun {
   const done = run.done + 1;
   const view = changeSteps(run, item => {
     if (item.id === run.order[run.done]) {
-      return { ...item, state: undefined, kind: typeof result === 'string' ? 'text' : result.kind, value: content(result) };
+      return {
+        ...item,
+        state: undefined,
+        kind: typeof result === 'string' ? 'text' : result.kind,
+        value: content(result),
+        imageRatio: imageRatio(result) ?? item.imageRatio,
+      };
     }
     return item.id === run.order[done] ? { ...item, state: 'running' } : item;
   });
@@ -121,8 +153,9 @@ export function failRun(run: TechniqueRun): TechniqueRun {
 export function canvasView(run: TechniqueRun, outputs: Map<string, Value>): WorkflowView {
   return changeSteps(run, item => {
     if (!item.state) return item;
-    const value = content(outputs.get(item.id));
-    return { ...item, value, state: value ? undefined : 'unavailable' };
+    const result = outputs.get(item.id);
+    const value = content(result);
+    return { ...item, value, imageRatio: imageRatio(result), state: value ? undefined : 'unavailable' };
   });
 }
 

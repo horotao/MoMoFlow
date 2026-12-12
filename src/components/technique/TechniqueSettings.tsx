@@ -1,19 +1,24 @@
+import { useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { ChevronRight } from 'lucide-react';
 import type { AppNode } from '../../nodes/types';
 import { isTechnique, type TechniqueData } from '../../nodes/technique';
 import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
+import { MediaModelPicker } from '../../nodes/MediaModelPicker';
+import { deepSeekFlashModel } from '../../nodes/textGeneration';
+import { defaultPinnedImageModelIds } from '../image-prompt-node/imagePromptModels';
 import { GenerationOptionSelect } from '../image-prompt-node/GenerationOptionSelect';
 import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
 import { changeOutputSetting, outputSettings, type OutputRow } from './outputSettings';
 
 export function TechniqueSettings({ id, data, disabled }: { id: string; data: TechniqueData; disabled: boolean }) {
   const { updateNodeData } = useReactFlow<AppNode>();
+  const [pinned, setPinned] = useState<string[]>(() => [...defaultPinnedImageModelIds, deepSeekFlashModel]);
   const { groups, shared } = outputSettings(data);
   if (!groups.length) return null;
 
   function renderRow(row: OutputRow) {
-    const { label, scope, range, choices, labels, value } = row;
+    const { label, scope, range, choices, labels, value, modelMenu } = row;
     const key = label + '/' + scope;
     const change = (next: string) => {
       if (disabled) return;
@@ -22,6 +27,28 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
         return { graph: changeOutputSetting(current.data, row, next) };
       });
     };
+    if (modelMenu) {
+      const model = modelMenu.models.find(item => item.id === value);
+      return (
+        <div key={key}>
+          {scope && <h4>{scope}</h4>}
+          <MediaModelPicker
+            appearance="inspector"
+            label="选择生成模型"
+            menuLabel={modelMenu.label}
+            name={model?.name ?? '各自设置'}
+            brand={model?.brand}
+            models={modelMenu.models}
+            selection={{ modelIds: value ? [value] : [], autoSelect: false, multiple: false }}
+            singleSelection
+            disabled={disabled}
+            pinned={pinned}
+            onPinnedChange={setPinned}
+            onChange={({ modelIds }) => change(modelIds[0])}
+          />
+        </div>
+      );
+    }
     if (range) {
       return (
         <div className="generation-ranges tb-setting-range" key={key}>

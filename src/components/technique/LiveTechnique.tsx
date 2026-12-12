@@ -23,6 +23,7 @@ import { kindName, type Slot } from './model';
 
 import { ImageNodeInputPort, ImageNodeOutputPort } from '../image-prompt-node/ImageNodePort';
 import { ImagePromptGenerateControl } from '../image-prompt-node/ImagePromptGenerateControl';
+import { ImagePromptGeneration } from '../image-prompt-node/ImagePromptGeneration';
 import { useMagneticPorts } from '../image-prompt-node/useMagneticPorts';
 import { ImageNodeTitle } from '../image-prompt-node/ImageNodeTitle';
 import { OutputLabel, PortIcon } from './Preview';
@@ -199,6 +200,7 @@ export function LiveTechnique({
   const { show } = useCanvasNotifications();
   const [count, setCount] = useState(1),
     [progress, setProgress] = useState<number | null>(null);
+  const [generationId, setGenerationId] = useState<string>();
   const active = useRef<AbortController>();
   const busy = progress !== null,
     locked = !!data.locked || !connectable;
@@ -223,14 +225,23 @@ export function LiveTechnique({
     active.current = controller;
     const kind = data.outputs[0].kind;
     const jobs = feedback.beginTechnique(id, data.label, kind === '3d' ? 'image' : kind, quantity, controller.signal);
+    const generation = crypto.randomUUID();
+    setGenerationId(generation);
     setProgress(0);
     const created: string[] = [];
-    const batch = { id: quantity > 1 ? crypto.randomUUID() : undefined, presented: new Set<string>() };
-    const percentages = jobs.map(() => 0);
-    const updateProgress = (index: number, value: number) => {
-      percentages[index] = value;
-      setProgress(Math.floor(percentages.reduce((total, part) => total + part, 0) / jobs.length));
-    };
+    const batch = { id: quantity > 1 ? generation : undefined, presented: new Set<string>() };
+    // Sample the whole batch together. Only the queue and the label need whole percentages.
+    const steps = jobs.map(() => ({ start: Date.now(), base: 0, weight: 0 }));
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      let total = 0;
+      steps.forEach(({ start, base, weight }, index) => {
+        const percent = 100 * (base + weight * 0.95 * (1 - Math.exp(-(now - start) / 45000)));
+        jobs[index].progress(Math.floor(percent));
+        total += percent;
+      });
+      setProgress(total / jobs.length);
+    }, 250);
     let success = true;
     async function perform(index: number, previous: Promise<void>) {
       const job = jobs[index];
@@ -239,15 +250,7 @@ export function LiveTechnique({
         return;
       }
       let runId: string | undefined;
-      let start = Date.now(),
-        base = 0,
-        weight = 0;
       job.progress(0);
-      const timer = window.setInterval(() => {
-        const percent = Math.floor(100 * (base + weight * 0.95 * (1 - Math.exp(-(Date.now() - start) / 45000))));
-        job.progress(percent);
-        updateProgress(index, percent);
-      }, 250);
       try {
         await executeTechnique(
           data,
@@ -255,10 +258,13 @@ export function LiveTechnique({
           job.signal,
           (run) => {
             runId = run.id;
-            start = Date.now();
+            const start = Date.now();
             tasks.techniquePreviews.set(id, livePreview(data, run, start));
-            base = run.done / run.order.length;
-            weight = run.status === 'done' ? 0 : 1 / run.order.length;
+            steps[index] = {
+              start,
+              base: run.done / run.order.length,
+              weight: run.status === 'done' ? 0 : 1 / run.order.length,
+            };
           },
           async (values, run) => {
             await previous;
@@ -313,8 +319,7 @@ export function LiveTechnique({
         }
       } finally {
         if (runId) tasks.techniquePreviews.remove(id, runId);
-        clearInterval(timer);
-        updateProgress(index, 100);
+        steps[index] = { start: 0, base: 1, weight: 0 };
       }
     }
     try {
@@ -348,7 +353,10 @@ export function LiveTechnique({
         );
       return success;
     } finally {
+      clearInterval(timer);
       active.current = undefined;
+      // Only successful runs should animate the remaining distance to 100%.
+      if (!success || controller.signal.aborted) setGenerationId(undefined);
       setProgress(null);
     }
   }
@@ -367,6 +375,13 @@ export function LiveTechnique({
       aria-busy={busy}
       style={{ minHeight: Math.max(160, data.outputs.length * 44 - 2) }}
     >
+      {generationId && (
+        <ImagePromptGeneration
+          fillOnly
+          label="技法运行进度"
+          state={busy ? { id: generationId, progress: progress / 100, smoothingMs: 450 } : null}
+        />
+      )}
       <header className="image-node-heading">
         <h1>
           <Joystick aria-hidden="true" />
@@ -379,7 +394,7 @@ export function LiveTechnique({
         </h1>
         {busy && (
           <output className="image-node-model" aria-label="运行进度" title="预计进度">
-            {progress}%
+            {Math.floor(progress)}%
           </output>
         )}
       </header>
@@ -443,7 +458,7 @@ export function LiveTechnique({
       <div className="tb-row">
         <div className="image-node-actions nodrag nopan"
           title={busy ? '正在运行，可在队列中取消' : missing ? '请先提供'+missing.slot.name : '运行技法 × '+count+(price?' · '+price:'')}>
-          <ImagePromptGenerateControl quantity={count} quantityRange={{min:1,max:10}}
+          <ImagePromptGenerateControl running={busy} quantity={count} quantityRange={{min:1,max:10}}
             quantityLabels={{decrease:'减少运行次数',value:'运行次数',increase:'增加运行次数'}}
             onQuantityChange={setCount} canChangeQuantity={!locked && !busy}
             canSend={!busy && !locked && !missing} sendLabel={busy?'技法运行中':'运行技法'} onSend={()=>void run()}/>

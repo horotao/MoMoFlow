@@ -239,6 +239,18 @@
   50% { opacity: .45; transform: scale(.92); }
 }
 .image-node-actions-right { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.image-node-actions .image-node-generating:disabled {
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--foreground);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .image-node-generating > svg { animation: image-node-generating-spin 1s linear infinite; }
+}
+@keyframes image-node-generating-spin { to { transform: rotate(1turn); } }
 .image-node-generate-group { display: flex; align-items: center; justify-content: flex-end; flex: none; width: var(--control-xl); height: var(--control-xl); padding: 1px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--accent); overflow: hidden; transition: width 150ms cubic-bezier(.4, 0, .2, 1); }
 .image-node-generate-group.is-expanded,
 .image-node-generate-group.can-expand:is(:hover, :has(:focus-visible)) { width: 114px; }

@@ -1,7 +1,12 @@
 import { createPortal } from 'react-dom';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
+import introFilm from './assets/workflow-intro.mp4';
+import introStill from './assets/workflow-intro.jpg';
+import reuseFilm from './assets/workflow-reuse.mp4';
+import reuseStill from './assets/workflow-reuse.jpg';
 
 import { guide, mediaRoot, type Slot } from './model';
 
@@ -136,11 +141,13 @@ export function Modal({
   close,
   label,
   alert = false,
+  onKeyDown,
 }: {
   children: ReactNode;
   close: () => void;
   label: string;
   alert?: boolean;
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
@@ -161,7 +168,7 @@ export function Modal({
         if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
           e.preventDefault();
           close();
-        }
+        } else onKeyDown?.(e);
       }}
       onCancel={(e) => {
         e.preventDefault();
@@ -176,78 +183,129 @@ export function Modal({
     document.body
   );
 }
-const slides = [
-  ['Card%201%20wide.mp4', '将工作流封装为技法', '将多步创作流程合并为一步。'],
-  ['Scene-2%20(1).mp4', '保存到当前画布', '设置输入和输出，将工作流保存为可复用的技法。'],
-  ['Scene-3-v2.mp4', '在画布上复用', '保存后的技法可以像普通节点一样移动和复制。'],
+
+const introSlides = [
+  {
+    title: '将工作流封装为技法',
+    body: '将多步创作流程合并为一步。',
+    description: '将商品摄影工作流收拢为技法，再换一组模特照和商品图生成新的广告成片。',
+    film: introFilm,
+    still: introStill,
+  },
+  {
+    title: '在画布上复用技法',
+    body: '把保存的技法作为一个节点添加到画布，接入新素材即可运行。',
+    description: '将商品图和模特照连到商品摄影技法节点，点击运行，生成四格广告成片。',
+    film: reuseFilm,
+    still: reuseStill,
+  },
 ];
-export function Intro({ close }: { close: () => void }) {
-  const [index, set] = useState(0);
-  const [, title, body] = slides[index];
-  const start = useRef<number | null>(null);
+
+function IntroFilm({ slide, active }: { slide: typeof introSlides[number]; active: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const reduced = useReducedMotion();
+  const [failed, setFailed] = useState(false);
+  const { film, still, description } = slide;
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    if (!active) {
+      video.pause();
+      return;
+    }
+    video.currentTime = 0;
+    // Native looping normally seeks without an ended event. Recover if the
+    // browser stops at the last frame or suspends playback in another tab.
+    const resume = () => {
+      if (document.hidden || !video.isConnected || video.error) return;
+      if (video.ended || video.currentTime >= video.duration) video.currentTime = 0;
+      if (video.paused) void video.play().catch(() => {});
+    };
+    resume();
+    video.addEventListener('ended', resume);
+    video.addEventListener('pause', resume);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      video.removeEventListener('ended', resume);
+      video.removeEventListener('pause', resume);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, [active, reduced, failed]);
+  if (reduced || failed) return <img src={still} alt={description} />;
   return (
-    <Modal close={close} label="技法构建器介绍">
-      <div
-        className="tb-intro"
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft') set(Math.max(0, index - 1));
-          if (e.key === 'ArrowRight') set(Math.min(slides.length - 1, index + 1));
-        }}
-      >
+    <video
+      ref={ref}
+      src={film}
+      aria-label={description}
+      autoPlay={active}
+      preload={active ? 'auto' : 'metadata'}
+      muted
+      loop
+      playsInline
+      disablePictureInPicture
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function Intro({ close }: { close: () => void }) {
+  const [index, setIndex] = useState(0);
+  const startX = useRef<number | null>(null);
+  const last = introSlides.length - 1;
+  const step = (offset: number) => setIndex((i) => Math.min(last, Math.max(0, i + offset)));
+  return (
+    <Modal close={close} label="技法构建器介绍" onKeyDown={(e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      step(e.key === 'ArrowLeft' ? -1 : 1);
+    }}>
+      <div className="tb-intro">
         <div className="tb-film">
-          <section
+          <div
             className="tb-slides"
+            style={{ transform: `translateX(${-100 * index}%)` }}
             onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              start.current = e.clientX;
+              if (e.button !== 0 || !e.isPrimary) return;
+              startX.current = e.clientX;
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
-            onPointerCancel={() => {
-              start.current = null;
-            }}
             onPointerUp={(e) => {
-              if (start.current === null) return;
-              const dx = e.clientX - start.current;
-              start.current = null;
-              if (Math.abs(dx) > 40) set(Math.max(0, Math.min(slides.length - 1, index - Math.sign(dx))));
+              if (startX.current === null || !e.isPrimary) return;
+              const delta = e.clientX - startX.current;
+              startX.current = null;
+              if (Math.abs(delta) > 40) step(-Math.sign(delta));
             }}
-            style={{ transform: 'translateX(-' + index * 100 + '%)' }}
+            onPointerCancel={() => { startX.current = null; }}
           >
-            {slides.map(([name], i) => (
-              <section key={name} aria-hidden={i !== index}>
-                <Demo name={name} playing={i === index} />
-              </section>
+            {introSlides.map((slide, i) => (
+              <div key={slide.film} aria-hidden={index !== i}>
+                <IntroFilm slide={slide} active={index === i} />
+              </div>
             ))}
-          </section>
-          <button aria-label="关闭" onClick={close}>
+          </div>
+          <button className="tb-film-close" aria-label="关闭" onClick={close}>
             <X />
           </button>
-          <button aria-label="上一页" disabled={!index} onClick={() => set(index - 1)}>
+          <button className="tb-film-prev" aria-label="上一页" disabled={index === 0} onClick={() => step(-1)}>
             <ChevronLeft />
           </button>
-          <button aria-label="下一页" disabled={index === slides.length - 1} onClick={() => set(index + 1)}>
+          <button className="tb-film-next" aria-label="下一页" disabled={index === last} onClick={() => step(1)}>
             <ChevronRight />
           </button>
-          <div>
-            {slides.map(([key], i) => (
-              <button
-                key={key}
-                aria-label={'第 ' + (i + 1) + ' 页'}
-                aria-pressed={index === i}
-                onClick={() => set(i)}
-              />
+          <div className="tb-film-dots">
+            {introSlides.map((slide, i) => (
+              <button key={slide.film} aria-label={`第 ${i + 1} 页`} aria-pressed={index === i} onClick={() => setIndex(i)} />
             ))}
           </div>
         </div>
-        <h2>{title}</h2>
-        <p>
-          {body}{' '}
-          <a href={guide} target="_blank" rel="noreferrer">
-            了解更多
-          </a>
-        </p>
+        <div aria-live="polite" aria-atomic="true">
+          <h2>{introSlides[index].title}</h2>
+          <p>{introSlides[index].body}</p>
+        </div>
         <div className="tb-row">
-          <button className="tb-secondary" onClick={index ? () => set(index - 1) : close}>
+          <button className="tb-secondary" onClick={index ? () => step(-1) : close}>
             返回
           </button>
           <button className="tb-white" onClick={close}>
@@ -258,32 +316,14 @@ export function Intro({ close }: { close: () => void }) {
     </Modal>
   );
 }
-export function Demo({ name, playing = true }: { name: string; playing?: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    if (playing) {
-      void video.play().catch(() => {});
-    } else video.pause();
-  }, [name, playing]);
+
+export function Demo({ name }: { name: string }) {
   const [failed, set] = useState('');
   return failed === name ? (
-    <a tabIndex={playing ? 0 : -1} className="tb-demo" href={guide} target="_blank" rel="noreferrer">
+    <a className="tb-demo" href={guide} target="_blank" rel="noreferrer">
       了解更多
     </a>
   ) : (
-    <video
-      className="tb-demo"
-      key={name}
-      src={mediaRoot + name}
-      ref={ref}
-      preload={playing ? 'auto' : 'metadata'}
-      autoPlay={playing}
-      muted
-      loop
-      playsInline
-      onError={() => set(name)}
-    />
+    <video className="tb-demo" key={name} src={mediaRoot + name} autoPlay muted loop playsInline onError={() => set(name)} />
   );
 }

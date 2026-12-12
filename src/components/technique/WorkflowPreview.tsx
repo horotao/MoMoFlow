@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type NodeProps } from '@xyflow/react';
 import { AlignLeft, AudioLines, Box, Image, Joystick, Video, Eye, RotateCcw } from 'lucide-react';
 import type { TechniqueData } from '../../nodes/technique';
@@ -133,39 +133,61 @@ export function WorkflowPreview({ id, data, close }: { id: string; data: Techniq
           {selected.done + 1} / {selected.order.length} · {step.name} · {statusLabels[selected.status]}
         </div>
       )}
-      <Graph key={selected?.id} view={view} />
+      <ReactFlowProvider key={selected?.id}>
+        <Graph view={view} />
+      </ReactFlowProvider>
     </div>
   );
 }
 
 function Graph({ view }: { view: WorkflowView }) {
-  const preview = useMemo(() => workflowPreviewGraph(view), [view]);
+  const [loadedRatios, setLoadedRatios] = useState(() => new Map<string, string>());
+  const preview = useMemo(() => workflowPreviewGraph(view, loadedRatios), [view, loadedRatios]);
+  const { fitView } = useReactFlow<PreviewTile>();
+  const navigated = useRef(false);
+  // Old runs and uploaded presets may only contain a URL. Reuse the rendered image.
+  function rememberRatio({ target }: SyntheticEvent) {
+    if (!(target instanceof HTMLImageElement) || !target.naturalWidth || !target.naturalHeight) return;
+    const url = target.getAttribute('src');
+    if (!url) return;
+    const ratio = `${target.naturalWidth}:${target.naturalHeight}`;
+    if (loadedRatios.get(url) === ratio) return;
+    if (![...view.inputs, ...view.internal, ...view.outputs].some(item =>
+      item.kind === 'image' && item.value === url && item.imageRatio !== ratio)) return;
+    setLoadedRatios(current => new Map(current).set(url, ratio));
+  }
+  // Refit late measurements without undoing the user's pan or zoom.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (!navigated.current) void fitView({ padding: 0.12 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, preview]);
   // The outer dialog blocks the main canvas with nopan/nowheel. React Flow
   // checks all ancestors, so the nested viewport needs its own exclusion classes.
   return (
-    <div className="tb-workflow">
-      <ReactFlowProvider>
-        <ReactFlow
-          {...preview}
-          nodeTypes={nodeTypes}
-          noPanClassName="tb-preview-nopan"
-          noWheelClassName="tb-preview-nowheel"
-          panOnDrag
-          zoomOnScroll
-          zoomOnPinch
-          fitView
-          fitViewOptions={{ padding: 0.12 }}
-          minZoom={0.01}
-          maxZoom={2}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          deleteKeyCode={null}
-          proOptions={{ hideAttribution: true }}
-        />
-      </ReactFlowProvider>
+    <div className="tb-workflow" onLoadCapture={rememberRatio}>
+      <ReactFlow
+        {...preview}
+        onMoveStart={(event) => { if (event) navigated.current = true; }}
+        nodeTypes={nodeTypes}
+        noPanClassName="tb-preview-nopan"
+        noWheelClassName="tb-preview-nowheel"
+        panOnDrag
+        zoomOnScroll
+        zoomOnPinch
+        fitView
+        fitViewOptions={{ padding: 0.12 }}
+        minZoom={0.01}
+        maxZoom={2}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        deleteKeyCode={null}
+        proOptions={{ hideAttribution: true }}
+      />
     </div>
   );
 }

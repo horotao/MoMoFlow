@@ -1,7 +1,8 @@
 import type { Edge } from '@xyflow/react';
 import type { AppNode, FileAsset, SunburstNode } from '../../nodes/types.ts';
 import { libraryNodeFactories as create } from '../libraryCatalog.ts';
-import { candidates, graphError, initialListing, type Slot } from './model.ts';
+import { candidates, graphError, initialListing, outputParameters, type Slot } from './model.ts';
+import { routingFields } from './outputModels.ts';
 import { createImportedCanvasImage } from '../../nodes/importCanvasImage.ts';
 import { canConnect } from '../../nodes/connectionRules.ts';
 import { characterLockListing } from '../../nodes/characterLockListing.ts';
@@ -116,6 +117,8 @@ export function characterLockGraph(media: Record<string, FileAsset> = {}) {
     if (finished && !slot) throw Error('缺少输出 ' + image.data.label);
     return {
       ...(slot ?? input),
+      settings: slot?.settings ?? [...routingFields, ...outputParameters(image)],
+      enabled: [...routingFields],
       id: image.id,
       presets: slot?.presets ?? [],
       name: 'Angle ' + (i + 1) + ' · ' + image.data.label,

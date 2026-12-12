@@ -6,8 +6,8 @@ import { ImagePromptIcon } from './ImagePromptIcon';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-generation-options.css';
 
-export function GenerationOptionsPanel({ children, label = '生成选项', icon, className = '', onCollapse }: {
-  children: ReactNode; label?: string; icon?: ReactNode; className?: string; onCollapse?: () => void;
+export function GenerationOptionsPanel({ children, label = '生成选项', icon, className = '' }: {
+  children: ReactNode; label?: string; icon?: ReactNode; className?: string;
 }) {
   const [expanded, setExpanded] = useState(true);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -20,10 +20,7 @@ export function GenerationOptionsPanel({ children, label = '生成选项', icon,
     <ScrollArea className="inspector-card-scroll-area" viewportRef={viewportRef} viewportClassName="inspector-card-scroll fluid-scroll-fade">
       <h3><button type="button" className="generation-options-heading" aria-expanded={expanded} aria-controls={id}
         onClick={() => {
-          if (expanded) {
-            if (viewportRef.current) viewportRef.current.scrollTop = 0;
-            onCollapse?.();
-          }
+          if (expanded && viewportRef.current) viewportRef.current.scrollTop = 0;
           setExpanded(!expanded);
         }}>
         {icon ?? <HugeiconsIcon icon={CircleArrowUp01Icon} size={14} />}<span className="generation-options-label">{label}</span>

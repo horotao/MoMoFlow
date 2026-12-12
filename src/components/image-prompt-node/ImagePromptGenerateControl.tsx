@@ -1,8 +1,8 @@
-import { SquareStack } from 'lucide-react';
+import { LoaderCircle, SquareStack } from 'lucide-react';
 import { ImagePromptIcon } from './ImagePromptIcon';
 
 export function ImagePromptGenerateControl({
-  quantity, onQuantityChange, canChangeQuantity, canSend, canExpand = canSend,
+  quantity, onQuantityChange, canChangeQuantity, canSend, canExpand = canSend, running = false,
   sendLabel, onSend, sendType = 'button', quantityRange = { min: 1, max: 20 }, batchCount, quantityLabels,
 }: {
   quantity: number;
@@ -10,6 +10,7 @@ export function ImagePromptGenerateControl({
   canChangeQuantity: boolean;
   canSend: boolean;
   canExpand?: boolean;
+  running?: boolean;
   sendLabel: string;
   onSend?: () => void;
   sendType?: 'button' | 'submit';
@@ -20,6 +21,12 @@ export function ImagePromptGenerateControl({
   const { min, max } = quantityRange;
   function setQuantity(value: number) {
     onQuantityChange(Math.max(min, Math.min(max, Math.trunc(value) || min)));
+  }
+
+  if (running) {
+    return <button type="button" className="image-node-generating" aria-label={sendLabel} disabled>
+      <LoaderCircle size={20} strokeWidth={2.5} aria-hidden="true" />
+    </button>;
   }
 
   if (batchCount !== undefined) {
