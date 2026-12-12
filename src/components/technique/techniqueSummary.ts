@@ -12,7 +12,7 @@ import {
 } from '../../nodes/types.ts';
 import { videoModelDisplay } from '../../nodes/videoComposer.ts';
 import { imagePromptModels } from '../image-prompt-node/imagePromptModels.ts';
-import { kindName } from './model.ts';
+import { internalTextSteps, kindName } from './model.ts';
 
 export interface TechniqueInspectorSummary {
   models: string[];
@@ -35,14 +35,14 @@ export function techniqueModelName(node: AppNode) {
 }
 
 export function techniqueSummary(data: TechniqueData): TechniqueInspectorSummary {
-  const incoming = new Set(data.graph.edges.map((edge) => edge.target));
+  const textSteps = new Set(internalTextSteps(data));
   const outputIds = new Set(data.outputs.map((slot) => slot.id));
   const replacedInputIds = new Set(data.inputs.filter((slot) => !slot.promptFor).map((slot) => slot.id));
   const models: string[] = [];
 
   for (const node of data.graph.nodes) {
     if (replacedInputIds.has(node.id)) continue;
-    if (isCanvasTextNode(node) && !incoming.has(node.id) && !outputIds.has(node.id)) continue;
+    if (isCanvasTextNode(node) && !textSteps.has(node) && !outputIds.has(node.id)) continue;
     const model = techniqueModelName(node);
     if (model && !models.includes(model)) models.push(model);
   }

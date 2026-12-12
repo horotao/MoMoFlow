@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { ChevronRight } from 'lucide-react';
+import { AlignLeft, ChevronRight } from 'lucide-react';
 import type { AppNode } from '../../nodes/types';
 import { isTechnique, type TechniqueData } from '../../nodes/technique';
 import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
@@ -9,17 +9,18 @@ import { deepSeekFlashModel } from '../../nodes/textGeneration';
 import { defaultPinnedImageModelIds } from '../image-prompt-node/imagePromptModels';
 import { GenerationOptionSelect } from '../image-prompt-node/GenerationOptionSelect';
 import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
-import { changeOutputSetting, outputSettings, type OutputRow } from './outputSettings';
+import { changeOutputSetting, outputSettings, textStepSettings, type OutputRow } from './outputSettings';
 
 export function TechniqueSettings({ id, data, disabled }: { id: string; data: TechniqueData; disabled: boolean }) {
   const { updateNodeData } = useReactFlow<AppNode>();
   const [pinned, setPinned] = useState<string[]>(() => [...defaultPinnedImageModelIds, deepSeekFlashModel]);
   const { groups, shared } = outputSettings(data);
-  if (!groups.length) return null;
+  const textSteps = textStepSettings(data);
 
   function renderRow(row: OutputRow) {
     const { label, scope, range, choices, labels, value, modelMenu } = row;
     const key = label + '/' + scope;
+    const displayLabel = row.internalText && label === '推理强度' ? '思考强度' : label;
     const change = (next: string) => {
       if (disabled) return;
       updateNodeData(id, (current) => {
@@ -34,7 +35,7 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
           {scope && <h4>{scope}</h4>}
           <MediaModelPicker
             appearance="inspector"
-            label="选择生成模型"
+            label={row.internalText ? modelMenu.label : '选择生成模型'}
             menuLabel={modelMenu.label}
             name={model?.name ?? '各自设置'}
             brand={model?.brand}
@@ -63,9 +64,9 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
     }
     return (
       <div className="generation-option-row" key={key}>
-        <span>{label}{scope && <small>{scope}</small>}</span>
+        <span>{displayLabel}{scope && <small>{scope}</small>}</span>
         <GenerationOptionSelect
-          label={scope ? label + ' · ' + scope : label}
+          label={scope ? displayLabel + ' · ' + scope : displayLabel}
           value={value ?? ''}
           placeholder="各自设置"
           choices={choices}
@@ -77,13 +78,16 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
     );
   }
 
-  const individual = groups.map(({ id, name, rows }) => (
-    <fieldset key={id} className="tb-runtime-settings" aria-label={name} disabled={disabled}>
-      {groups.length > 1 && <h4>{name}</h4>}
-      {rows.map(renderRow)}
-    </fieldset>
-  ));
-  return (
+  function renderGroups(items: { id: string; name: string; rows: OutputRow[] }[]) {
+    return items.map(({ id, name, rows }) => (
+      <fieldset key={id} className="tb-runtime-settings" aria-label={name} disabled={disabled}>
+        {items.length > 1 && <h4>{name}</h4>}
+        {rows.map(renderRow)}
+      </fieldset>
+    ));
+  }
+  const individual = renderGroups(groups);
+  const outputs = groups.length > 0 && (
     <GenerationOptionsPanel label="输出设置" className="tb-settings-card tb-fold-card">
       {shared.length ? (
         <>
@@ -97,5 +101,15 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
         </>
       ) : individual}
     </GenerationOptionsPanel>
+  );
+  return (
+    <>
+      {textSteps.length > 0 && (
+        <GenerationOptionsPanel label="文本生成" icon={<AlignLeft size={14} />} className="tb-settings-card tb-fold-card">
+          {renderGroups(textSteps)}
+        </GenerationOptionsPanel>
+      )}
+      {outputs}
+    </>
   );
 }

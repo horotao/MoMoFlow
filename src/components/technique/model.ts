@@ -14,6 +14,7 @@ import { selectedImageResult } from '../../nodes/annotationGraph.ts';
 import { resolveTextValue } from '../../nodes/textVariables.ts';
 import { composerModelId } from '../../nodes/imageComposerSettings.ts';
 import { routedEdges } from '../../nodes/router.ts';
+import type { TechniqueData } from '../../nodes/technique.ts';
 import { outputModelFields } from './outputModels.ts';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 
@@ -130,17 +131,30 @@ export function availableInputs(graph: ReturnType<typeof candidates>, selected: 
     return chosen === undefined || chosen === i.id;
   });
 }
-export function reachableOutputs(graph: ReturnType<typeof candidates>, inputs: Slot[]) {
+function reachableNodes(edges: Edge[], sources: Iterable<string>) {
   const children = new Map<string, string[]>();
-  for (const { source, target } of graph.edges) {
+  for (const { source, target } of edges) {
     const list = children.get(source) ?? [];
     list.push(target);
     children.set(source, list);
   }
-  const inputIds = new Set(inputs.map((i) => i.id));
-  const reached = new Set(inputIds);
+  const reached = new Set(sources);
   for (const id of reached) for (const child of children.get(id) ?? []) reached.add(child);
+  return reached;
+}
+export function reachableOutputs(graph: ReturnType<typeof candidates>, inputs: Slot[]) {
+  const inputIds = new Set(inputs.map((i) => i.id));
+  const reached = reachableNodes(graph.edges, inputIds);
   return graph.outputs.filter((o) => reached.has(o.id) && !inputIds.has(o.id));
+}
+// A packaged graph contains only output dependencies. Text outside the paths
+// from its inputs supplies a fixed prompt or saved result, never a model call.
+export function internalTextSteps({ graph, inputs, outputs }: TechniqueData) {
+  const exposed = new Set([...inputs, ...outputs].map(slot => slot.id));
+  const reached = reachableNodes(graph.edges, inputs.map(slot => slot.promptFor ?? slot.id));
+  return graph.nodes.filter(isCanvasTextNode).filter(node =>
+    !node.data.textSource && !exposed.has(node.id) && reached.has(node.id)
+  );
 }
 // Validate only the branches included in the preview. Unrelated unfinished
 // nodes elsewhere on the canvas must not block this technique.

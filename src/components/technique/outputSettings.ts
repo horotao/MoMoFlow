@@ -18,7 +18,7 @@ import {
 import { midjourneyRanges, midjourneySettings } from '../../nodes/midjourney.ts';
 import { magiOutputRatios, videoCapabilities, videoModelId } from '../../nodes/apimartVideo.ts';
 import type { ActionRange } from '../../nodes/actionNode/shared/range.ts';
-import { kindName, outputParameters } from './model.ts';
+import { internalTextSteps, kindName, outputParameters } from './model.ts';
 import { isCharacterLock, outputModelSetting, routingFields, type OutputModelMenu } from './outputModels.ts';
 
 const thinkingLevelLabels: Record<string, string> = {
@@ -194,21 +194,36 @@ export type OutputRow = Omit<Setting, 'patch' | 'value'> & {
   ids: string[];
   value: string | undefined;
   scope?: string;
+  internalText?: true;
 };
+
+function settingRows(node: AppNode, fields: string[]) {
+  const rows: OutputRow[] = [];
+  for (const label of fields) {
+    const setting = settingFor(node, label);
+    if (!setting) continue;
+    const { value, choices, labels, range, modelMenu } = setting;
+    rows.push({ label, value, choices, labels, range, modelMenu, ids: [node.id] });
+  }
+  return rows;
+}
+
+const textStepFields = ['模型', '推理强度'];
+
+export function textStepSettings(data: TechniqueData) {
+  return internalTextSteps(data).map((node, index, steps) => ({
+    id: node.id,
+    name: (steps.length > 1 ? `${index + 1} · ` : '') + (node.data.label || '文本生成'),
+    rows: settingRows(node, textStepFields).map(row => ({ ...row, internalText: true as const })),
+  }));
+}
 
 export function outputSettings({ outputs, graph }: TechniqueData) {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   const groups = outputs.map(({ id, name, kind, enabled }) => {
     const node = nodes.get(id);
-    const rows: OutputRow[] = [];
     const ordered = [...routingFields.filter(key => enabled.includes(key)), ...enabled.filter(key => !routingFields.includes(key))];
-    for (const label of ordered) {
-      const setting = node && settingFor(node, label);
-      if (!setting) continue;
-      const { value, choices, labels, range, modelMenu } = setting;
-      rows.push({ label, value, choices, labels, range, modelMenu, ids: [id] });
-    }
-    return { id, name, kind, rows };
+    return { id, name, kind, rows: node ? settingRows(node, ordered) : [] };
   }).filter((group) => group.rows.length);
 
   // Keep image and video ratios independent. Only expose values every target accepts.
@@ -246,7 +261,10 @@ export function outputSettings({ outputs, graph }: TechniqueData) {
 
 // Resolve each patch against its own current node, even for a single bulk edit.
 export function changeOutputSetting(data: TechniqueData, row: OutputRow, value: string) {
-  const targets = new Set(data.outputs
+  const slots = row.internalText
+    ? internalTextSteps(data).map(node => ({ id: node.id, enabled: textStepFields }))
+    : data.outputs;
+  const targets = new Set(slots
     .filter((slot) => row.ids.includes(slot.id) && slot.enabled.includes(row.label))
     .map((slot) => slot.id));
   // The six angles depend on two generated front views. Only a full shared

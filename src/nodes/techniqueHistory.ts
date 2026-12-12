@@ -1,4 +1,4 @@
-import { candidates, type Slot } from '../components/technique/model.ts';
+import { candidates, internalTextSteps, type Slot } from '../components/technique/model.ts';
 import { techniqueModelName } from '../components/technique/techniqueSummary.ts';
 import type { TechniqueData } from './technique.ts';
 import type { Value, bindings } from './techniqueRun.ts';
@@ -47,7 +47,9 @@ function requestedRatio(node?: AppNode) {
 
 // Keep only what was displayed, never an executable copy with its entire media history.
 // Retain the wiring and names so editing a technique cannot change an earlier run.
-export function exampleView({ graph, label, inputs, outputs }: TechniqueData): WorkflowView {
+export function exampleView(data: TechniqueData): WorkflowView {
+  const { graph, label, inputs, outputs } = data;
+  const textSteps = new Set(internalTextSteps(data));
   const { edges, content } = candidates(graph.nodes, graph.edges);
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
   const exposed = new Set([...inputs, ...outputs].map(slot => slot.id));
@@ -69,17 +71,17 @@ export function exampleView({ graph, label, inputs, outputs }: TechniqueData): W
     }),
     internal: graph.nodes.filter(node => !exposed.has(node.id)).map(node => {
       const slot = content.get(node.id);
-      if (isCanvasTextNode(node) && !node.data.textSource) {
+      if (isCanvasTextNode(node) && textSteps.has(node)) {
         const imageIds = textReferenceEdges(node.id, edges)
           .filter(edge => isImageInputHandle(edge.targetHandle)).map(edge => edge.source);
         // Store IDs, so a run always resolves its own images after reload or a preset change.
-        if (imageIds.length) return {
+        return {
           id: node.id,
-          name: node.data.label || '图像转文本',
+          name: node.data.label || (imageIds.length ? '图像转文本' : '文本生成'),
           kind: 'text' as const,
           model: techniqueModelName(node),
-          vision: { instruction: node.data.textComposer.prompt, imageIds },
-          value: node.data.text.trim() ? slot?.presets[0] : undefined,
+          vision: imageIds.length ? { instruction: node.data.textComposer.prompt, imageIds } : undefined,
+          value: !imageIds.length || node.data.text.trim() ? slot?.presets[0] : undefined,
         };
       }
       if (slot) return item(slot);
