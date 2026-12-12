@@ -19,6 +19,9 @@ import { enableTextOutputDefaults, outputModelFields } from './outputModels.ts';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 
 export const kindName = { text: '文本', image: '图片', video: '视频', audio: '音频', '3d': '三维模型' };
+export const depthMapId = 'depth-map';
+export const normalMapId = 'normal-map';
+export const isPerceptionMap = (id?: string) => id === normalMapId || id === depthMapId;
 // Keep the stored switch key compatible with previously saved techniques.
 export const settingName = (key: string) => key === '推理强度' ? '思考强度' : key;
 export type Slot = {

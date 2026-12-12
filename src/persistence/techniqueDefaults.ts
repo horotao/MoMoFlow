@@ -1,6 +1,4 @@
-import { depthMapId } from '../components/technique/depthMap.ts';
-import { internalTextSteps } from '../components/technique/model.ts';
-import { normalMapId } from '../components/technique/normalMap.ts';
+import { internalTextSteps, isPerceptionMap } from '../components/technique/model.ts';
 import { isCharacterLock } from '../components/technique/outputModels.ts';
 import { techniqueSunburstDefaults, techniqueTextDefaults } from '../components/technique/techniqueLibrary.ts';
 import { changeComposerChannel, composerModelId } from '../nodes/imageComposerSettings.ts';
@@ -12,7 +10,7 @@ import { isCanvasImageNode, isImportedCanvasImage } from '../nodes/types.ts';
 // Upgrade only the old presets, once, so users can select them again afterwards.
 export function migrateTechniqueDefaults(data: TechniqueData) {
   if (data.generationDefaultsVersion) return;
-  const map = data.techniqueId === depthMapId || data.techniqueId === normalMapId;
+  const map = isPerceptionMap(data.techniqueId);
   const swap = data.techniqueId === swapBackgroundId;
   const character = isCharacterLock(data);
   if (!map && !swap && !character) return;

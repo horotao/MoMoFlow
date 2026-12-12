@@ -56,7 +56,7 @@ type Setting = {
   patch: (value: string) => object;
 };
 
-function settingFor(node: AppNode, label: string): Setting | undefined {
+export function settingFor(node: AppNode, label: string): Setting | undefined {
   if (routingFields.includes(label)) return outputModelSetting(node, label);
   if (!outputParameters(node).includes(label)) return;
   function selectRow(
@@ -208,6 +208,11 @@ function settingRows(node: AppNode, fields: string[]) {
   return rows;
 }
 
+// Restore routing first, as the remaining controls depend on the model and channel.
+export function orderedFields(enabled: string[]) {
+  return [...routingFields.filter(key => enabled.includes(key)), ...enabled.filter(key => !routingFields.includes(key))];
+}
+
 export function textStepSettings(data: TechniqueData) {
   return internalTextSteps(data).map((node, index, steps) => ({
     id: node.id,
@@ -220,8 +225,7 @@ export function outputSettings({ outputs, graph }: TechniqueData) {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   const groups = outputs.map(({ id, name, kind, enabled }) => {
     const node = nodes.get(id);
-    const ordered = [...routingFields.filter(key => enabled.includes(key)), ...enabled.filter(key => !routingFields.includes(key))];
-    return { id, name, kind, rows: node ? settingRows(node, ordered) : [] };
+    return { id, name, kind, rows: node ? settingRows(node, orderedFields(enabled)) : [] };
   }).filter((group) => group.rows.length);
 
   // Keep image and video ratios independent. Only expose values every target accepts.
@@ -257,6 +261,30 @@ export function outputSettings({ outputs, graph }: TechniqueData) {
   return { groups, shared };
 }
 
+// The two generated front views follow shared routing, never a single-angle edit.
+export function sharedRoutingSteps(data: TechniqueData, label: string) {
+  if (!routingFields.includes(label) || !isCharacterLock(data) || data.outputs.length !== 6 ||
+      !data.outputs.every(slot => slot.enabled.includes(label))) return [];
+  const inputs = new Set(data.inputs.map(slot => slot.id));
+  const outputs = new Set(data.outputs.map(slot => slot.id));
+  const steps = new Set<string>();
+  for (const edge of data.graph.edges) {
+    if (outputs.has(edge.target) && edge.targetHandle === 'image-0' && !inputs.has(edge.source))
+      steps.add(edge.source);
+  }
+  return [...steps];
+}
+
+export function applyNodeSetting(node: AppNode, label: string, value: string) {
+  const setting = settingFor(node, label);
+  if (!setting || setting.value === value) return node;
+  if (setting.range) {
+    const number = Number(value);
+    if (!value.trim() || !Number.isInteger(number) || number < setting.range.min || number > setting.range.max) return node;
+  } else if (!setting.choices.includes(value)) return node;
+  return Object.assign({ ...node }, { data: { ...node.data, ...setting.patch(value) } });
+}
+
 // Resolve each patch against its own current node, even for a single bulk edit.
 export function changeOutputSetting(data: TechniqueData, row: OutputRow, value: string) {
   const slots = row.internalText
@@ -265,20 +293,8 @@ export function changeOutputSetting(data: TechniqueData, row: OutputRow, value: 
   const targets = new Set(slots
     .filter((slot) => row.ids.includes(slot.id) && slot.enabled.includes(row.label))
     .map((slot) => slot.id));
-  // The six angles depend on two generated front views. Only a full shared
-  // routing edit should also change those views, never a single-angle edit.
-  if (routingFields.includes(row.label) && targets.size === 6 && data.outputs.length === 6 && isCharacterLock(data)) {
-    const inputs = new Set(data.inputs.map(slot => slot.id));
-    for (const edge of data.graph.edges) {
-      if (row.ids.includes(edge.target) && edge.targetHandle === 'image-0' && !inputs.has(edge.source))
-        targets.add(edge.source);
-    }
-  }
-  const nodes = data.graph.nodes.map((node) => {
-    if (!targets.has(node.id)) return node;
-    const setting = settingFor(node, row.label);
-    if (!setting || setting.value === value || (!setting.range && !setting.choices.includes(value))) return node;
-    return Object.assign({ ...node }, { data: { ...node.data, ...setting.patch(value) } });
-  });
+  if (!row.internalText && targets.size === data.outputs.length)
+    for (const id of sharedRoutingSteps(data, row.label)) targets.add(id);
+  const nodes = data.graph.nodes.map(node => targets.has(node.id) ? applyNodeSetting(node, row.label, value) : node);
   return { ...data.graph, nodes };
 }

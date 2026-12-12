@@ -5,6 +5,7 @@ import type { AppNode } from '../../nodes/types';
 import { WorkflowStorage } from '../../persistence/workflowStorage';
 import { useCanvasNotifications } from '../CanvasNotificationsContext';
 import { mergeTechniques, techniqueTemplate } from './techniqueLibrary';
+import { seedTechniqueSettings } from './techniquePreferences';
 
 // Separate from project storage so deleting a canvas node cannot remove a saved technique.
 export function useTechniqueLibrary(initialNodes: AppNode[]) {
@@ -19,6 +20,7 @@ export function useTechniqueLibrary(initialNodes: AppNode[]) {
   }, [items]);
 
   useEffect(() => {
+    seedTechniqueSettings(initialNodes);
     const storage = new WorkflowStorage('momoflow-techniques');
     let live = true;
     let library: CanvasTechnique[] = [];

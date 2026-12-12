@@ -4,6 +4,7 @@ import { isTechnique, type CanvasTechnique, type TechniqueData } from '../../nod
 import { deepSeekFlashModel } from '../../nodes/textGeneration.ts';
 import type { AppNode, TextComposerData } from '../../nodes/types.ts';
 import type { XYPosition } from '@xyflow/react';
+import { restoreTechniqueSettings } from './techniquePreferences.ts';
 
 export function techniqueTextDefaults(): Pick<TextComposerData, 'selection' | 'reasoningEffort'> {
   return {
@@ -32,7 +33,7 @@ export const wire = (source: AppNode, target: AppNode, targetHandle: string, sou
 // Persist the recipe and its example media, never an instance's history or lock.
 export function techniqueTemplate(data: TechniqueData, fallbackId: string): CanvasTechnique {
   const id = data.techniqueId ?? fallbackId;
-  const recipe = omit(data, ['runs', 'locked']);
+  const recipe = omit(data, ['runs', 'locked', 'runCount']);
   return {
     id,
     type: 'technique',
@@ -61,8 +62,10 @@ export function insertTechnique(template: CanvasTechnique, position: XYPosition,
   const anchor = dockZoom
     ? { x: position.x - 150 / dockZoom, y: position.y - Math.max(160, template.data.outputs.length * 44 - 2) / 2 }
     : { x: position.x + 192, y: position.y };
+  const copy = structuredClone(template);
+  restoreTechniqueSettings(template.id, copy.data);
   return {
-    ...structuredClone(template),
+    ...copy,
     id: crypto.randomUUID(),
     selected: true,
     position: anchor,

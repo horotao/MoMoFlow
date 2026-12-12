@@ -11,9 +11,10 @@ import { GenerationOptionSelect } from '../image-prompt-node/GenerationOptionSel
 import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
 import { settingName } from './model';
 import { changeOutputSetting, outputSettings, textStepSettings, type OutputRow } from './outputSettings';
+import { rememberTechniqueSettings } from './techniquePreferences';
 
 export function TechniqueSettings({ id, data, disabled }: { id: string; data: TechniqueData; disabled: boolean }) {
-  const { updateNodeData } = useReactFlow<AppNode>();
+  const { getNode, updateNodeData } = useReactFlow<AppNode>();
   const [pinned, setPinned] = useState<string[]>(() => [...defaultPinnedImageModelIds, deepSeekFlashModel]);
   const { groups, shared } = outputSettings(data);
   const textSteps = textStepSettings(data);
@@ -24,10 +25,11 @@ export function TechniqueSettings({ id, data, disabled }: { id: string; data: Te
     const displayLabel = settingName(label);
     const change = (next: string) => {
       if (disabled) return;
-      updateNodeData(id, (current) => {
-        if (!isTechnique(current) || current.data.locked) return {};
-        return { graph: changeOutputSetting(current.data, row, next) };
-      });
+      const current = getNode(id);
+      if (!current || !isTechnique(current) || current.data.locked) return;
+      const graph = changeOutputSetting(current.data, row, next);
+      updateNodeData(id, { graph });
+      rememberTechniqueSettings(id, { ...current.data, graph }, 'selection');
     };
     if (modelMenu) {
       const model = modelMenu.models.find(item => item.id === value);

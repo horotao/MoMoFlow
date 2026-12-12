@@ -19,6 +19,7 @@ import { estimateTechniqueCost, bindings, outputTargets, resultColumn, type Valu
 import { inputPort, outputPort } from '../../nodes/techniquePorts';
 import { livePreview } from '../../nodes/techniqueHistory';
 import { executeTechnique } from './execute';
+import { rememberTechniqueSettings, techniqueRunCount } from './techniquePreferences';
 import { kindName, type Slot } from './model';
 
 import { CanvasNodeToolbarBridge } from '../image-prompt-node/CanvasNodeToolbarBridge';
@@ -206,8 +207,8 @@ export function LiveTechnique({
   const tasks = useModelTaskStore();
   const { feedback } = tasks;
   const { show } = useCanvasNotifications();
-  const [count, setCount] = useState(1),
-    [progress, setProgress] = useState<number | null>(null);
+  const count = techniqueRunCount(data.runCount);
+  const [progress, setProgress] = useState<number | null>(null);
   const [generationId, setGenerationId] = useState<string>();
   const active = useRef<AbortController>();
   const busy = progress !== null,
@@ -221,6 +222,11 @@ export function LiveTechnique({
     show({ kind: 'model-run', description: error instanceof Error ? error.message : '技法运行失败。' });
   const bounds = () => flow.getNodes().map((n) => flow.getNodesBounds([n.id]));
   const add = useAddTechniqueInput(id);
+  function setCount(runCount: number) {
+    if (locked || busy) return;
+    flow.updateNodeData(id, { runCount });
+    rememberTechniqueSettings(id, { ...data, runCount }, 'selection');
+  }
   async function run(quantity = count) {
     const node = flow.getNode(id) as CanvasTechnique | undefined;
     if (!node || missing || locked || active.current) return false;
@@ -316,6 +322,7 @@ export function LiveTechnique({
               });
               if (next.edges.length) flow.setEdges((old) => [...old, ...next.edges]);
             });
+            if (run.status === 'done') rememberTechniqueSettings(id, data, 'generated');
           }
         );
         job.signal.throwIfAborted();
