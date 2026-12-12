@@ -44,6 +44,10 @@ export function portChoices(pending: Pick<PendingConnection, 'direction' | 'hand
     handleId: forward ? 'in' : 'out', portX: forward ? -24 : routerSize.width + 28, portY: routerSize.height / 2 };
   const batchInput: ConnectionChoice = { id: 'batch:item-0', itemId: 'batch', handleId: 'item-0', portX: -24, portY: 192 };
   const batchOutput: ConnectionChoice = { id: 'batch:output', itemId: 'batch', handleId: 'batch', portX: 412, portY: 192 };
+  if (node.type === 'technique') {
+    const kind = expectedSourceHandle(pending.handleId);
+    return !forward && kind ? [outputChoice(kind), router] : [];
+  }
   if (node.type === 'batch') {
     const kind = batchKind(node, edges);
     const kinds = kind ? [kind] : ['result', 'text', 'video', 'audio'] as const;

@@ -1,6 +1,8 @@
+import { isTechnique, mapTechniqueMedia, mapTechniqueSourceMedia, type TechniqueSourceGraph } from '../nodes/technique.ts';
+import { pruneTechniqueSources } from '../nodes/techniqueSource.ts';
 import { isCanvasBatch } from '../nodes/types.ts';
 import { isCanvasAudio, isCanvasVideo, isFileNode, isImageGeneratorNode, isInteractiveEditNode } from '../nodes/types.ts';
-import { assetResources, nodeAssetUrls } from '../nodes/assetResources.ts';
+import { assetResources, nodeAssetUrls, techniqueSourceAssetUrls } from '../nodes/assetResources.ts';
 import { hasLegacyImageGraph, migrateLegacyImageGraph } from './legacyImageMigration.ts';
 import type { Edge, Viewport } from '@xyflow/react';
 import type { AppNode, FileAsset } from '../nodes/types';
@@ -11,6 +13,7 @@ export type Workflow = {
   viewport: Viewport;
   // Accept legacy snapshots; the app only displays and saves dark mode.
   colorMode: 'light' | 'dark';
+  techniqueSources?: TechniqueSourceGraph[];
 };
 type StoredWorkflow = Workflow & { version: 1; revision?: string };
 const documentKey = 'current';
@@ -35,13 +38,17 @@ function originalAssetKeys(workflow: StoredWorkflow, storedKeys: Set<string>) {
 // Drop React Flow's temporary interaction/measurement state, retain node content.
 export function workflowSnapshot(workflow: Workflow): StoredWorkflow {
   const graph = migrateLegacyImageGraph(workflow.nodes, workflow.edges);
-  return {
+  const techniqueSources = pruneTechniqueSources(workflow.techniqueSources, graph.nodes);
+  const next: StoredWorkflow = {
     ...workflow, version: 1, colorMode: 'dark',
     nodes: graph.nodes.map(node => ({
       ...node, selected: undefined, dragging: undefined, measured: undefined, resizing: undefined,
     })),
     edges: graph.edges.map(edge => ({ ...edge, selected: undefined })),
   };
+  if (techniqueSources.length) next.techniqueSources = techniqueSources;
+  else delete next.techniqueSources;
+  return next;
 }
 
 export function mapAssets(nodes: AppNode[], map: (asset: FileAsset) => FileAsset): AppNode[] {
@@ -52,6 +59,10 @@ export function mapAssets(nodes: AppNode[], map: (asset: FileAsset) => FileAsset
   };
   return nodes.map(node => {
 
+    if (isTechnique(node)) {
+      const data = mapTechniqueMedia(node.data, visit);
+      return { ...node, data: { ...data, graph: { ...data.graph, nodes: mapAssets(data.graph.nodes, map) } } };
+    }
     if (isCanvasBatch(node)) return { ...node, data: { ...node.data,
       uploads: node.data.uploads?.map(item => 'asset' in item ? { ...item, asset: visit(item.asset) } : item),
     } };
@@ -139,7 +150,7 @@ export class WorkflowStorage {
     const urls = new Map<string, string>();
     const graph = migrateLegacyImageGraph(saved.nodes, saved.edges,
       asset => !asset.url.startsWith('blob:') || blobs.get(asset.url) instanceof Blob);
-    const nodes = mapAssets(graph.nodes, asset => {
+    const restoreAsset = (asset: FileAsset): FileAsset => {
       if (!asset.url.startsWith('blob:')) return asset;
       const key = asset.url;
       let url = urls.get(key);
@@ -153,13 +164,23 @@ export class WorkflowStorage {
         assetResources.setReferences(this.assetOwner, this.restoredUrls);
       }
       return { ...asset, url };
-    });
-    return { ...saved, nodes, edges: graph.edges, colorMode: 'dark' };
+    };
+    const nodes = mapAssets(graph.nodes, restoreAsset);
+    const restoredSources = Array.isArray(saved.techniqueSources)
+      ? pruneTechniqueSources(saved.techniqueSources, nodes).map(source => mapTechniqueSourceMedia(source, restoreAsset))
+      : [];
+    const loaded: Workflow = { ...saved, nodes, edges: graph.edges, colorMode: 'dark' };
+    if (restoredSources.length) loaded.techniqueSources = restoredSources;
+    else delete loaded.techniqueSources;
+    return loaded;
   }
 
   // The caller serializes saves. Assets and graph commit in the same transaction.
   async save(workflow: Workflow): Promise<void> {
-    const release = assetResources.retain(nodeAssetUrls(workflow.nodes));
+    const release = assetResources.retain([
+      ...nodeAssetUrls(workflow.nodes),
+      ...techniqueSourceAssetUrls(workflow.techniqueSources),
+    ]);
     try { await this.write(workflow); }
     finally { release(); }
   }
@@ -167,12 +188,16 @@ export class WorkflowStorage {
   private async write(workflow: Workflow): Promise<void> {
     const snapshot = workflowSnapshot(workflow);
     const required = new Map<string, string>();
-    snapshot.nodes = mapAssets(snapshot.nodes, asset => {
+    const persistAsset = (asset: FileAsset): FileAsset => {
       if (!asset.url.startsWith('blob:')) return asset;
       const key = this.assetKeys.get(asset.url) ?? asset.url;
       required.set(key, asset.url);
       return { ...asset, url: key };
-    });
+    };
+    snapshot.nodes = mapAssets(snapshot.nodes, persistAsset);
+    if (snapshot.techniqueSources?.length) {
+      snapshot.techniqueSources = snapshot.techniqueSources.map(source => mapTechniqueSourceMedia(source, persistAsset));
+    }
     const additions = await Promise.all([...required].filter(([key]) => !this.storedKeys.has(key)).map(async ([key, url]) => {
       const response = await fetch(url);
       if (!response.ok) throw new Error('无法保存本地素材。');

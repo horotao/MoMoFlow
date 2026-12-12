@@ -3,7 +3,7 @@ import { ImagePromptIcon } from './ImagePromptIcon';
 
 export function ImagePromptGenerateControl({
   quantity, onQuantityChange, canChangeQuantity, canSend, canExpand = canSend,
-  sendLabel, onSend, sendType = 'button', quantityRange = { min: 1, max: 20 }, batchCount,
+  sendLabel, onSend, sendType = 'button', quantityRange = { min: 1, max: 20 }, batchCount, quantityLabels,
 }: {
   quantity: number;
   onQuantityChange: (quantity: number) => void;
@@ -15,6 +15,7 @@ export function ImagePromptGenerateControl({
   sendType?: 'button' | 'submit';
   quantityRange?: { min: number; max: number };
   batchCount?: number;
+  quantityLabels?: { decrease: string; value: string; increase: string };
 }) {
   const { min, max } = quantityRange;
   function setQuantity(value: number) {
@@ -32,12 +33,12 @@ export function ImagePromptGenerateControl({
 
   return <div className={`image-node-generate-group${quantity > 1 ? ' is-expanded' : ''}${canExpand ? ' can-expand' : ''}${canSend ? '' : ' is-disabled'}`}>
     <div className="image-node-quantity">
-      <button type="button" aria-label="Decrease quantity" disabled={!canChangeQuantity || quantity <= min} onClick={() => setQuantity(quantity - 1)}><ImagePromptIcon name="minus" /></button>
-      <input aria-label="Quantity" role="spinbutton" aria-valuemin={min} aria-valuemax={max} aria-valuenow={quantity}
+      <button type="button" aria-label={quantityLabels?.decrease ?? "Decrease quantity"} disabled={!canChangeQuantity || quantity <= min} onClick={() => setQuantity(quantity - 1)}><ImagePromptIcon name="minus" /></button>
+      <input aria-label={quantityLabels?.value ?? "Quantity"} role="spinbutton" aria-valuemin={min} aria-valuemax={max} aria-valuenow={quantity}
         inputMode="numeric" value={quantity} disabled={!canChangeQuantity}
         onChange={event => setQuantity(Number(event.currentTarget.value))}
         onKeyDown={event => { if (sendType === 'submit' && event.key === 'Enter') event.preventDefault(); }} />
-      <button type="button" aria-label="Increase quantity" disabled={!canChangeQuantity || quantity >= max} onClick={() => setQuantity(quantity + 1)}><ImagePromptIcon name="plus" /></button>
+      <button type="button" aria-label={quantityLabels?.increase ?? "Increase quantity"} disabled={!canChangeQuantity || quantity >= max} onClick={() => setQuantity(quantity + 1)}><ImagePromptIcon name="plus" /></button>
     </div>
     <button className="image-node-generate" type={sendType} aria-label={sendLabel} disabled={!canSend} onClick={onSend}><ImagePromptIcon name="generate" /></button>
   </div>;

@@ -1,3 +1,5 @@
+import { isTechnique, type TechniqueData, type TechniqueSourceGraph } from './nodes/technique.ts';
+import { applyTechniqueUpdate, createTechniqueSourceGraph } from './nodes/techniqueSource.ts';
 import { dismissEmptyImageElementEditors } from './components/image-prompt-node/ImageElementEditorContext';
 import { ImageElementEditorProvider } from './components/image-element-editor/ImageElementEditorProvider';
 import { ActionInspector } from './nodes/actionNode/shared/ImageActionInspector';
@@ -23,6 +25,9 @@ import { TextInspector } from './components/image-prompt-node/TextInspector';
 import { restoreSunburstData } from './nodes/sunburstClipboard';
 import { CanvasNavigation, canvasMinZoom, canvasMaxZoom, type ZoomTarget } from './components/CanvasNavigation';
 import { CanvasViewportRecovery } from './components/CanvasViewportRecovery';
+import { TechniqueDetails } from './components/technique/TechniqueNode';
+import { TechniqueBuilder } from './components/technique/TechniqueBuilder';
+import { TechniqueSourceOverlay } from './components/technique/TechniqueSourceOverlay';
 import { CanvasSidebar, type CanvasTool } from './components/CanvasSidebar';
 import type { SelectionConnectionMenu } from './components/CanvasSelectionOutput';
 import { selectionConnectionChoices, selectionTargetSize } from './nodes/selectionConnections';
@@ -114,6 +119,9 @@ export function Flow(props: FlowProps) {
 
 function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const [imageInspector, setImageInspector] = useState<HTMLElement | null>(null);
+  const [techniqueBuilder, setTechniqueBuilder] = useState<{ editing: TechniqueSourceGraph | null } | null>(null);
+  const building = techniqueBuilder !== null;
+  const [techniqueSources, setTechniqueSources] = useState<TechniqueSourceGraph[]>(() => saved?.techniqueSources ?? []);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
   const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [gridSnap, setGridSnap] = useState(() => readGridSnap());
@@ -144,7 +152,10 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     }
     setActiveColorTags(colors);
   }, [activeColorTags, setNodes, setEdges]);
-  const workflow = useMemo(() => ({ nodes, edges, viewport, colorMode }), [nodes, edges, viewport, colorMode]);
+  const workflow = useMemo(
+    () => ({ nodes, edges, viewport, colorMode, ...(techniqueSources.length ? { techniqueSources } : {}) }),
+    [nodes, edges, viewport, colorMode, techniqueSources],
+  );
   const onSaveResult = useCallback((result: WorkflowSaveResult) => {
     if (result.state === 'failed') showNotice({ kind: 'save-failed', description: result.message, retry: result.retry });
     else dismissNotice('save-failed');
@@ -159,7 +170,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       await action(workflow);
     } finally { canvas?.removeAttribute('inert'); }
   };
-  const { screenToFlowPosition, getIntersectingNodes, getNodes, getEdges } = useReactFlow<AppNode>();
+  const { setCenter, getZoom, screenToFlowPosition, getIntersectingNodes, getNodes, getEdges } = useReactFlow<AppNode>();
   const { start: startConnectionEffects, cancel: clearConnectionEffects, cancelled: connectionCancelled, connectionRadius,
     startClick: startClickConnection, end: endConnectionGesture, withinRadius: withinConnectionRadius } = useConnectionGesture(40, true);
   const [tool, setTool] = useState<CanvasTool>('select');
@@ -184,12 +195,13 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     }
     setPendingNodeMenu(null);
   }, [pendingNodeMenu]);
-  const restore = useCallback((snapshot: { nodes: AppNode[]; edges: typeof edges }) => {
+  const restore = useCallback((snapshot: { nodes: AppNode[]; edges: typeof edges; techniqueSources: TechniqueSourceGraph[] }) => {
     clearConnectionEffects();
     setNodes(snapshot.nodes);
     setEdges(snapshot.edges);
+    setTechniqueSources(snapshot.techniqueSources);
   }, [setNodes, setEdges, clearConnectionEffects]);
-  const history = useCanvasHistory(nodes, edges, restore);
+  const history = useCanvasHistory(nodes, edges, restore, techniqueSources);
   useLayoutEffect(() => { storage.releaseRestoredAssets(); }, [storage]);
   const canvasRef = useRef<HTMLDivElement>(null);
   useCanvasModalPointerBlock(canvasRef);
@@ -207,7 +219,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
 
       const canvas = canvasRef.current;
       const pointer = canvasPointer.current;
-      if (!canvas || !pointer || canvas.hasAttribute('inert') || apiSettingsOpen || pendingNodeMenu) return;
+      if (building || !canvas || !pointer || canvas.hasAttribute('inert') || apiSettingsOpen || pendingNodeMenu) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .image-edit-mode')) return;
       const hit = document.elementFromPoint(pointer.x, pointer.y);
       if (!canvas.contains(hit?.closest('.react-flow__pane') ?? null) || hit?.closest('.image-edit-mode')) return;
@@ -228,7 +240,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     };
     window.addEventListener('keydown', addNodeShortcut, true);
     return () => window.removeEventListener('keydown', addNodeShortcut, true);
-  }, [apiSettingsOpen, canvasStore, pendingNodeMenu, screenToFlowPosition, setNodes]);
+  }, [building, apiSettingsOpen, canvasStore, pendingNodeMenu, screenToFlowPosition, setNodes]);
   const gridOrigin = useRef(canvasGridOrigin);
   const gridDragAnchor = useRef<GridDragAnchor | null>(null);
   const duplicateDrag = useRef<{ ids: Map<string, string>; active: boolean } | null>(null);
@@ -286,7 +298,8 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
     style.textContent = `${scope} :is(
       .image-node-heading, .image-node-port-ring, .image-node-port-dot, .action-close, .concat-input, .grade-toolbar,
-      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference
+      .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference,
+      .tb-source-frame, .tb-source-header
     ) {}
     ${scope} .canvas-image-node .image-node-toolbar-bridge {}`;
     canvas.append(style);
@@ -523,6 +536,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
 
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
+      if (building) return;
       const canvas = canvasRef.current;
       const clipboard = event.clipboardData;
       const target = event.target;
@@ -544,7 +558,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
-  }, [pasteClipboardData, screenToFlowPosition]);
+  }, [building, pasteClipboardData, screenToFlowPosition]);
 
   const selecting = useStore(state => state.userSelectionActive);
   const selectedNodes = nodes.filter(node => node.selected);
@@ -557,7 +571,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const selectedGroups = new Set(nodes.filter(node => isCanvasGroup(node) && node.selected).map(node => node.id));
     return nodes.map(node => {
       const locked = isNodeLocked(node) || lockedGroups.has(node.id);
-      const editable = !locked && tool === 'select';
+      const editable = !building && !locked && tool === 'select';
       const group = isCanvasGroup(node);
       const memberClass = node.parentId && selectedGroups.has(node.parentId) && !node.selected ? ' canvas-group-member-in-selected-frame' : '';
       const portsClass = hideSelectedPorts && node.selected ? ' canvas-node-ports-hidden' : '';
@@ -571,7 +585,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       decoratedNodes.set(node, decorated);
       return decorated;
     });
-  }, [nodes, tool, hideSelectedPorts, decoratedNodes]);
+  }, [nodes, tool, building, hideSelectedPorts, decoratedNodes]);
   const openNodeActions = useCallback((event: React.MouseEvent, id: string) => {
     if (event.button !== 2 && !event.ctrlKey) return;
     event.preventDefault();
@@ -593,6 +607,56 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const arrangeSelection = () => {
     setNodes(current => arrangeSelectedNodes(current, getEdges(), gridSnap ? gridOrigin.current : undefined));
   };
+
+  const openTechniqueBuilder = useCallback((editing: TechniqueSourceGraph | null = null) => {
+    dismissNodeMenu();
+    setActionMenu(null);
+    setNodes(current => current.map(node => node.selected ? { ...node, selected: false } : node));
+    setEdges(current => current.map(edge => edge.selected ? { ...edge, selected: false } : edge));
+    setTechniqueBuilder({ editing });
+  }, [dismissNodeMenu, setNodes, setEdges]);
+
+  const saveTechnique = useCallback((data: TechniqueData, editing?: TechniqueSourceGraph | null) => {
+    const placeNewTechnique = (nextData: TechniqueData) => {
+      const bounds = [...canvasStore.getState().nodeLookup.values()].map(node => ({
+        right: node.internals.positionAbsolute.x + (node.measured.width ?? 384),
+        top: node.internals.positionAbsolute.y,
+      }));
+      const position = bounds.length
+        ? { x: Math.max(...bounds.map(b => b.right)) + 992, y: Math.min(...bounds.map(b => b.top)) }
+        : { x: 0, y: 0 };
+      const id = crypto.randomUUID();
+      setNodes(current => [...current.map(node => node.selected ? { ...node, selected: false } : node),
+        { id, type: 'technique', data: nextData, position, origin: [0.5, 0], selected: true }]);
+      const zoom = Math.min(1, Math.max(0.65, getZoom()));
+      void setCenter(position.x + 150 / zoom, position.y + 131, { zoom, duration: 250 });
+    };
+
+    if (editing) {
+      const nextData: TechniqueData = { ...data, techniqueId: editing.techniqueId };
+      const updatedSource = createTechniqueSourceGraph(editing.id, editing.techniqueId, nextData);
+      const updated = applyTechniqueUpdate(getNodes(), getEdges(), editing.techniqueId, nextData);
+      if (updated.updatedIds.length) {
+        setNodes(updated.nodes);
+        setEdges(updated.edges);
+      } else {
+        placeNewTechnique(nextData);
+      }
+      setTechniqueSources(current => current.map(item => item.id === editing.id ? updatedSource : item));
+      return;
+    }
+
+    const techniqueId = crypto.randomUUID();
+    const nextData: TechniqueData = { ...data, techniqueId };
+    const source = createTechniqueSourceGraph(crypto.randomUUID(), techniqueId, nextData);
+    placeNewTechnique(nextData);
+    setTechniqueSources(current => [...current, source]);
+  }, [canvasStore, getEdges, getNodes, getZoom, setCenter, setEdges, setNodes]);
+
+  const unlinkTechniqueSource = useCallback((source: TechniqueSourceGraph) => {
+    setTechniqueSources(current => current.filter(item => item.id !== source.id));
+    history.purgeTechniqueSource(source.id);
+  }, [history]);
 
   const commitMention = useCallback((id: string, edit: MentionEdit, sourceId?: MentionSources) => {
     const result = editPromptMentions(id, edit, getNodes(), getEdges(), sourceId, crypto.randomUUID());
@@ -618,18 +682,20 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       }}
       minZoom={canvasMinZoom}
       maxZoom={canvasMaxZoom}
-      deleteKeyCode={canvasDeleteKeys}
+      deleteKeyCode={building ? null : canvasDeleteKeys}
+      data-building={building || undefined}
+      zoomOnDoubleClick={!building}
       proOptions={{ hideAttribution: true }}
       colorMode={colorMode}
       className={`canvas-tool-${tool} canvas-selection`}
       data-multiple={multiple}
-      panOnDrag={panButtons[tool]}
-      selectionOnDrag={tool === 'select'}
+      panOnDrag={building ? true : panButtons[tool]}
+      selectionOnDrag={!building && tool === 'select'}
       selectionMode={SelectionMode.Partial}
       paneClickDistance={tool === 'select' ? 4 : undefined}
-      nodesDraggable={tool === 'select'}
-      nodesConnectable={tool === 'select'}
-      elementsSelectable={tool === 'select'}
+      nodesDraggable={!building && tool === 'select'}
+      nodesConnectable={!building && tool === 'select'}
+      elementsSelectable={!building && tool === 'select'}
       nodes={canvasNodes}
       nodeTypes={nodeTypes}
       onNodesChange={changeCanvasNodes}
@@ -650,6 +716,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       }}
       onDrop={event => {
         event.preventDefault();
+        if (building) return;
         if (!(event.target instanceof Element)) return;
         const files = [...event.dataTransfer.files];
         if (files.length) {
@@ -673,6 +740,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       }}
       onPaneClick={() => canvasRef.current?.dispatchEvent(new Event(dismissEmptyImageElementEditors))}
       onPaneContextMenu={event => {
+        if (building) { event.preventDefault(); return; }
         if (!(event.target instanceof Element) || !event.target.classList.contains('react-flow__pane')) return;
         event.preventDefault();
         const screen = { x: event.clientX, y: event.clientY };
@@ -684,6 +752,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       onConnect={onConnect}
       onConnectEnd={onConnectEnd}
       onKeyDown={(event) => {
+        if (building) return;
         if ((event.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') || event.nativeEvent.isComposing) return;
         if (!(event.metaKey || event.ctrlKey) && (event.target as HTMLElement).closest('.image-node-reference-viewport')) return;
         if (nodes.some(node => node.resizing)) return;
@@ -719,6 +788,23 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       fitView={!saved && initialGraph.nodes.length > 0}
     >
       <CanvasBackground onGridOriginChange={updateGridOrigin} />
+      {!building && selectedNodes.length === 1 && isTechnique(selectedNodes[0]) && <TechniqueDetails id={selectedNodes[0].id} key={'technique-details-' + selectedNodes[0].id} data={selectedNodes[0].data} />}
+      {!academy.session && <TechniqueSourceOverlay
+        sources={techniqueSources}
+        building={building}
+        editingSourceId={techniqueBuilder?.editing?.id ?? null}
+        onUpdate={source => openTechniqueBuilder(source)}
+        onUnlink={unlinkTechniqueSource}
+      />}
+      {!academy.session && <TechniqueBuilder
+        save={saveTechnique}
+        active={building}
+        editing={techniqueBuilder?.editing ?? null}
+        nodes={nodes}
+        edges={edges}
+        start={() => openTechniqueBuilder(null)}
+        close={() => setTechniqueBuilder(null)}
+      />}
       {!selectionMenu && <CanvasSelectionOutline />}
       <CanvasSelectionToolbar enabled={tool === 'select'} nodes={nodes} output={{ menu: selectionMenu, onOpen: openNodeMenu }}
         onAlign={action => setNodes(current => alignSelectedNodes(current, action))}
@@ -776,7 +862,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
           dismissNodeMenu();
           if (restoreFocus) (dockMenu ? addTrigger.current : canvasRef.current)?.focus({ preventScroll: true });
         }} />}
-      <CanvasSidebar tool={tool} onToolChange={setTool} addTrigger={addTrigger}
+      {!building && <CanvasSidebar tool={tool} onToolChange={setTool} addTrigger={addTrigger}
         gridSnap={{ enabled: gridSnap, toggle: toggleGridSnap }}
         onApiSettings={() => { dismissNodeMenu(); setApiSettingsOpen(true); }}
         menuOpen={Boolean(dockMenu)}
@@ -790,7 +876,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
           if (!anchor || !bounds) return;
           openNodeMenu({ origin: 'dock', keyboard, screen: { x: anchor.right + 12, y: anchor.top - 90 },
             position: screenToFlowPosition({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }) });
-        }} />
+        }} />}
       <DescriberPanel onImageGenerated={projectSession?.autoName} />
       <ImageInspector panelRef={setImageInspector} />
       {academy.session && <LessonGuide session={academy.session} setNodes={setNodes} setEdges={setEdges} />}

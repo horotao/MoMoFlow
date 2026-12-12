@@ -48,3 +48,16 @@ test('image retry replaces only its own failure and cancellation restores the co
   feedback.syncImages([], [{ ...first, id: 'd', batchId: 'fresh', state: 'Done' }]);
   assert.equal(feedback.notice('node'), undefined);
 });
+
+test('technique repetitions have separate queue rows, cancellation and progress', () => {
+  const feedback = createGenerationFeedback(), parent = new AbortController();
+  const jobs = feedback.beginTechnique('tech', '示例', 'image', 3, parent.signal);
+  jobs[0].progress(30);
+  feedback.getTasks()[1].cancel?.();
+  assert.equal(feedback.getTasks()[0].progress, 30);
+  assert.equal(feedback.getTasks()[2].queued, true);
+  assert.ok(jobs[1].signal.aborted && !jobs[0].signal.aborted);
+  jobs[0].finish('done');
+  parent.abort();
+  assert.deepEqual(feedback.getTasks().map(task => task.state), ['done', 'cancelled', 'cancelled']);
+});

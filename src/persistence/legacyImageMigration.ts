@@ -1,3 +1,5 @@
+import { validTechniqueWire } from '../nodes/techniquePorts.ts';
+import { isTechnique, type CanvasTechnique } from '../nodes/technique.ts';
 import { actionInputs, isTextActionType, isImageActionType, isCanvasBatch } from '../nodes/types.ts';
 import type { Edge } from '@xyflow/react';
 import { isActionResultWire, isTextResultWire } from '../nodes/actionNode/shared/result.ts';
@@ -19,7 +21,7 @@ function validResult(edge: Edge, source?: AppNode, target?: AppNode) {
 
 export function hasLegacyImageGraph(nodes: AppNode[], edges: Edge[]) {
   const groups = new Set(nodes.filter(isCanvasGroup).map(node => node.id));
-  return nodes.some(node => (!isCanvasAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
+  return nodes.some(node => (!isTechnique(node) && !isCanvasAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasGroup(node) && !isCanvasRouter(node) && !isCanvasImageNode(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node))
     || (node.parentId && (isCanvasGroup(node) || !groups.has(node.parentId))) || 'exposed' in node.data)
     || edges.some(edge => !isCanvasWire(edge));
 }
@@ -93,6 +95,7 @@ export function migrateLegacyImageGraph(savedNodes: AppNode[], edges: Edge[], ha
     const byId = new Map(blocks.map(node => [node.id, node]));
     return { nodes: [...groups, ...blocks.map(anchorCanvasImage)], edges: edges.filter(edge => {
       const source = byId.get(edge.source), target = byId.get(edge.target);
+      if (source?.type === 'technique' || target?.type === 'technique') return validTechniqueWire(edge, source, target);
       if (isActionResultWire(edge)) return validResult(edge, source, target);
       if (source && target && (isCanvasBatch(source) || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target))) return isCanvasWire(edge);
       if (source?.type === 'audio' || target?.type === 'audio') return source && target && (isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target));
@@ -103,8 +106,9 @@ export function migrateLegacyImageGraph(savedNodes: AppNode[], edges: Edge[], ha
   const graph = migrateFileAnnotations(legacy.nodes, legacy.edges);
   const sources = new Map(graph.nodes.map(node => [node.id, node]));
   const copiedPrompts = new Set<string>();
-  const converted = new Map<string, CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasAction | CanvasExport | CanvasBatch>();
+  const converted = new Map<string, CanvasTechnique | CanvasImage | CanvasText | CanvasMediaNode | CanvasRouter | CanvasAction | CanvasExport | CanvasBatch>();
   for (const node of graph.nodes) {
+    if (isTechnique(node)) { converted.set(node.id, node); continue; }
     if (!isCanvasAction(node) && !isCanvasBatch(node) && !isCanvasExport(node) && !isCanvasTextNode(node) && !isCanvasMediaNode(node) && !isCanvasRouter(node)) continue;
     const flattened = node.parentId && !groupIds.has(node.parentId);
     converted.set(node.id, anchorCanvasImage(flattened
@@ -154,6 +158,7 @@ export function migrateLegacyImageGraph(savedNodes: AppNode[], edges: Edge[], ha
   for (const edge of [...graph.edges.filter(isImageWire), ...graph.edges.filter(edge => !isImageWire(edge))]) {
     const source = sources.get(edge.source);
     const target = sources.get(edge.target);
+    if (validTechniqueWire(edge, source, target)) { wires.push(edge); continue; }
     if (source && target && converted.has(source.id) && converted.has(target.id)
       && (validResult(edge, source, target)
         || (source.type === 'batch' || isCanvasBatch(target) || isCanvasRouter(source) || isCanvasRouter(target)) && isCanvasWire(edge) || isAudioInputWire(edge, source, target) || isVideoInputWire(edge, source, target) || (target.type === 'export' || isImageActionType(target.type) && actionInputs(target.type).includes(edge.targetHandle ?? '') || isCanvasTextNode(target)) && isCanvasImageNode(source) && isImageWire(edge)

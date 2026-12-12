@@ -96,3 +96,11 @@
     transition: none;
   }
 }
+
+/* Only the collection containing the current technique version is highlighted. */
+.technique-history-group + .technique-history-group { margin-left: -12px; }
+.image-node-variants[data-expanded=true] .technique-history-group + .technique-history-group { margin-left: 0; }
+.technique-history-group[data-active] { padding: 2px; border-radius: 12px; background: rgb(61 112 255 / 32%); }
+.image-node-variants .technique-history-group:is([data-active] + *, * + [data-active]) { margin-left: 8px; }
+.image-node-variants[data-expanded=true] .technique-history-group:is([data-active] + *, * + [data-active]) { margin-left: 8px; }
+.image-node-variants[data-technique] .image-node-variant-thumbnails > button { border-radius: 12px; }

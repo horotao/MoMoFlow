@@ -88,3 +88,14 @@ test('copied media keeps asset identity and bytes while metadata can be edited i
   assert.deepEqual(result.nodes[0].data, video.data);
   assert.notEqual(result.nodes[0].data, video.data);
 });
+
+test('duplicating a technique on the canvas keeps its incoming port and leaves existing results on the original', () => {
+  const technique: AppNode = { id: 'saved', type: 'technique', position: {x:0,y:0}, data: {label:'示例'} };
+  const input = {...edge, target:'saved', targetHandle:'input-prompt'};
+  const output = {...edge, id:'result', source:'saved', target:'output'};
+  const nodes = [text('image'), technique, text('output')];
+  const copies = duplicateNodes(nodes, [input, output], ['saved'], idFactory(), 'technique-copy');
+  assert.equal(copies.nodes.length, 1);
+  assert.deepEqual(copies.edges, [{...input, id:'copy-2', target:'copy-1', selected:false}]);
+  assert.deepEqual(duplicateNodes(nodes,[input,output],['saved'],idFactory(),'command').edges,[]);
+});

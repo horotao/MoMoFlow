@@ -32,8 +32,21 @@
 }
 .generation-options-label { flex: 1; }
 .generation-options-heading > .image-node-icon { width: 12px; height: 12px; }
+.generation-options-heading > .image-node-icon:last-child { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
 .generation-options-heading > .image-node-icon:last-child.is-collapsed { transform: rotate(-90deg); }
+.generation-options-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; }
+.generation-options-collapse[data-expanded='false'] { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.generation-options-collapse-inner { min-height: 0; overflow: hidden; transform: translateY(0); }
+.generation-options-collapse[data-expanded='false'] > .generation-options-collapse-inner { transform: translateY(-4px); }
 .generation-options-content { padding: 12px; border-top: 1px solid var(--border); }
+@media (prefers-reduced-motion: no-preference) {
+  .generation-options-collapse {
+    transition:
+      grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1),
+      opacity 180ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .generation-options-collapse-inner { transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
+}
 .generation-options-model {
   display: flex; align-items: center; justify-content: center; gap: 4px;
   width: 100%; min-height: var(--control-md); margin: 0 0 8px; padding: 4px 8px;
@@ -107,7 +120,12 @@
 @keyframes generation-option-in { from { opacity: 0; scale: .97; } to { opacity: 1; scale: 1; } }
 @keyframes generation-option-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .97; } }
 .generation-option-menu[data-input=keyboard] { animation: none; }
-@media (prefers-reduced-motion: reduce) { .generation-option-menu { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .generation-option-menu { animation: none !important; }
+  .generation-options-heading > .image-node-icon:last-child,
+  .generation-options-collapse,
+  .generation-options-collapse-inner { transition: none; }
+}
 @media (hover: hover) and (pointer: fine) {
   .image-generation-options .generation-options-heading:hover,
   .image-generation-options .generation-options-model:hover { background: var(--surface-subtle); color: var(--foreground); }

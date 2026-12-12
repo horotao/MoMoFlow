@@ -1,6 +1,7 @@
 import { LessonRunContext, useLessonFraction } from './nodecademy/lessonRun';
 import { useContext, memo, useState, useSyncExternalStore } from 'react';
 import { clearFinishedTasks, isActiveTask, modelTaskLabel, type PreviewTask, type TaskState } from '../nodes/taskQueue';
+import { startCanvasComposerRun } from '../nodes/canvasComposerRun';
 import { requestCanvasRun } from '../nodes/selectionGeneration';
 import { TaskQueue, type QueueTask } from './TaskQueue';
 import { useModelTaskStore, useModelTasks } from './useModelTasks';
@@ -33,7 +34,8 @@ export const TaskManager = memo(function TaskManager({ onFocus, onRetry }: Props
   }
   for (const task of composers) {
     if (activeImages.some(image => image.nodeId === task.nodeId)) continue;
-    rows.push({ ...task, progress: task.state === 'done' ? 100 : 0, notice: task.state === 'running' ? '运行中' : undefined });
+    rows.push({ ...task, state: task.queued ? 'queued' : task.state, progress: task.state === 'done' ? 100 : task.progress ?? 0,
+      notice: task.state === 'running' && !task.technique ? '运行中' : undefined });
   }
   if (lesson?.generation) rows.push({ id: lesson.id, nodeId: lesson.id, label: lesson.label, createdAt: lesson.generation.startedAt,
     progress: fraction * 100, state: 'running' });
@@ -49,7 +51,10 @@ export const TaskManager = memo(function TaskManager({ onFocus, onRetry }: Props
     const image = images.find(item => item.id === id);
     if (image && !isActiveTask(image)) return onRetry(image);
     const composer = composers.find(item => item.id === id);
-    if (composer && composer.state !== 'running') requestCanvasRun([composer.nodeId]);
+    if (composer && composer.state !== 'running') {
+      if (composer.technique) startCanvasComposerRun('technique', composer.nodeId, 1);
+      else requestCanvasRun([composer.nodeId]);
+    }
   }
   return <div className="canvas-task-queue nodrag nopan nowheel" onKeyDown={event => event.stopPropagation()}>
     <TaskQueue tasks={rows} expanded={expanded} onExpandedChange={setExpanded}

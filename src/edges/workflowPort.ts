@@ -1,7 +1,11 @@
 import type { Point } from './wireGeometry';
 
+export function workflowNode(root: HTMLElement | null, node: string) {
+  return root?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(node)}"]`);
+}
+
 export function workflowPort(root: HTMLElement | null, node: string, type: 'source' | 'target', id?: string | null) {
-  const host = root?.querySelector(`.react-flow__node[data-id="${CSS.escape(node)}"]`);
+  const host = workflowNode(root, node);
   const handle = [...host?.querySelectorAll<HTMLElement>(`.react-flow__handle.${type}`) ?? []]
     .find(element => (element.dataset.handleid ?? '') === (id ?? ''));
   return handle?.closest('[data-connection-port]')?.querySelector('.image-node-port, .image-node-output-visual') ?? handle;

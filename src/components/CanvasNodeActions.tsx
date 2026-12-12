@@ -67,7 +67,10 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
         case 'png': if (image) await copyAssetImage(image); break;
         case 'paste': if (location) await onPaste(location.screen); break;
         case 'duplicate': {
-          const graph = cloneNodeGraph(nodes, edges, node.id, { x: node.position.x + 40, y: node.position.y + 40 }, false);
+          const technique = node.type === 'technique';
+          const position = technique ? { x: node.position.x + (node.measured?.width ?? 384) + 32, y: node.position.y }
+            : { x: node.position.x + 40, y: node.position.y + 40 };
+          const graph = cloneNodeGraph(nodes, edges, node.id, position, false);
           setNodes(current => [...current.map(n => n.selected ? { ...n, selected: false } : n), ...graph.nodes]);
           setEdges(current => [...current.map(e => e.selected ? { ...e, selected: false } : e), ...graph.edges]);
           break;
@@ -183,11 +186,14 @@ export function CanvasNodeActions({ node, nodes, edges, location, canvas, onClos
         }
       }}>
       <ScrollArea className="canvas-node-actions-scroll-area" viewportClassName="canvas-node-actions-scroll fluid-scroll-fade">
-        {items.slice(0, 6).map(row)}<Menu.Separator />
+        {node.type === 'technique' ? <>
+          {items.filter(([action]) => ['copy', 'paste', 'duplicate', 'rename'].includes(action)).map(row)}
+          <Menu.Separator />{row(items[7])}
+        </> : <>{items.slice(0, 6).map(row)}<Menu.Separator />
         {node.type === 'batch' ? <Menu.Item className="canvas-node-action" onSelect={() => updateNodeData(node.id, { locked: !locked })}>
           <span className="canvas-node-action-icon">{locked ? <Unlock size={12} /> : <Lock size={12} />}</span>{locked ? '解锁节点' : '锁定节点'}
         </Menu.Item> : row(items[6])}<Menu.Separator />{row(items[7])}<Menu.Separator />{items.slice(8, 10).map(row)}
-        <Menu.Separator />{items.slice(10).map(row)}
+        <Menu.Separator />{items.slice(10).map(row)}</>}
       </ScrollArea>
     </Menu.Content></Menu.Portal>
   </Menu.Root>;

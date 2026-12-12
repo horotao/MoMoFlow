@@ -147,6 +147,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
   }
   const settings = { composer, disabled: locked || busy, edit };
   return <div ref={mount} className="canvas-image-mount" style={canvasImageSize('1:1')}>
+    <Handle type="target" position={Position.Left} id="tech-origin" isConnectable={false} className="action-result-anchor" />
     <ImagePromptNode batchReference={batchReference} kind="audio" className="canvas-audio-node" title={data.label} locked={locked} selected={selected}
       modelLabel={audioModel.name} modelBrand={audioModel.brand}
       onTitleChange={label => { if (!locked) updateNodeData(id, { label }); }}
@@ -164,7 +165,7 @@ export function CanvasAudioNode({ id, data, selected, isConnectable }: NodeProps
       references={edge ? [{ id: edge.id, kind: 'text', name: source?.data.label || 'Text' }] : []}
       onRemoveReference={edgeId => { if (!locked) setEdges(edges => edges.filter(e => e.id !== edgeId)); }}
       playbackSlot={setControlsHost} playbackBelowActions result={result && <AudioWaveform key={result.id} result={result} controlsHost={controlsHost} />}
-      variants={history.map(item => ({ id: item.id, thumbnail: <ImagePromptIcon name="audio" /> }))} activeVariant={active}
+      variants={history.map(item => ({ id: item.id, techniqueBatchId: item.asset?.techniqueBatchId, thumbnail: <ImagePromptIcon name="audio" /> }))} activeVariant={active}
       onVariantChange={index => {
         const item = history[index];
         if (locked || busy || !item) return;

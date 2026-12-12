@@ -5,19 +5,21 @@ import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, useStoreApi, type EdgeProps } from '@xyflow/react';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { useNodeGenerationRunning } from '../nodes/visibleCanvasText';
-import { portCenter, workflowPort } from './workflowPort';
+import { portCenter, workflowNode, workflowPort } from './workflowPort';
 import { wireCurve, wirePacket, wirePacketCenter } from './wireGeometry';
 import { scheduleFrameBatch, type ReadOnce } from '../components/frameBatch';
 import './workflowWire.css';
 
 // A hidden port still has a layout box outside the card. Keep its input row
 // height, but draw the existing wire all the way to the visible card boundary.
-function wireEndpoint(port: Element | null | undefined, side: 'left' | 'right', inverse: DOMMatrix | undefined, fallback: { x: number; y: number }) {
-  const card = port?.closest('.canvas-node-ports-hidden .image-node, [data-wire-drag-visible] .image-node:not(:has([data-connection-eligible=true]))')
-    ?.querySelector(':scope > :is(.image-node-card, .action-card)');
-  if (!port || !card || !inverse) return portCenter(port, inverse, fallback);
-  const { top, height } = port.getBoundingClientRect();
-  return new DOMPoint(card.getBoundingClientRect()[side], top + height / 2).matrixTransform(inverse);
+function wireEndpoint(port: Element | undefined, techniqueHost: HTMLElement | undefined, side: 'left' | 'right', inverse: DOMMatrix | undefined, fallback: { x: number; y: number }) {
+  const hiddenNode = port?.closest('.canvas-node-ports-hidden .image-node, [data-wire-drag-visible] .image-node:not(:has([data-connection-eligible=true]))');
+  const techniqueHidden = techniqueHost && (hiddenNode || !port || getComputedStyle(port).visibility === 'hidden');
+  const card = techniqueHidden ? techniqueHost.querySelector('.tb-node-preview')
+    : hiddenNode?.querySelector(':scope > :is(.image-node-card, .action-card)');
+  const center = portCenter(port, inverse, fallback);
+  if (!card || !inverse) return center;
+  return { x: new DOMPoint(card.getBoundingClientRect()[side], 0).matrixTransform(inverse).x, y: center.y };
 }
 
 export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY }: EdgeProps) {
@@ -27,7 +29,8 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     () => tasks.getSnapshot().some(task => task.nodeId === target && task.state === 'Running'));
   const nodeRunning = useNodeGenerationRunning(target);
   const running = imageRunning || nodeRunning;
-  const family = useStore(state => state.nodeLookup.get(source)?.type === 'batch' ? 'batch'
+  const family = useStore(state => state.nodeLookup.get(source)?.type === 'technique' || state.nodeLookup.get(target)?.type === 'technique' ? 'technique'
+    : state.nodeLookup.get(source)?.type === 'batch' ? 'batch'
     : isActionType(state.nodeLookup.get(target)?.type) || isActionType(state.nodeLookup.get(source)?.type) ? 'action' : undefined);
   const connectedNodeSelected = useStore(state => Boolean(
     state.nodeLookup.get(source)?.selected || state.nodeLookup.get(target)?.selected,
@@ -59,8 +62,11 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     const element = group.current!;
     const root = store.getState().domNode;
     const viewport = element.closest('.react-flow__viewport') ?? element;
-    const a = workflowPort(root, source, 'source', sourceHandleId);
-    const b = workflowPort(root, target, 'target', targetHandleId);
+    const sourceHost = workflowNode(root, source);
+    const targetHost = workflowNode(root, target);
+    const hosts = [...new Set([sourceHost, targetHost])].filter((host): host is HTMLElement => Boolean(host));
+    const sourceTechnique = sourceHost?.classList.contains('react-flow__node-technique') ? sourceHost : undefined;
+    const targetTechnique = targetHost?.classList.contains('react-flow__node-technique') ? targetHost : undefined;
     const paths = element.querySelectorAll('path');
     const light = element.querySelector('radialGradient');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,14 +75,29 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     let cancelDraw: (() => void) | undefined;
     let awakeUntil = 0;
     if (!running) clock.current.duration = 0;
+    const observer = new MutationObserver(wake);
+    function bindPort(node: string, type: 'source' | 'target', handleId?: string | null) {
+      let port: Element | undefined;
+      return () => {
+        if (port?.isConnected) return port;
+        port = workflowPort(store.getState().domNode, node, type, handleId);
+        const technique = port?.closest('.tb-node-preview');
+        if (technique) observer.observe(technique, { attributes: true, attributeFilter: ['data-connecting', 'data-input-port-near', 'data-output-port-near'] });
+        const button = port?.closest('[data-connection-port]');
+        if (button) observer.observe(button, { attributes: true, attributeFilter: ['style', 'data-connection-eligible'] });
+        return port;
+      };
+    }
+    const sourcePort = bindPort(source, 'source', sourceHandleId);
+    const targetPort = bindPort(target, 'target', targetHandleId);
     function measure(now: number, readOnce: ReadOnce) {
       cancelDraw = undefined;
       let nextCurve = curve;
       // Only geometry changes read port layout; the running light reuses it.
       if (!curve || now < awakeUntil) {
         const inverse = readOnce(viewport, () => element.getScreenCTM()?.inverse());
-        const start = wireEndpoint(a, 'right', inverse, { x: sourceX, y: sourceY });
-        const end = wireEndpoint(b, 'left', inverse, { x: targetX, y: targetY });
+        const start = wireEndpoint(sourcePort(), sourceTechnique, 'right', inverse, { x: sourceX, y: sourceY });
+        const end = wireEndpoint(targetPort(), targetTechnique, 'left', inverse, { x: targetX, y: targetY });
         nextCurve = wireCurve(start, end, 1);
         if (nextCurve !== curve && light) packet = wirePacket(start, end);
       }
@@ -107,16 +128,12 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
       awakeUntil = performance.now() + 180;
       if (!cancelDraw) cancelDraw = scheduleFrameBatch(measure);
     }
-    const hosts = [a, b].map(port => port?.closest('.react-flow__node')).filter((host): host is Element => !!host);
-    const observer = new MutationObserver(wake);
-    for (const port of [a, b]) {
-      const button = port?.closest('[data-connection-port]');
-      if (button) observer.observe(button, { attributes: true, attributeFilter: ['style', 'data-connection-eligible'] });
-    }
     // With reduced motion, entering or leaving a card moves its ports without a transition event.
-    const geometryEvents = ['transitionrun', 'pointerenter', 'pointerleave'];
+    const geometryEvents = ['transitionrun', 'pointerenter', 'pointerleave', 'focusin', 'focusout'];
     hosts.forEach(host => {
-      observer.observe(host, { attributes: true, attributeFilter: ['class', 'data-wire-hover', 'data-wire-drag-visible'] });
+      const technique = host === sourceTechnique || host === targetTechnique;
+      // A technique can replace its slot elements while the edge stays mounted.
+      observer.observe(host, { childList: technique, subtree: technique, attributes: true, attributeFilter: ['class', 'data-wire-hover', 'data-wire-drag-visible'] });
       geometryEvents.forEach(type => host.addEventListener(type, wake));
     });
     const reveal = () => hosts.forEach(host => host.setAttribute('data-wire-hover', 'true'));

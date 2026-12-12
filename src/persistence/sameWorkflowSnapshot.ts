@@ -23,8 +23,13 @@ function sameFields<T extends object>(a: T, b: T) {
 }
 
 export function sameWorkflowSnapshot(a: Workflow, b: Workflow) {
-  return a === b || (a.nodes.length === b.nodes.length && a.edges.length === b.edges.length
+  if (a === b) return true;
+  const aSources = a.techniqueSources ?? [];
+  const bSources = b.techniqueSources ?? [];
+  return a.nodes.length === b.nodes.length && a.edges.length === b.edges.length
+    && aSources.length === bSources.length
     && a.colorMode === b.colorMode && sameFields(a.viewport, b.viewport)
     && a.nodes.every((node, i) => sameFields(node, b.nodes[i]))
-    && a.edges.every((edge, i) => sameFields(edge, b.edges[i])));
+    && a.edges.every((edge, i) => sameFields(edge, b.edges[i]))
+    && aSources.every((source, i) => sameFields(source, bSources[i]));
 }

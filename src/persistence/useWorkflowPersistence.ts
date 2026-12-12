@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
+import { assetResources, nodeAssetUrls, techniqueSourceAssetUrls } from '../nodes/assetResources';
 import { sameWorkflowSnapshot } from './sameWorkflowSnapshot';
 import { workflowSnapshot, WorkflowStorage, type Workflow } from './workflowStorage';
 
@@ -92,8 +92,11 @@ export function useWorkflowPersistence(storage: WorkflowStorage, workflow: Workf
   }, [workflow, snapshot, clearFailure, flush]);
 
   useLayoutEffect(() => {
-    assetResources.adopt(assetOwner.current, nodeAssetUrls(workflow.nodes));
-  }, [workflow.nodes]);
+    assetResources.adopt(assetOwner.current, [
+      ...nodeAssetUrls(workflow.nodes),
+      ...techniqueSourceAssetUrls(workflow.techniqueSources),
+    ]);
+  }, [workflow.nodes, workflow.techniqueSources]);
 
   useLayoutEffect(() => {
     const owner = assetOwner.current;

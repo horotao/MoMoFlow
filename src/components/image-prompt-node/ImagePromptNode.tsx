@@ -23,13 +23,12 @@ import { ImagePromptGeneration, type ImagePromptGenerationState } from './ImageP
 import { ImagePromptGenerateControl } from './ImagePromptGenerateControl';
 import { useMagneticPorts } from './useMagneticPorts';
 import { useControllableValue } from './useControllableValue';
-import { InputPortRing } from './InputPortRing';
+import { ImageNodeInputPort, ImageNodeOutputPort } from './ImageNodePort';
 import { ImageNodeTitle } from './ImageNodeTitle';
 import { syncScrollFade } from '../ui/useScrollFade';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-prompt-node.css';
 
-import { OutputPortIcon } from './OutputPortIcon';
 
 export interface ImagePromptNodeProps {
   kind?: 'image' | 'text' | 'video' | 'audio';
@@ -382,21 +381,23 @@ export function ImagePromptNode({
         </div>
 
         {warning && expanded && <GenerationNotice failure={warning.failure} compact={compactComposer} close={() => setDismissed(warning.id)} />}
-        <ImagePromptHistory variants={variants} activeVariant={activeVariant} onVariantChange={onVariantChange} onVariantDragOut={onVariantDragOut} />
+        <ImagePromptHistory nodeId={canvasNodeId} variants={variants} activeVariant={activeVariant} onVariantChange={onVariantChange} onVariantDragOut={onVariantDragOut} />
 
         {(assetKind !== 'video' || handles?.output) && <div className="image-node-ports">
           {!assetKind && <div className="image-node-inputs">
             {textInput && <div ref={element => { ports.textInput.current = element?.querySelector('button') ?? null; }}>{textInput}</div>}
             {frameInputs}
-            {hasImageInput && <button ref={ports.input} data-connection-port="image" data-connected={imageInputCount > 0 || undefined} disabled={locked} type="button" className="image-node-input" aria-label={frameInputs ? 'References input' : 'Image input'} onClick={onImageInput}>
-              <span className="image-node-port-label"><span className="image-node-port-icon image-node-port-icon-image" aria-hidden="true" />{frameInputs ? 'References' : 'Image'} <span className="image-node-port-count">{imageInputCount}/{imageInputLimit}</span></span><InputPortRing />{handles?.image}
-            </button>}
+            {hasImageInput && <ImageNodeInputPort ref={ports.input} data-connection-port="image" data-connected={imageInputCount > 0 || undefined}
+              disabled={locked} aria-label={frameInputs ? 'References input' : 'Image input'} onClick={onImageInput}
+              label={<><span className="image-node-port-icon image-node-port-icon-image" aria-hidden="true" />{frameInputs ? 'References' : 'Image'} <span className="image-node-port-count">{imageInputCount}/{imageInputLimit}</span></>}>
+              {handles?.image}
+            </ImageNodeInputPort>}
             {videoInput && <div ref={element => { ports.videoInput.current = element?.querySelector('button') ?? null; }}>{videoInput}</div>}
             {audioInput && <div ref={element => { ports.audioInput.current = element?.querySelector('button') ?? null; }}>{audioInput}</div>}
           </div>}
-          <button ref={ports.output} data-connection-port="output" data-connected={outputConnected || undefined} disabled={locked} type="button" className="image-node-output" aria-label="Add connected node" onClick={onAddConnectedNode}>
-            <span className="image-node-output-visual"><OutputPortIcon /></span>{handles?.output}
-          </button>
+          <ImageNodeOutputPort ref={ports.output} data-connected={outputConnected || undefined} disabled={locked} aria-label="Add connected node" onClick={onAddConnectedNode}>
+            {handles?.output}
+          </ImageNodeOutputPort>
         </div>}
       </section>
       {tooltip && createPortal(

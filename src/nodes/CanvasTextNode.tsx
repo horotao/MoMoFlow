@@ -262,7 +262,7 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
   const generation = item && showingRun ? { id: item.id, startedAt: item.startedAt, estimatedSeconds: 20 } : null;
   const batchIds = new Set(batch?.items.map(item => item.id));
   const variants = [
-    ...history.filter(result => !batchIds.has(result.id)).map(result => ({ id: result.id, thumbnail: <ImagePromptIcon name="history-text" /> })),
+    ...history.filter(result => !batchIds.has(result.id)).map(result => ({ id: result.id, techniqueBatchId: result.techniqueBatchId, thumbnail: <ImagePromptIcon name="history-text" /> })),
     ...(batch?.items.map(item => ({ id: item.id, pending: pending(item), thumbnail: pending(item)
       ? <div className="text-node-history-loading" aria-hidden="true"><ImagePromptGeneration state={{ id: item.id, startedAt: item.startedAt,
         estimatedSeconds: 20, progress: item.state === 'queued' ? 0 : undefined }} fillOnly /></div>

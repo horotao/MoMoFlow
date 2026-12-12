@@ -1,3 +1,4 @@
+import { isTechnique, mapTechniqueMedia, mapTechniqueSourceMedia, type TechniqueSourceGraph } from './technique.ts';
 import { isCanvasBatch } from './types.ts';
 import { isCanvasAudio, isCanvasVideo, isFileNode, isImageGeneratorNode, isInteractiveEditNode } from './types.ts';
 import { imageTaskRequest, type PreviewTask } from './taskQueue.ts';
@@ -77,7 +78,10 @@ export function nodeAssetUrls(nodes: Iterable<AppNode>): Set<string> {
     if (asset.crop) urls.add(asset.crop.source.url);
   };
   for (const node of nodes) {
-    if (isCanvasBatch(node)) {
+    if (isTechnique(node)) {
+      mapTechniqueMedia(node.data, asset => { add(asset); return asset; });
+      for (const url of nodeAssetUrls(node.data.graph.nodes)) urls.add(url);
+    } else if (isCanvasBatch(node)) {
       for (const item of node.data.uploads ?? []) if ('asset' in item) add(item.asset);
     } else if (isFileNode(node)) {
       const { data } = node;
@@ -98,6 +102,18 @@ export function nodeAssetUrls(nodes: Iterable<AppNode>): Set<string> {
         add(node.data.inpaint.mask);
       }
     }
+  }
+  return urls;
+}
+
+export function techniqueSourceAssetUrls(sources?: Iterable<TechniqueSourceGraph>): Set<string> {
+  const urls = new Set<string>();
+  if (!sources) return urls;
+  for (const source of sources) {
+    mapTechniqueSourceMedia(source, asset => {
+      if (asset.url) urls.add(asset.url);
+      return asset;
+    });
   }
   return urls;
 }

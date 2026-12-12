@@ -1,0 +1,208 @@
+.tb-dialog:has(.tb-graph) {
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  background: #0a0a09;
+}
+.tb-graph {
+  height: 100%;
+  padding-top: 64px;
+}
+.tb-graph .tb-workflow {
+  height: 100%;
+}
+.tb-graph header {
+  max-width: calc(100vw - 16px);
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  white-space: nowrap;
+  background: #0009;
+  backdrop-filter: blur(24px);
+  border: 1px solid #fafaf223;
+  border-radius: 999px;
+}
+.tb-graph header button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 12px;
+  background: #fafaf223;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.tb-workflow {
+  --frame-line: rgba(129, 253, 150, 0.443);
+  --frame-fill: rgba(178, 252, 217, 0.06);
+  --frame-brand: #46a758;
+  overscroll-behavior: contain;
+}
+.tb-workflow .react-flow .react-flow__node-tile {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.tb-workflow .react-flow__edge-path {
+  stroke: rgba(130, 255, 153, 0.298);
+  stroke-width: 1px;
+}
+.tb-workflow .react-flow__edge,
+.tb-workflow .react-flow__edge-interaction {
+  pointer-events: none;
+}
+.tb-tile {
+  --tile-content-radius: 24px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: #eeeeec;
+  text-align: left;
+}
+.tb-tile:is(.tb-input, .tb-output) {
+  --tile-inset: 20px;
+  padding: var(--tile-inset);
+}
+.tb-tile:is(.tb-input, .tb-output, .tb-frame)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid var(--frame-line);
+  border-radius: calc(var(--tile-content-radius) + var(--tile-inset, 0px));
+}
+.tb-tile.tb-input::before {
+  border-color: rgba(153, 129, 255, 0.647);
+}
+.tb-tile.tb-frame::before,
+.tb-tile.tb-port {
+  background: var(--frame-fill);
+}
+.tb-tile.tb-port {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--frame-line);
+}
+/* Invisible anchors stop the wires at the card edges and inside the rings. */
+.tb-tile .react-flow__handle {
+  opacity: 0;
+  min-width: 0;
+  width: 0;
+  border: none;
+}
+.tb-port .react-flow__handle-left {
+  left: 5px;
+}
+.tb-port .react-flow__handle-right {
+  right: 5px;
+}
+.tb-tile-title {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  inset-inline: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 12px;
+  font-weight: 500;
+}
+.tb-tile-title span,
+.tb-tile-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-tile-title small {
+  flex-shrink: 0;
+  max-width: 55%;
+  margin-left: auto;
+  color: #b5b3ad;
+  font-size: inherit;
+  font-weight: 400;
+}
+.tb-tile-title b {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-weight: inherit;
+  color: white;
+  background: var(--frame-brand);
+}
+.tb-input .tb-tile-title b {
+  color: #baa7ff;
+  background: rgba(137, 94, 255, 0.29);
+}
+.tb-frame .tb-tile-title {
+  right: auto;
+  max-width: calc(100% - 4px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #111110;
+  background: var(--frame-brand);
+}
+.tb-internal .tb-tile-title {
+  inset-inline: 7px;
+}
+.tb-tile > :is(span, img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--tile-content-radius);
+  background: #111110;
+  overflow: hidden;
+}
+.tb-tile > span {
+  padding: 16px 20px;
+  box-shadow: inset 0 0 0 1px #fafaf223;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: var(--type-doc-body-line);
+  color: #b5b3ad;
+}
+.tb-run-progress {
+  position: absolute;
+  z-index: 5;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 8px 16px;
+  border: 1px solid #fafaf223;
+  border-radius: 24px;
+  background: #181916ee;
+  color: #a9efb2;
+  font-size: 13px;
+  pointer-events: none;
+}
+.tb-tile > span.tb-step-state {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+}
+.tb-step-animation {
+  position: absolute;
+  inset: var(--tile-inset, 0px);
+  border-radius: var(--tile-content-radius);
+  pointer-events: none;
+}
+.tb-step-state[data-state='failed'],
+.tb-run-progress[data-status='failed'] {
+  color: #ffaaa4;
+}

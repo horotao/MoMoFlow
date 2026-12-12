@@ -5,7 +5,7 @@ import { inputPortMinimumSpacing, inputPortSpacing, separateInputPorts } from '.
 // FLORA's rendered handle geometry: 160-unit attraction radius, 35% pull,
 // capped at 20 units, retargeted from the current position over 500ms (easeOutCubic).
 // Magnetic movement and the separate 150ms reveal never share a transform.
-export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, hasAudioInput = false, hasImageInput = true) {
+export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, hasAudioInput = false, hasImageInput = true, slotLayoutKey?: string) {
   const register = useContext(CanvasPortPointerContext);
   const node = useRef<HTMLElement>(null);
   const input = useRef<HTMLButtonElement>(null);
@@ -28,6 +28,31 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       .filter(index => elements[index].current);
     if (secondInput.current) { inputOrder.push(elements.length); elements.push(secondInput); }
     if (hasAudioInput) { inputOrder.push(elements.length); elements.push(audioInput); }
+    // Packaged workflows have a variable number of slots. Their input anchors
+    // follow the actual input rows; output anchors divide the card height.
+    const slotted = slotLayoutKey !== undefined;
+    const outputs: number[] = [];
+    const inputCenters: number[] = [];
+    if (slotted) {
+      elements.length = 0;
+      inputOrder.length = 0;
+      for (const port of host.querySelectorAll<HTMLButtonElement>('[data-slot-port]')) {
+        (port.dataset.slotPort === 'input' ? inputOrder : outputs).push(elements.length);
+        elements.push({current:port});
+      }
+    }
+    const rows = slotted ? host.querySelectorAll<HTMLElement>('[data-slot-row]') : undefined;
+    let outputSpacing = 0;
+    function measureSlots() {
+      outputSpacing = (host?.offsetHeight ?? 0) / Math.max(1, outputs.length);
+      inputOrder.forEach((index, position) => {
+        const row = rows?.[position];
+        if (!row) return;
+        const center = row.offsetTop + row.offsetHeight / 2;
+        inputCenters[index] = center;
+        elements[index].current?.parentElement?.style.setProperty('--technique-input-y', center + 'px');
+      });
+    }
     const tracks = elements.map(() => ({
       x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, started: 0,
     }));
@@ -48,10 +73,12 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       let moving = false;
       tracks.forEach(track => { moving = advance(track, now) || moving; });
       const ys = tracks.map(track => track.y);
-      for (let i = 1; i < inputOrder.length; i++) {
-        const top = inputOrder[i - 1], bottom = inputOrder[i];
+      for (const order of [inputOrder, outputs]) for (let i = 1; i < order.length; i++) {
+        const top = order[i - 1], bottom = order[i];
+        let spacing = inputPortSpacing;
+        if (slotted) spacing = order === outputs ? outputSpacing : inputCenters[bottom] - inputCenters[top];
         if (elements[top].current && elements[bottom].current) {
-          [ys[top], ys[bottom]] = separateInputPorts(ys[top], ys[bottom], inputPortSpacing, inputPortMinimumSpacing);
+          [ys[top], ys[bottom]] = separateInputPorts(ys[top], ys[bottom], spacing, inputPortMinimumSpacing);
         }
       }
       tracks.forEach((track, index) => {
@@ -66,8 +93,16 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
     function retarget() {
       if (!host || disposed) return;
       const width = pointer?.width ?? 0, height = pointer?.height ?? 0;
-      const anchors = elements.map((_, index) => index === 1 ? { x: width + outputAnchorOffset, y: height / 2 }
-        : { x: inputAnchorX, y: height / 2 + (inputOrder.indexOf(index) - (inputOrder.length - 1) / 2) * inputPortSpacing });
+      const anchors = elements.map((_, index) => {
+        if (slotted) {
+          const output = outputs.indexOf(index);
+          return output >= 0 ? {x:width + outputAnchorOffset, y:height * (output + .5) / outputs.length}
+            : {x:inputAnchorX,y:inputCenters[index]};
+        }
+        return index === 1 ? { x: width + outputAnchorOffset, y: height / 2 }
+          : { x: inputAnchorX, y: height / 2 + (inputOrder.indexOf(index) - (inputOrder.length - 1) / 2) * inputPortSpacing };
+      });
+      let inputNear = false, outputNear = false;
       const now = performance.now();
       tracks.forEach((track, index) => {
         advance(track, now);
@@ -89,7 +124,10 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
         // Reveal on the same fixed-anchor field as the pull, before the pointer
         // reaches the port hit area. Keep CSS reveal and magnetic transforms separate.
         const attribute = elements[index] === secondInput ? 'data-second-input-near' : elements[index] === audioInput ? 'data-audio-port-near' : index === 0 ? 'data-input-port-near' : index === 1 ? 'data-output-port-near' : index === 2 ? 'data-text-port-near' : index === 3 ? 'data-video-port-near' : `data-frame-${index}-port-near`;
-        if (host.hasAttribute(attribute) !== near) host.toggleAttribute(attribute, near);
+        if (slotted) {
+          if (near && outputs.includes(index)) outputNear = true;
+          else if (near) inputNear = true;
+        } else if (host.hasAttribute(attribute) !== near) host.toggleAttribute(attribute, near);
         if (track.toX === x && track.toY === y) return;
         track.fromX = track.x;
         track.fromY = track.y;
@@ -97,11 +135,17 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
         track.toY = y;
         track.started = now;
       });
+      if (slotted) {
+        host.toggleAttribute('data-input-port-near',inputNear);
+        host.toggleAttribute('data-output-port-near',outputNear);
+      }
       if (!frame) paint(now);
     }
 
     function updatePointer(next: PortPointer | null) { pointer = next; retarget(); }
     const id = host.closest<HTMLElement>('.react-flow__node')?.dataset.id;
+    const size = slotted ? new ResizeObserver(() => {measureSlots(); retarget();}) : undefined;
+    if (size) {measureSlots(); size.observe(host);}
     const stopPointer = register && id ? register(id, updatePointer) : observeElementPointer(host, updatePointer);
     reduced.addEventListener('change', retarget);
     finePointer.addEventListener('change', retarget);
@@ -112,6 +156,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
     return () => {
       disposed = true;
       stopPointer();
+      size?.disconnect();
       availability.disconnect();
       host.removeAttribute('data-input-port-near');
       host.removeAttribute('data-second-input-near');
@@ -124,7 +169,7 @@ export function useMagneticPorts(hasVideoInput = false, hasFrameInputs = false, 
       reduced.removeEventListener('change', retarget);
       finePointer.removeEventListener('change', retarget);
     };
-  }, [register, hasVideoInput, hasFrameInputs, hasAudioInput, hasImageInput]);
+  }, [register, hasVideoInput, hasFrameInputs, hasAudioInput, hasImageInput, slotLayoutKey]);
 
   return { node, input, secondInput, output, textInput, videoInput, audioInput };
 }

@@ -1,0 +1,211 @@
+.tb-live .tb-socket {
+  padding: 0;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.tb-live .tb-socket:is(:hover, :has([data-state='open'])) {
+  background: #fafaf221;
+}
+.tb-live .tb-socket[data-wired='true'] {
+  border-style: solid;
+  border-color: transparent;
+  background: rgba(250, 250, 242, 0.137);
+  backdrop-filter: blur(40px);
+}
+.tb-live .tb-field,
+.tb-live .tb-unlink {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 38px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  padding: 3px;
+  color: #eee;
+  font: 500 12px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-live .tb-field > svg:first-child,
+.tb-field > img,
+.tb-field > video {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #affab332;
+}
+.tb-live .tb-field > svg:first-child {
+  padding: 8px;
+}
+.tb-live .tb-field > svg.lucide-check {
+  width: 14px;
+  margin-left: auto;
+  margin-right: 10px;
+  color: var(--mint);
+}
+.tb-live .tb-unlink {
+  opacity: 0;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 26px;
+  height: 26px;
+  justify-content: center;
+  background: #364635;
+}
+.tb-live .tb-unlink:is(:hover, :focus-visible):not(:disabled) {
+  opacity: 1;
+}
+.tb-live .image-node-model {
+  color: var(--mint);
+}
+.tb-live [aria-busy='true'] section {
+  opacity: 0.45;
+}
+.tb-input-menu {
+  width: 256px;
+  z-index: 1200;
+  border-radius: 16px;
+  background: rgba(25, 25, 24, 0.9);
+  backdrop-filter: blur(24px);
+  border: 1px solid #fafaf223;
+  color: #eee;
+  box-shadow: 0 8px 28px #0005;
+  padding: 6px;
+  font: 14px/20px var(--font-ui);
+  overflow: auto;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  animation: tb-menu-in 0.14s ease-out;
+}
+@keyframes tb-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.tb-input-menu > [data-radix-collection-item],
+.tb-input-menu > [role='menuitem'] {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+}
+.tb-input-menu > div:not([role]) {
+  padding: 6px;
+  color: #bdbbb5;
+  font-size: 12px;
+}
+.tb-input-menu [role='menuitem'] {
+  border-radius: 10px;
+  cursor: pointer;
+  outline: none;
+}
+.tb-input-menu [data-highlighted] {
+  background: #fafaf222;
+}
+.tb-input-menu svg {
+  width: 24px;
+  height: 24px;
+  padding: 5px;
+  background: #ffffff13;
+  border-radius: 7px;
+}
+.tb-input-menu kbd {
+  margin-left: auto;
+  color: #bdbbb5;
+  font: 12px var(--font-ui);
+}
+.tb-input-menu [role='separator'] {
+  height: 1px;
+  background: #fafaf223;
+  margin: 9px -6px 4px;
+}
+.tb-media-choices {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tb-media-choices [role='menuitem'] {
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid #ffffff27;
+}
+.tb-media-choices [data-highlighted] {
+  border-color: #a3efaa;
+}
+.tb-media-choices :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tb-text-choices [role='menuitem'] {
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  height: 56px;
+  margin-top: 4px;
+  background: #0004;
+  border: 1px solid var(--line, #ffffff26);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-live .tb-socket {
+    transition: none;
+  }
+  .tb-input-menu {
+    animation: none;
+  }
+}
+.tb-live .tb-field span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.tb-live div.tb-field {
+  cursor: grab;
+}
+.tb-live .tb-slot-name {
+  line-height: 15px;
+}
+.tb-live .tb-field .tb-connect-hint {
+  max-height: 0;
+  opacity: 0;
+  color: #bbbcb6;
+  transition:
+    max-height 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 150ms;
+}
+.tb-live .tb-field:is(:hover, :focus-visible, [data-state='open']) .tb-connect-hint {
+  max-height: 15px;
+  opacity: 1;
+}
+.tb-input-menu.tb-more {
+  width: 192px;
+  padding: 4px;
+}
+.tb-input-menu [data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-live .tb-field .tb-connect-hint {
+    transition: none;
+  }
+}
+.tb-text-choices [data-highlighted] {
+  border-color: #a3efaa;
+}
+[data-wire-family='technique'] {
+  --wire-rest: #7bfe9447;
+  --wire-active: #81fd9680;
+}

@@ -1,0 +1,699 @@
+/* Hairline minimal technique builder cards (image input + output cards):
+   single matte charcoal surface, unified Inter + PingFang SC typography,
+   zero nested wrapper boxes, and tactile micro-interactions. */
+.tb-panel .tb-card.tb-refined-card {
+  --card-border: rgba(255, 255, 248, 0.105);
+  --card-border-hover: rgba(255, 255, 248, 0.15);
+  --card-border-focus: rgba(255, 255, 248, 0.22);
+  --card-divider: rgba(255, 255, 248, 0.07);
+  --card-well: rgba(0, 0, 0, 0.32);
+  --card-well-hover: rgba(0, 0, 0, 0.38);
+  --card-well-focus: rgba(0, 0, 0, 0.46);
+  --card-ghost-hover: rgba(255, 255, 248, 0.06);
+  --card-label: #a8a69e;
+  --card-text: #eeeeea;
+  --card-placeholder: #6c6b65;
+  --card-counter: #6f6e68;
+  padding: 0;
+  gap: 0;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: linear-gradient(180deg, rgba(52, 52, 49, 0.66) 0%, rgba(38, 38, 36, 0.58) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(115%);
+  backdrop-filter: blur(20px) saturate(115%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 248, 0.09),
+    0 10px 26px -12px rgba(0, 0, 0, 0.64);
+  color: var(--card-label);
+  font-family: var(--font-ui);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+  animation: tb-image-card-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition:
+    border-color 180ms ease,
+    box-shadow 200ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card:hover {
+  border-color: var(--card-border-hover);
+}
+
+.tb-panel .tb-card.tb-refined-card:focus-within {
+  border-color: var(--card-border-focus);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 248, 0.11),
+    0 12px 30px -12px rgba(0, 0, 0, 0.72);
+}
+
+.tb-panel .tb-card.tb-refined-card[data-dragging='true'] {
+  border-color: rgba(255, 255, 248, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 248, 0.12),
+    0 18px 36px -10px rgba(0, 0, 0, 0.8);
+}
+
+.tb-panel .tb-card.tb-refined-card button:focus-visible {
+  outline: 1px solid rgba(255, 255, 248, 0.36);
+  outline-offset: 2px;
+}
+
+/* Header: pure Grip (input only) + Editable Name + Trash (no title icon) */
+.tb-panel .tb-card.tb-refined-card .tb-title {
+  height: auto;
+  gap: 4px;
+  margin: 0;
+  padding: 11px 10px 11px 8px;
+  border-bottom: 1px solid var(--card-divider);
+}
+
+.tb-panel .tb-card.tb-output-card .tb-title {
+  padding-left: 10px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button {
+  margin: 0;
+  border-radius: 7px;
+  color: #6b6a64;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title .tb-grip {
+  width: 20px;
+  height: 26px;
+  color: #5f5e58;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title .tb-grip:hover {
+  background: transparent;
+  color: #aeaca5;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title .tb-grip:active {
+  cursor: grabbing;
+  transform: scale(0.92);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button:last-child {
+  width: 26px;
+  height: 26px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button:last-child svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button:last-child:hover {
+  background: rgba(241, 151, 151, 0.12);
+  color: #f0b0b0;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button:last-child:hover svg {
+  transform: scale(1.06);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-title > button:last-child:active {
+  transform: scale(0.92);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name input:not([hidden]) {
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #f2f2ee;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    padding-inline-end 150ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name input:not([hidden]):hover {
+  background: var(--card-ghost-hover);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name input:not([hidden]):focus {
+  padding-inline-end: 54px;
+  text-overflow: clip;
+  background: rgba(0, 0, 0, 0.36);
+  border-color: rgba(255, 255, 248, 0.22);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name input[aria-invalid='true'] {
+  border-color: #d77272;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name small {
+  visibility: visible;
+  inset-inline-end: 7px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--card-counter);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transform: translateX(4px);
+  transition:
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-input-name:focus-within small {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Unified label & numeric counter typography across all sections */
+.tb-panel .tb-card.tb-refined-card .tb-field-title {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--card-label);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-count-inline {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--card-counter);
+  transition: color 160ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-desc-field:focus-within .tb-count-inline,
+.tb-panel .tb-card.tb-refined-card .tb-count-inline[data-active='true'] {
+  color: #a8a69e;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-count-inline[data-near-limit='true'] {
+  color: #d9b576;
+}
+
+/* Info tip icon micro-interaction */
+.tb-panel .tb-card.tb-refined-card .tb-tip {
+  color: #6f6e68;
+  transition:
+    color 150ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-tip:hover {
+  color: #d6d4ce;
+  transform: scale(1.1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-tip:active {
+  transform: scale(0.94);
+}
+
+/* Section 1: Description (recessed matte well, counter on label row) */
+.tb-panel .tb-card.tb-refined-card > label.tb-desc-field {
+  padding: 13px 16px 14px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-description {
+  margin-top: 7px;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  opacity: 1;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-description textarea {
+  display: block;
+  width: 100%;
+  min-height: 62px;
+  height: 62px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--card-well);
+  color: var(--card-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  resize: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-description textarea::placeholder {
+  color: var(--card-placeholder);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-description textarea:hover {
+  background: var(--card-well-hover);
+  border-color: rgba(255, 255, 248, 0.08);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-description textarea:focus {
+  background: var(--card-well-focus);
+  border-color: rgba(255, 255, 248, 0.24);
+}
+
+/* Shared inset hairline section dividers */
+.tb-panel .tb-card.tb-refined-card > .tb-optional-row::before,
+.tb-panel .tb-card.tb-refined-card > .tb-settings::before,
+.tb-panel .tb-card.tb-refined-card > .tb-presets-section::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 1px;
+  background: var(--card-divider);
+}
+
+/* Shared switch with spring slide + press squish */
+.tb-panel .tb-card.tb-refined-card button[role='switch'] {
+  width: 34px;
+  height: 19px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 248, 0.12);
+  border-radius: 999px;
+  background: #2a2a28;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch']:hover:not(:disabled) {
+  border-color: rgba(255, 255, 248, 0.22);
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch']::before {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #c8c7c0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    width 140ms ease,
+    background-color 180ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch']:active:not(:disabled)::before {
+  width: 16px;
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch'][aria-checked='true'] {
+  background: var(--green);
+  border-color: rgba(149, 219, 179, 0.3);
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch'][aria-checked='true']::before {
+  transform: translateX(15px);
+  background: #f5f5f2;
+}
+
+.tb-panel .tb-card.tb-refined-card button[role='switch'][aria-checked='true']:active:not(:disabled)::before {
+  width: 16px;
+  transform: translateX(12px);
+}
+
+/* Input Section 2: Optional switch & Ghost empty-state prompt */
+.tb-panel .tb-card.tb-refined-card > .tb-optional-row {
+  position: relative;
+  padding: 12px 16px;
+  min-height: 44px;
+}
+
+.tb-panel .tb-card.tb-refined-card > .tb-empty-state {
+  padding: 12px 16px 13px;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-panel .tb-card.tb-refined-card > .tb-optional-row + .tb-empty-state {
+  padding-top: 0;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-empty-state > .tb-field-label {
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-empty-state > input {
+  flex: 0 1 154px;
+  width: 154px;
+  height: 28px;
+  padding: 0 8px;
+  margin-right: -8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--card-text);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    margin-right 150ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-empty-state > input::placeholder {
+  color: #74726b;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-empty-state > input:hover {
+  background: var(--card-ghost-hover);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-empty-state > input:focus {
+  margin-right: 0;
+  background: rgba(0, 0, 0, 0.38);
+  border-color: rgba(255, 255, 248, 0.22);
+  text-align: left;
+}
+
+/* Output Section 2: Output settings list (flush 16px alignment, zero wrapper box) */
+.tb-panel .tb-card.tb-refined-card > .tb-settings {
+  position: relative;
+  padding: 13px 16px 11px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-settings-head {
+  margin-bottom: 6px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-settings-head .tb-field-label {
+  gap: 5px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-settings .tb-setting-row {
+  height: auto;
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  transition: background-color 140ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-settings .tb-setting-row:hover {
+  background: rgba(255, 255, 248, 0.035);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-setting-name {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #c9c7c0;
+  transition: color 150ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-setting-row:hover .tb-setting-name,
+.tb-panel .tb-card.tb-refined-card .tb-setting-row[data-checked='true'] .tb-setting-name {
+  color: var(--card-text);
+}
+
+/* Section 3: Presets (direct on surface, 44px harmonized tiles + spring micro-motion) */
+.tb-panel .tb-card.tb-refined-card > .tb-presets-section {
+  position: relative;
+  padding: 13px 16px 15px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets-section .tb-field-label {
+  gap: 5px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets {
+  max-height: 168px;
+  overflow-y: auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 6px 2px 0;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets :is(.tb-preset:not(.tb-text, .tb-audio), .tb-upload) {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 248, 0.12);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset.tb-text {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--card-well);
+  border-color: rgba(255, 255, 248, 0.09);
+  color: #d6d5cf;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset.tb-text:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 248, 0.22);
+  color: var(--card-text);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.65);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset.tb-audio {
+  width: 100%;
+  height: auto;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset:not(:first-child) {
+  animation: tb-preset-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset:not(.tb-audio, .tb-text):hover {
+  transform: translateY(-1.5px);
+  border-color: rgba(255, 255, 248, 0.28);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.7);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button {
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 248, 0.18);
+  background: #1a1a18;
+  color: #e8e7e2;
+  opacity: 0;
+  transform: scale(0.78);
+  transition:
+    opacity 150ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset:is(:hover, :focus-within) button {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button svg {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button:hover {
+  background: #2f2f2c;
+  border-color: rgba(255, 255, 248, 0.38);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button:hover svg {
+  transform: rotate(90deg);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload {
+  border: 1px dashed rgba(255, 255, 248, 0.18);
+  background: rgba(255, 255, 248, 0.02);
+  color: #8f8e87;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload:hover {
+  border-color: rgba(255, 255, 248, 0.38);
+  background: rgba(255, 255, 248, 0.055);
+  color: #eeeeea;
+  transform: translateY(-1px);
+  filter: none;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload:hover svg {
+  transform: rotate(90deg);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload:active {
+  transform: scale(0.94);
+}
+
+/* Text preset inline add row */
+.tb-panel .tb-card.tb-refined-card .tb-add {
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add input:not([hidden]) {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--card-well);
+  color: var(--card-text);
+  font-size: 13px;
+  font-weight: 400;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add input:not([hidden])::placeholder {
+  color: var(--card-placeholder);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add input:not([hidden]):hover {
+  background: var(--card-well-hover);
+  border-color: rgba(255, 255, 248, 0.08);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add input:not([hidden]):focus {
+  background: var(--card-well-focus);
+  border-color: rgba(255, 255, 248, 0.24);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add button {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 248, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 248, 0.12);
+  color: #f2f2ee;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add button:hover:not(:disabled) {
+  background: rgba(255, 255, 248, 0.18);
+  border-color: rgba(255, 255, 248, 0.28);
+  transform: translateY(-0.5px);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.tb-panel .tb-card.tb-refined-card .tb-add button:disabled {
+  opacity: 1;
+  border-color: rgba(255, 255, 248, 0.07);
+  background: rgba(255, 255, 248, 0.04);
+  color: #75746d;
+}
+
+@keyframes tb-image-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes tb-preset-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+}
+
+@media (hover: none) {
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-panel .tb-card.tb-refined-card,
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset:not(:first-child) {
+    animation: none;
+  }
+
+  .tb-panel .tb-card.tb-refined-card,
+  .tb-panel .tb-card.tb-refined-card *,
+  .tb-panel .tb-card.tb-refined-card *::before {
+    transition: none !important;
+  }
+
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset:hover,
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload:hover,
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-upload:hover svg,
+  .tb-panel .tb-card.tb-refined-card .tb-presets .tb-preset button:hover svg,
+  .tb-panel .tb-card.tb-refined-card .tb-add button:hover:not(:disabled),
+  .tb-panel .tb-card.tb-refined-card .tb-tip:hover {
+    transform: none;
+  }
+}

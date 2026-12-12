@@ -1,3 +1,4 @@
+import { TechniqueNode } from '../components/technique/TechniqueNode';
 import type { NodeTypes } from '@xyflow/react';
 import { CanvasImageNode } from './CanvasImageNode';
 import { CanvasTextNode } from './CanvasTextNode';
@@ -13,4 +14,4 @@ import { CanvasGroupNode } from './CanvasGroupNode';
 import type { AppNode } from './types';
 
 export const initialNodes: AppNode[] = [];
-export const nodeTypes = { sunburst: CanvasImageNode, text: CanvasTextNode, video: CanvasVideoNode, audio: CanvasAudioNode, batch: CanvasBatchNode, 'split-text': SplitTextNode, 'concat-text': ConcatTextNode, blur: ImageActionNode, 'color-grade': ImageActionNode, 'color-tint': ImageActionNode, 'shader-effect': ImageActionNode, 'image-filter': ImageActionNode, 'overlay-image': ImageActionNode, export: CanvasExportNode, router: CanvasRouterNode, 'canvas-group': CanvasGroupNode } satisfies NodeTypes;
+export const nodeTypes = { technique: TechniqueNode, sunburst: CanvasImageNode, text: CanvasTextNode, video: CanvasVideoNode, audio: CanvasAudioNode, batch: CanvasBatchNode, 'split-text': SplitTextNode, 'concat-text': ConcatTextNode, blur: ImageActionNode, 'color-grade': ImageActionNode, 'color-tint': ImageActionNode, 'shader-effect': ImageActionNode, 'image-filter': ImageActionNode, 'overlay-image': ImageActionNode, export: CanvasExportNode, router: CanvasRouterNode, 'canvas-group': CanvasGroupNode } satisfies NodeTypes;

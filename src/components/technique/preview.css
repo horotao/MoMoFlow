@@ -1,0 +1,110 @@
+.tb-listing {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tb-listing small {
+  display: block;
+  margin-top: 4px;
+}
+.tb-cost {
+  display: flex;
+  gap: 3px;
+  margin-top: 8px;
+  color: #817f79;
+}
+.tb-cover {
+  position: relative;
+  aspect-ratio: 1.5;
+  margin: 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #222;
+  display: grid;
+  place-items: center;
+  overflow-wrap: anywhere;
+}
+.tb-cover :is(img, video) {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.tb-cover[data-fill='true'] :is(img, video),
+.tb-cover img.tb-cover-backdrop {
+  object-fit: cover;
+}
+.tb-cover img.tb-cover-backdrop {
+  filter: blur(28px) brightness(0.6);
+  transform: scale(1.25);
+}
+.tb-listing .tb-upload {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+.tb-fit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.tb-panel .tb-fit button {
+  height: 16px;
+  width: 36px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tb-panel .tb-fit button[aria-checked='true'] {
+  background: var(--soft);
+  color: white;
+}
+.tb-preview {
+  position: absolute;
+  inset: 0;
+  padding-right: var(--tb-width);
+  z-index: 80;
+  overflow: hidden;
+  background:
+    linear-gradient(#ffffff20 1px, transparent 1px) 0 0/18px 18px,
+    linear-gradient(90deg, #ffffff20 1px, transparent 1px) 0 0/18px 18px,
+    radial-gradient(ellipse, #292927, #080807 78%);
+  display: grid;
+  place-items: center;
+}
+.tb-preview .tb-live {
+  max-width: calc(100% - 48px);
+}
+.tb-preview .tb-live .tb-node-preview {
+  max-width: 100%;
+}
+.tb-node-preview {
+  position: relative;
+  color: #989a96;
+  font-size: 12px;
+}
+.tb-node-preview section {
+  margin-bottom: 16px;
+}
+.tb-socket {
+  position: relative;
+  margin-top: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.tb-socket + .tb-socket {
+  margin-top: 4px;
+}
+.tb-socket small {
+  margin-left: auto;
+  margin-right: 10px;
+  color: #aaa;
+  font-size: 12px;
+  font-weight: 400;
+}

@@ -18,6 +18,7 @@ export function useCanvasImageHistory(results: FileAsset[], active: FileAsset | 
     const { width, height } = options.dimensions?.(asset) ?? asset;
     return {
       id: options.variantId?.(asset) ?? asset.id,
+      techniqueBatchId: asset.techniqueBatchId,
       thumbnail: <img src={asset.url} alt="" draggable={false} />,
       dragPreview: { url: asset.url, name: asset.name, width, height },
     };

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Character Lock · MoMoFlow</title>
+<style>
+  *{box-sizing:border-box}body{background:#101011;color:#eee;font:15px/1.6 system-ui;margin:0;display:grid;min-height:100dvh;place-items:center}
+  main{width:min(92vw,780px);padding:36px 12px}small{color:#c7c4c1;letter-spacing:.12em}
+  h1{font-size:clamp(36px,6vw,62px);letter-spacing:-.045em;margin:6px 0;line-height:1.15}
+  p{color:#aeaeaf}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0}
+  img{width:100%;display:block;border-radius:12px}button{border:none;background:#f4f4f4;font:600 14px system-ui;padding:12px 20px;border-radius:30px;cursor:pointer}
+  input{display:block;margin:12px 0} [hidden]{display:none} figure{margin:0} figcaption{font-size:13px;color:#bfc1c4;margin:6px 0}
+  button:disabled{opacity:.55}output{display:block;color:#d4d4d4;margin-top:12px}
+</style>
+<main>
+<small>MOMOFLOW　/　FLORA · DJ KIM</small>
+<h1>Character Lock</h1>
+<p>角色六视图　·　GPT Image 2.6 Sunburst</p>
+<section></section>
+<label hidden>选择一张本地角色图<input type="file" accept="image/*"></label>
+<button disabled>新建示例项目</button>
+<output>正在检查本地素材…</output>
+</main>
+<script type="module">
+import { ProjectLibrary } from '../../src/persistence/projectLibrary.ts'
+import { readCanvasImage } from '../../src/nodes/importCanvasImage.ts'
+import { characterLock, steps } from './workflow.mjs'
+const button = document.querySelector('button')
+const status = document.querySelector('output')
+const report = error => { status.textContent = error.message }
+async function load(key) {
+  const file = key === 'character' ? 'character.jpg' : key + '.png'
+  const response = await fetch('./media.local/' + file)
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw Error('缺少本地素材 ' + file)
+  const blob = await response.blob()
+  return readCanvasImage(new File([blob], file, {type: blob.type}))
+}
+function setup(media) {
+  const preview = !media.angle1
+  const gallery = document.querySelector('section')
+  gallery.replaceChildren()
+  for (const [key, label] of preview ? [['character','角色参考图']] : steps.filter(([key])=>key.startsWith('angle'))) {
+    const img = new Image()
+    img.src = media[key].url
+    img.alt = label
+    const figure = document.createElement('figure')
+    const caption = document.createElement('figcaption')
+    caption.textContent = label
+    figure.append(img, caption)
+    gallery.append(figure)
+  }
+  const zoom = Math.min(innerWidth / (preview ? 1420 : 2810), innerHeight / (preview ? 760 : 1330), 1)
+  const viewport = { x: innerWidth / 2 - (preview ? 3630 : 4400) * zoom, y: innerHeight / 2 - 1536 * zoom, zoom }
+  const workflow = characterLock(media, viewport)
+  const library = new ProjectLibrary()
+  status.textContent = workflow.nodes.length + ' 个节点，' + workflow.edges.length + ' 条连线。新建项目保留原有画布，不会触发生成。'
+  button.disabled = false
+  button.onclick = async () => {
+    button.disabled = true
+    try {
+      const project = await library.create('Character Lock · 角色六视图')
+      const store = library.storage(project)
+      try {
+        await store.load()
+        await store.save(workflow)
+        const restored = await store.load()
+        if (restored.nodes.length !== workflow.nodes.length || restored.edges.length !== workflow.edges.length ||
+            restored.techniqueSources?.length !== 1) throw Error('项目回读异常')
+        await library.updatePreview(project.id, restored)
+      } finally { store.dispose() }
+      await library.select(project.id)
+      location.assign('/')
+    } catch (error) { report(error) }
+  }
+}
+// Full-resolution sample media stays local. A clean checkout can start from a new reference.
+const keys = ['character', ...steps.map(([key]) => key)]
+Promise.all(keys.map(load)).then(assets => {
+  setup(Object.fromEntries(keys.map((key, i) => [key, assets[i]])))
+}, () => {
+  status.textContent = '本机没有完整示例素材。选择角色图后可新建工作流和技法，运行技法时才会调用模型。'
+  document.querySelector('label').hidden = false
+  document.querySelector('input').onchange = async event => {
+    button.disabled = true
+    const file = event.target.files[0]
+    if (!file) return
+    try { setup({character: await readCanvasImage(file)}) } catch (error) { report(error) }
+  }
+}).catch(report)
+</script>
+</html>

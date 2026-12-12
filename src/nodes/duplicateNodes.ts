@@ -3,11 +3,11 @@ import type { Edge, NodeChange } from '@xyflow/react';
 import { isCanvasGroup, isCanvasImageNode, isCanvasTextNode, isCanvasVideo, isNodeLocked, type AppNode } from './types.ts';
 
 /** Clone the dragged subgraph; asset URLs remain shared under the existing asset owners. */
-export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: string[], newId: () => string = () => crypto.randomUUID(), mode: 'drag' | 'command' = 'drag') {
+export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: string[], newId: () => string = () => crypto.randomUUID(), mode: 'drag' | 'command' | 'technique-copy' = 'drag') {
   const roots = new Set(draggedIds.filter(id => {
     const node = nodes.find(item => item.id === id);
     if (!node || node.hidden) return false;
-    if (mode === 'command') return true;
+    if (mode !== 'drag') return true;
     return !isNodeLocked(node) && node.draggable !== false
       && !(isCanvasGroup(node) && nodes.some(item => item.parentId === id && isNodeLocked(item)));
   }));
@@ -20,7 +20,7 @@ export function duplicateNodes(nodes: AppNode[], edges: Edge[], draggedIds: stri
   const ids = new Map(nodes.filter(node => included.has(node.id)).map(node => [node.id, newId()]));
   // Each text action slot owns one result. Copy its wire only when copying the action too.
   const incoming = edges.filter(edge => ids.has(edge.target)
-    && (ids.has(edge.source) || (mode === 'drag' && !isTextResultWire(edge))));
+    && (ids.has(edge.source) || (mode !== 'command' && !isTextResultWire(edge))));
   const copies = nodes.filter(node => ids.has(node.id)).map(node => {
     const data = structuredClone(node.data);
     const copy = { ...node, id: ids.get(node.id)!, data, position: { ...node.position },

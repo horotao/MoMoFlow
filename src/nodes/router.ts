@@ -1,3 +1,4 @@
+import { techniqueInputKind } from './techniquePorts.ts';
 import type { Edge } from '@xyflow/react';
 import { isCanvasImageNode, isCanvasTextNode, type AppNode, type CanvasRouter } from './types.ts';
 
@@ -19,6 +20,7 @@ export function canvasOutputHandle(node?: AppNode): RelayHandle | undefined {
 }
 
 export function expectedSourceHandle(input?: string | null): RelayHandle | undefined {
+  if (input?.startsWith('tech-in-')) return techniqueInputKind(input);
   if (input === 'text' || input === 'prompt') return 'text';
   if (input?.startsWith('image-') || input === 'first-frame' || input === 'last-frame') return 'result';
   if (input?.startsWith('video-')) return 'video';

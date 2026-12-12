@@ -1,3 +1,5 @@
+import { isTechnique } from './technique.ts';
+import { inputPort, techniqueWire } from './techniquePorts.ts';
 import { isActionResultWire } from './actionNode/shared/result.ts';
 import { actionInputs, isTextActionType, isActionType, isImageActionType, isCanvasBatch } from './types.ts';
 import type { Connection, Edge } from '@xyflow/react';
@@ -22,7 +24,7 @@ export function isImageWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandl
   return connection.sourceHandle === 'result' && isImageInputHandle(connection.targetHandle);
 }
 export function isCanvasWire(connection: Pick<Edge, 'sourceHandle' | 'targetHandle'>) {
-  if (isActionResultWire(connection)) return true;
+  if (techniqueWire(connection) || isActionResultWire(connection)) return true;
   if (batchSlots.includes(connection.targetHandle ?? '')) return isBatchKind(connection.sourceHandle);
   if (connection.sourceHandle === 'batch') return isBatchKind(expectedSourceHandle(connection.targetHandle));
   if (connection.targetHandle === 'in') return connection.sourceHandle === 'out' || relayHandles.some(handle => handle === connection.sourceHandle);
@@ -81,6 +83,7 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
   }
   const batch = source.type === 'batch';
   const handle = batch ? batchKind(source, edges) ?? expectedSourceHandle(connection.targetHandle) : canvasOutputHandle(source);
+  if (batch && target.type === 'technique') return false;
   if (batch && (!isBatchKind(handle) || target.type === 'router' || isActionType(target.type) || target.type === 'export'
     || withoutReplacedInput(connection, edges, target.type).some(e => e.target === target.id && e.sourceHandle === 'batch'))) return false;
   if (source.type === 'router' ? connection.sourceHandle !== 'out' : !handle || connection.sourceHandle !== (batch ? 'batch' : handle)) return false;
@@ -104,11 +107,12 @@ export function canConnect(connection: Connection | Edge, nodes: AppNode[], edge
     if (!frameMode && edges.filter(edge => edge.target === target.id && expectedSourceHandle(edge.targetHandle) === 'result'
       && edge.targetHandle !== input).length >= videoCapabilities[videoModelId(composer)].imageMax) return false;
   }
-  if (edges.some(edge => edge.source === source.id && edge.target === target.id)) return false;
+  if (edges.some(edge => edge.source === source.id && edge.target === target.id && (target.type !== 'technique' || edge.targetHandle === input))) return false;
   return !createsImageCycle(connection, withoutReplacedInput(connection, edges, target.type));
 }
 
 function acceptsInput(target: AppNode, input?: string | null) {
+  if (isTechnique(target)) return target.data.inputs.some(slot => inputPort(slot) === input);
   if (isTextActionType(target.type)) return input === 'text';
   if (isImageActionType(target.type)) return actionInputs(target.type).includes(input ?? '');
   if (target.type === 'export') return isImageInputHandle(input);

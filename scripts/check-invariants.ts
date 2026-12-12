@@ -5,7 +5,8 @@ import { isMain, projectRoot } from './quality.ts';
 import { discoverTestFiles } from './run-tests.ts';
 
 const FORBIDDEN_LOCKFILES = ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'];
-const STRUCTURAL_NODE_TYPES = new Set(['canvas-group']);
+// These nodes require existing canvas content and are created outside the add menu.
+const STRUCTURAL_NODE_TYPES = new Set(['canvas-group', 'technique']);
 const NODE_TYPE_TO_MENU_TYPE: Record<string, string> = { sunburst: 'image' };
 const TAILWIND_RAW_PALETTE_RE = /\b(?:bg|text|border|ring|from|to|via)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b/;
 const RAW_TOKEN_RE = /--raw-[a-z0-9-]+/;

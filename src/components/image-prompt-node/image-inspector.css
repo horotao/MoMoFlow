@@ -32,7 +32,7 @@
 .image-inspector .image-generation-options .inspector-card-scroll > h3 {
   position: sticky; top: 0; z-index: 1; background: var(--card);
 }
-.image-inspector .image-generation-options .inspector-card-scroll > h3 { box-shadow: 0 1px var(--border); }
+.image-inspector .image-generation-options .inspector-card-scroll > h3:has(.generation-options-heading[aria-expanded=true]) { box-shadow: 0 1px var(--border); }
 .image-inspector .generation-options-content { border-top: 0; }
 @media (max-height: 360px) {
   /* At extreme heights the heading must also scroll so it cannot cover the whole card. */

@@ -5,7 +5,7 @@ import { OVERLAY_CONTAINER_SELECTOR } from '../modalGuards';
 export const magneticPortRadius = 160;
 export const inputAnchorX = -24;
 export const outputAnchorOffset = 28;
-const portPointerOverlaySelector = `.image-inspector, .generation-option-menu, .image-model-menu, .image-information-menu, .image-tools-menu, .image-aspect-menu, ${OVERLAY_CONTAINER_SELECTOR}`;
+const portPointerOverlaySelector = `.tb-details, .tb-example, .tb-input-menu, .image-inspector, .generation-option-menu, .image-model-menu, .image-information-menu, .image-tools-menu, .image-aspect-menu, ${OVERLAY_CONTAINER_SELECTOR}`;
 
 function isOverPortOverlay(event: PointerEvent) {
   if (document.body.style.pointerEvents === 'none') return true;

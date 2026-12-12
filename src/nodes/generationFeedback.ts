@@ -12,6 +12,9 @@ export type ComposerTask = {
   failure?: GenerationFailure;
   cancel?: () => void;
   local?: boolean;
+  progress?: number;
+  technique?: boolean;
+  queued?: boolean;
 };
 
 function replaces(task: PreviewTask, old: ImageNotice) {
@@ -81,6 +84,43 @@ export function createGenerationFeedback() {
 
   return {
     begin, fail, syncImages,
+    beginTechnique(nodeId: string, label: string, kind: GenerationKind, count: number, parent: AbortSignal) {
+      tasks = tasks.filter(item => item.nodeId !== nodeId);
+      notices.delete(nodeId);
+      const jobs = Array.from({length: count}, (_, index) => {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        const id = crypto.randomUUID();
+        const task: ComposerTask = {id, nodeId, label: count > 1 ? label + ' · ' + (index + 1) + '/' + count : label,
+          state: 'running', technique: true, queued: true, createdAt: Date.now(), cancel};
+        tasks = [...tasks, task];
+        function update(change: Partial<ComposerTask>) {
+          tasks = tasks.map(item => item.id === id ? {...item, ...change} : item);
+          publish();
+        }
+        let finished = false;
+        function finish(state: 'done' | 'failed' | 'cancelled', message = '') {
+          if (finished) return;
+          finished = true;
+          parent.removeEventListener('abort', cancel);
+          const failure = state === 'failed' ? describeFailure(kind, message) : undefined;
+          if (failure) notices.set(nodeId, {id, failure});
+          update({state, queued: false, failure, cancel: undefined});
+        }
+        parent.addEventListener('abort', cancel, {once:true});
+        controller.signal.addEventListener('abort', () => finish('cancelled'), {once:true});
+        if (parent.aborted) cancel();
+        let last = -1;
+        return {signal: controller.signal, finish, progress(value: number) {
+          if (!finished && value !== last) {
+            last = value;
+            update({queued:false, progress:value});
+          }
+        }};
+      });
+      publish();
+      return jobs;
+    },
     rejectRetry: (task: PreviewTask, message: string) => {
       const old = imageFailures.get(task.id);
       if (!old) return fail(task.nodeId, 'image', task.model, message);

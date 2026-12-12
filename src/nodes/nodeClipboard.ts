@@ -20,7 +20,8 @@ async function clipboardDatabase() {
 }
 
 export function cloneNodeGraph(nodes: AppNode[], edges: Edge[], id: string, position: XYPosition, detach: boolean): Graph {
-  const copies = duplicateNodes(nodes, edges, [id], undefined, 'command');
+  const techniqueCopy = !detach && nodes.some(n => n.id === id && n.type === 'technique');
+  const copies = duplicateNodes(nodes, edges, [id], undefined, techniqueCopy ? 'technique-copy' : 'command');
   return { edges: copies.edges, nodes: copies.nodes.map(node => ({
     ...node, dragging: false,
     ...(node.id === copies.ids.get(id) ? { position, parentId: detach ? undefined : node.parentId } : {}),

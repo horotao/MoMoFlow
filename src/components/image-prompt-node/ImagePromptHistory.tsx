@@ -1,7 +1,8 @@
 import { Component, createRef, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePromptIcon } from './ImagePromptIcon';
-import { OVERLAY_CONTAINER_SELECTOR } from '../modalGuards';
+import { useStore } from '@xyflow/react';
+import { hasOpenCanvasOverlay, OVERLAY_CONTAINER_SELECTOR } from '../modalGuards';
 import './image-prompt-history.css';
 
 export interface ImagePromptVariantDragPreview {
@@ -12,6 +13,7 @@ export interface ImagePromptVariantDragPreview {
 }
 
 export interface ImagePromptVariant {
+  techniqueBatchId?: string;
   id: string | number;
   thumbnail?: ReactNode;
   pending?: boolean;
@@ -145,12 +147,44 @@ interface DraggingVariant {
   droppable: boolean;
 }
 
-export function ImagePromptHistory({ variants, activeVariant, onVariantChange, onVariantDragOut }: {
+type HistoryProps = {
   variants: readonly ImagePromptVariant[];
   activeVariant: number;
   onVariantChange?: (index: number) => void;
   onVariantDragOut?: (index: number, point: { x: number; y: number }) => void;
-}) {
+};
+
+// Standalone previews have no React Flow store. Only subscribe for canvas
+// nodes with more than one version, leaving ordinary node shortcuts alone.
+export function ImagePromptHistory({ nodeId, ...props }: HistoryProps & { nodeId?: string | null }) {
+  if (props.variants.length < 2) return null;
+  return nodeId ? <CanvasHistory nodeId={nodeId} {...props} /> : <HistoryStrip {...props} />;
+}
+
+function CanvasHistory({ nodeId, ...props }: HistoryProps & { nodeId: string }) {
+  const technique = useStore(state => state.edges.some(edge => edge.target === nodeId && edge.sourceHandle?.startsWith('tech-out-')));
+  const single = useStore(state => technique && !!state.nodeLookup.get(nodeId)?.selected &&
+    !state.nodes.some(node => node.selected && node.id !== nodeId));
+  const { activeVariant, variants, onVariantChange } = props;
+  useEffect(() => {
+    if (!single) return;
+    function navigate(event: KeyboardEvent) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, button, [contenteditable], [role="slider"], .image-node-variants')) return;
+      if (hasOpenCanvasOverlay()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onVariantChange?.((activeVariant + (event.key === 'ArrowLeft' ? -1 : 1) + variants.length) % variants.length);
+    }
+    window.addEventListener('keydown', navigate, true);
+    return () => window.removeEventListener('keydown', navigate, true);
+  }, [single, activeVariant, variants.length, onVariantChange]);
+  return <HistoryStrip {...props} technique={technique} />;
+}
+
+function HistoryStrip({ variants, activeVariant, onVariantChange, onVariantDragOut, technique }: HistoryProps & { technique?: boolean }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState<DraggingVariant | null>(null);
@@ -255,10 +289,51 @@ export function ImagePromptHistory({ variants, activeVariant, onVariantChange, o
     window.addEventListener('blur', onCancel);
   }
 
-  if (variants.length < 2) return null;
+
+  const buttons = variants.map((variant, index) => {
+    const draggable = Boolean(onVariantDragOut && !variant.pending && variant.dragPreview);
+    return <button key={variant.id} type="button"
+      className={draggable ? 'nodrag nopan' : undefined}
+      data-draggable={draggable || undefined}
+      data-dragging={dragging?.index === index || undefined}
+      style={{ zIndex: index + 1 }}
+      aria-label={technique ? `第 ${index + 1} 版，共 ${variants.length} 版` : `Variant ${index + 1} of ${variants.length}`}
+      aria-current={technique && index === activeVariant ? 'true' : undefined}
+      aria-pressed={index === activeVariant}
+      onPointerDown={draggable ? event => handleThumbnailPointerDown(event, index, variant) : undefined}
+      onClick={() => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
+        onVariantChange?.(index);
+      }}>{variant.thumbnail}</button>;
+
+  });
+  // Group wrappers keep their keys when the selected version changes, so a
+  // focused thumbnail and its layout animation survive switching between runs.
+  let thumbnails: ReactNode = buttons;
+  if (technique && variants.some(variant => variant.techniqueBatchId)) {
+    const groups: { start: number; batch?: string; buttons: ReactNode[] }[] = [];
+    for (const [index, variant] of variants.entries()) {
+      let group = groups[groups.length - 1];
+      if (!group || group.batch !== variant.techniqueBatchId) {
+        group = { start: index, batch: variant.techniqueBatchId, buttons: [] };
+        groups.push(group);
+      }
+      group.buttons.push(buttons[index]);
+    }
+    thumbnails = groups.map(group => {
+      const active = !!group.batch && group.buttons.length > 1 &&
+        group.start <= activeVariant && activeVariant < group.start + group.buttons.length;
+      return <div key={variants[group.start].id} className="image-node-variant-thumbnails technique-history-group"
+        role={active ? 'group' : undefined} aria-label={active ? `同批生成的 ${group.buttons.length} 个版本` : undefined}
+        data-active={active || undefined}>{group.buttons}</div>;
+    });
+  }
 
   return <>
-    <div ref={stripRef} className="image-node-variants" data-expanded={expanded}
+    <div ref={stripRef} className={technique ? 'image-node-variants nodrag nopan' : 'image-node-variants'} data-technique={technique || undefined} data-expanded={expanded}
       onPointerEnter={event => {
         if (event.pointerType !== 'touch' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) setHovered(true);
       }}
@@ -276,38 +351,21 @@ export function ImagePromptHistory({ variants, activeVariant, onVariantChange, o
         event.stopPropagation();
         onVariantChange?.(index);
       }}>
-      <div className="image-node-variant-carousel" aria-label="Generation history carousel" tabIndex={0}>
+      <div className="image-node-variant-carousel" aria-label={technique ? "生成历史" : "Generation history carousel"} tabIndex={0}>
         <HistoryProjection layoutKey={`${expanded}:${activeVariant}:${variants.map(variant => variant.id).join(',')}`} beforeProjection={centerActive}>
-          <button type="button" aria-label="Previous variant" tabIndex={-1} disabled={activeVariant <= 0} onClick={() => onVariantChange?.(activeVariant - 1)}><ImagePromptIcon name="chevron" /></button>
+          <button type="button" aria-label={technique ? "上一版" : "Previous variant"} tabIndex={-1} disabled={activeVariant <= 0} onClick={() => onVariantChange?.(activeVariant - 1)}><ImagePromptIcon name="chevron" /></button>
           <div ref={viewport} className={`image-node-variant-viewport${expanded ? ' nowheel' : ''}`} onWheel={event => {
             if (expanded && event.currentTarget.scrollWidth > event.currentTarget.clientWidth) {
               event.stopPropagation();
               if (event.deltaY && !event.deltaX) event.currentTarget.scrollLeft += event.deltaY;
             }
           }}>
-            <div className="image-node-variant-thumbnails">{variants.map((variant, index) => {
-              const draggable = Boolean(onVariantDragOut && !variant.pending && variant.dragPreview);
-              return <button key={variant.id} type="button"
-                className={draggable ? 'nodrag nopan' : undefined}
-                data-draggable={draggable || undefined}
-                data-dragging={dragging?.index === index || undefined}
-                style={{ zIndex: index + 1 }}
-                aria-label={`Variant ${index + 1} of ${variants.length}`}
-                aria-pressed={index === activeVariant}
-                onPointerDown={draggable ? event => handleThumbnailPointerDown(event, index, variant) : undefined}
-                onClick={() => {
-                  if (suppressClickRef.current) {
-                    suppressClickRef.current = false;
-                    return;
-                  }
-                  onVariantChange?.(index);
-                }}>{variant.thumbnail}</button>;
-            })}</div>
+            <div className="image-node-variant-thumbnails">{thumbnails}</div>
           </div>
-          <button type="button" aria-label="Next variant" tabIndex={-1} disabled={activeVariant >= variants.length - 1} onClick={() => onVariantChange?.(activeVariant + 1)}><ImagePromptIcon name="chevron" /></button>
+          <button type="button" aria-label={technique ? "下一版" : "Next variant"} tabIndex={-1} disabled={activeVariant >= variants.length - 1} onClick={() => onVariantChange?.(activeVariant + 1)}><ImagePromptIcon name="chevron" /></button>
         </HistoryProjection>
       </div>
-      <span>{activeVariant + 1} of {variants.length}</span>
+      <span>{activeVariant + 1}{technique ? ' / ' : ' of '}{variants.length}</span>
     </div>
     {dragging && createPortal(
       <div ref={ghostRef} className="image-node-variant-drag-ghost" aria-hidden="true"

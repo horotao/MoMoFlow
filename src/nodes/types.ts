@@ -1,3 +1,4 @@
+import type { CanvasTechnique } from './technique.ts';
 import type { ColorTag } from './colorTags';
 import type { TextBilling, TextUsage } from './textPricing';
 import type { AnnotationHistory, InteractiveEditData } from './interactiveEdit';
@@ -18,12 +19,14 @@ export interface TextComposerData {
 }
 export interface TextCitation { url: string; title: string; startIndex: number; endIndex: number }
 export interface TextGenerationResult {
+  techniqueBatchId?: string;
   id: string; text: string; prompt: string; model: string; responseId: string; createdAt: number; reasoningEffort?: TextReasoningEffort; webSearch?: boolean; citations?: TextCitation[]; usage?: TextUsage; billing?: TextBilling;
 }
 export type TextNode = Node<{ lessonPreset?: boolean; text: string; textSource?: 'split' | 'concat'; splitAutoOffsetY?: number; colorTags?: ColorTag[]; textComposer?: TextComposerData; textGeneration?: { model: string; responseId: string; createdAt: number }; textHistory?: TextGenerationResult[]; activeTextResultId?: string; label?: string; locked?: boolean; content?: JSONContent; variableCount?: number; displayMode?: TextDisplayMode }, 'text'>;
 export type CanvasText = TextNode & { data: { textComposer: TextComposerData } };
 export const isCanvasTextNode = (node: AppNode): node is CanvasText => node.type === 'text' && 'textComposer' in node.data && Boolean(node.data.textComposer);
 export type FileAsset = {
+  techniqueBatchId?: string;
   taskCredits?: number;
   id: string; name: string; url: string; kind: 'image' | 'video' | 'audio' | '3d'; size?: number; width?: number; height?: number;
   mimeType?: string; duration?: number; createdAt?: number;
@@ -115,6 +118,6 @@ export const isCanvasRouter = (node?: AppNode): node is CanvasRouter => node?.ty
 export type CanvasGroup = Node<{ label: string; color?: string; locked?: boolean }, 'canvas-group'>;
 export const isCanvasGroup = (node: AppNode | undefined): node is CanvasGroup => node?.type === 'canvas-group';
 
-export type AppNode = ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasAction | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
+export type AppNode = CanvasTechnique | ImageGeneratorNode | TextNode | FileNode | InteractiveEditNode | CanvasGroup | CanvasBatch | CanvasAction | CanvasExport | CanvasRouter | CanvasMediaNode | BuiltInNode;
 
 export const isNodeLocked = (node: AppNode | undefined): boolean => Boolean(node && 'locked' in node.data && node.data.locked);
