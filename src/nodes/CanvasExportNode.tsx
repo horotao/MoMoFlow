@@ -7,6 +7,7 @@ import { ScrollArea } from '../components/ui/scroll-area';
 import { ProjectNameContext } from '../components/ProjectNameContext';
 import { nodeNoticeId, useCanvasNotifications } from '../components/CanvasNotificationsContext';
 import { CanvasNodeToolbarBridge } from '../components/image-prompt-node/CanvasNodeToolbarBridge';
+import { useNodeToolbarHover } from '../components/image-prompt-node/useNodeToolbarHover';
 import { ImageNodeTitle } from '../components/image-prompt-node/ImageNodeTitle';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
 import { useMagneticPorts } from '../components/image-prompt-node/useMagneticPorts';
@@ -262,24 +263,10 @@ export function CanvasExportNode({ id, data, selected, isConnectable }: NodeProp
   const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [busy, setBusy] = useState(false);
   const noticeKey = `${id}:export`;
-  const [toolbarHovered, setToolbarHovered] = useState(false);
-  const toolbarHideTimer = useRef<ReturnType<typeof setTimeout>>();
+  const { toolbarHovered, enterToolbarHover, leaveToolbarHover } = useNodeToolbarHover();
   const hideTools = useStore(state => state.userSelectionActive || state.nodes.filter(n => n.selected).length > 1 || (!selected && state.transform[2] <= .14));
   const { updateNodeData, setEdges, getNode, getViewport, setCenter } = useReactFlow<AppNode>();
   const ports = useMagneticPorts();
-
-  useEffect(() => () => clearTimeout(toolbarHideTimer.current), []);
-
-  function enterToolbarHover() {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    clearTimeout(toolbarHideTimer.current);
-    setToolbarHovered(true);
-  }
-
-  function leaveToolbarHover() {
-    clearTimeout(toolbarHideTimer.current);
-    toolbarHideTimer.current = setTimeout(() => setToolbarHovered(false), 75);
-  }
 
   function renameEntry(entry: ExportEntry, nextName: string) {
     if (data.locked || entry.sourceLocked) return;

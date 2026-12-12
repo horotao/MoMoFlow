@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Handle, Position, useEdges, useReactFlow, useStore } from '@xyflow/react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
@@ -21,6 +21,8 @@ import { livePreview } from '../../nodes/techniqueHistory';
 import { executeTechnique } from './execute';
 import { kindName, type Slot } from './model';
 
+import { CanvasNodeToolbarBridge } from '../image-prompt-node/CanvasNodeToolbarBridge';
+import { useNodeToolbarHover } from '../image-prompt-node/useNodeToolbarHover';
 import { ImageNodeInputPort, ImageNodeOutputPort } from '../image-prompt-node/ImageNodePort';
 import { ImagePromptGenerateControl } from '../image-prompt-node/ImagePromptGenerateControl';
 import { ImagePromptGeneration } from '../image-prompt-node/ImagePromptGeneration';
@@ -184,15 +186,21 @@ export function LiveTechnique({
   data,
   selected,
   connectable,
+  toolbar,
 }: {
   id: string;
   data: CanvasTechnique['data'];
   selected: boolean;
   connectable: boolean;
+  toolbar: ReactNode;
 }) {
   const flow = useReactFlow<AppNode>(),
     edges = useEdges();
   const connecting = useStore((s) => s.connection.inProgress);
+  const { toolbarHovered, enterToolbarHover, leaveToolbarHover } = useNodeToolbarHover();
+  const toolbarHidden = useStore(
+    (state) => state.userSelectionActive || state.nodes.filter((node) => node.selected).length > 1
+  );
   const layoutKey = JSON.stringify([data.inputs.map(inputPort),data.outputs.map(outputPort)]);
   const ports = useMagneticPorts(false, false, false, false, layoutKey);
   const tasks = useModelTaskStore();
@@ -373,9 +381,15 @@ export function LiveTechnique({
     <article ref={ports.node}
       className={`image-node image-node-card tb-node-preview${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}`}
       data-connecting={connecting}
+      data-toolbar-hovered={toolbarHovered || undefined}
+      onPointerEnter={enterToolbarHover}
+      onPointerLeave={leaveToolbarHover}
       aria-busy={busy}
       style={{ minHeight: Math.max(160, data.outputs.length * 44 - 2) }}
     >
+      <CanvasNodeToolbarBridge hovered={toolbarHovered} selected={selected} hidden={toolbarHidden}>
+        {toolbar}
+      </CanvasNodeToolbarBridge>
       {generationId && (
         <ImagePromptGeneration
           fillOnly

@@ -4,6 +4,7 @@ import { ReactFlowProvider, useReactFlow, type ReactFlowInstance } from '@xyflow
 import { Flow } from '../src/App';
 import { useModelTaskStore } from '../src/components/useModelTasks';
 import { ModelTasksProvider } from '../src/components/ModelTasksProvider';
+import { normalMapTemplate } from '../src/components/technique/normalMap';
 import { WorkflowStorage, type Workflow } from '../src/persistence/workflowStorage';
 import { groupSelectedNodes } from '../src/nodes/canvasGroups';
 import type { AppNode } from '../src/nodes/types';
@@ -51,6 +52,42 @@ async function checkHoverToolbarLayer() {
   api.setNodes(original);
   await api.setViewport(viewport);
   await settle();
+}
+async function checkTechniqueToolbar() {
+  const technique = { ...normalMapTemplate(location.origin), position: { x: 600, y: 320 } };
+  api.setEdges([]);
+  api.setNodes([technique]);
+  await api.setViewport({ x: 0, y: 0, zoom: .63 });
+  await settle();
+  const card = document.querySelector('.tb-live .tb-node-preview')!;
+  card.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  await settle();
+  const floating = document.querySelector('.canvas-hover-toolbar[data-active=true]')!;
+  const toolbar = floating.querySelector('[role=toolbar]')!;
+  const buttons = toolbar.querySelectorAll('button');
+  check(buttons.length === 2 && !toolbar.querySelector('[title]'), 'Technique hover shows both actions without native tooltips');
+  card.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body }));
+  for (let i = 0; i < 30 && floating.matches('[data-active=true]'); i++) await settle();
+  check(toolbar.isConnected && floating.matches('[data-active=false]') && getComputedStyle(toolbar).pointerEvents === 'none',
+    'The exiting technique toolbar stays mounted for its transition without blocking clicks');
+  card.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  await settle();
+  check(toolbar.isConnected && floating.matches('[data-active=true]'), 'Moving back during exit reuses the technique toolbar');
+  for (const button of buttons) {
+    button.focus({ preventScroll: true });
+    await settle();
+    const label = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    check(label?.textContent === button.getAttribute('aria-label'), `Focused technique action shows the ${button.getAttribute('aria-label')} tooltip`);
+  }
+  buttons[1].click();
+  await settle();
+  const preview = document.querySelector<HTMLDialogElement>('.tb-dialog[open]')!;
+  preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await settle();
+  check(!preview.open, 'Escape closes the workflow after opening it from the toolbar');
+  api.setNodes([{ ...technique, selected: true }, { ...canvasImage('other', 1100, 320), selected: true }]);
+  await settle();
+  check(!document.querySelector('.tb-tools'), 'Multi-selection hides the individual technique toolbar');
 }
 async function run() {
   for (let i = 0; i < 240; i++) { await settle(); if (api?.getNodes().every(n => n.measured?.width)) break; }
@@ -182,6 +219,7 @@ async function run() {
   check(firstPosition.x === secondPosition.x && secondPosition.y - firstPosition.y === first.measured.height! + 64
     && target.internals.positionAbsolute.x - firstPosition.x === Math.max(first.measured.width!, second.measured.width!) + 64,
     'Group Auto stacks two upstream nodes without overlap and puts their shared target to the right');
+  await checkTechniqueToolbar();
   result.dataset.result = 'passed';
 }
 void run().catch(error => { result.dataset.result = 'failed'; result.textContent += `\nFAIL ${String(error)}`; });

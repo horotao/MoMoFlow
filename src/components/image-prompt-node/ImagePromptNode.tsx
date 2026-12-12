@@ -2,6 +2,7 @@ import { useModelTaskStore } from '../useModelTasks';
 import { GenerationNotice, GenerationWarning } from './GenerationNotice';
 import { useNodeId } from '@xyflow/react';
 import { CanvasNodeToolbarBridge } from './CanvasNodeToolbarBridge';
+import { useNodeToolbarHover } from './useNodeToolbarHover';
 import { useNodeColorTags } from '../CanvasColorTagContext';
 import { colorTags, nodeTagHighlight } from '../../nodes/colorTags';
 import { NodeColorGlow } from '../NodeColorGlow';
@@ -135,8 +136,7 @@ export function ImagePromptNode({
   const elementEdit = elementEditor && canvasNodeId && editAsset && !locked && !canvasImageToolbar?.cropActive && !editModeLabel && !generation && !canvasImageToolbar?.cropDisabled
     ? elementEditor(editAsset, canvasNodeId) : undefined;
   const [quantity, updateQuantity] = useControllableValue(quantityValue, defaultQuantity, onQuantityChange);
-  const [toolbarHovered, setToolbarHovered] = useState(false);
-  const toolbarHideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { toolbarHovered, enterToolbarHover, leaveToolbarHover } = useNodeToolbarHover();
   const editor = useRef<PromptMentionEditorHandle>(null);
   const promptScroll = useRef<HTMLDivElement>(null);
   const [contentOverflows, setContentOverflows] = useState(false);
@@ -192,7 +192,6 @@ export function ImagePromptNode({
     restoreFocus={() => ports.node.current?.focus({ preventScroll: true })} />;
 
   useEffect(() => () => {
-    clearTimeout(toolbarHideTimer.current);
     clearTimeout(tooltipTimer.current);
     clearTimeout(tooltipExitTimer.current);
   }, []);
@@ -261,18 +260,6 @@ export function ImagePromptNode({
       observer.disconnect();
     };
   }, [prompt, compactComposer]);
-
-  function enterToolbarHover() {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    clearTimeout(toolbarHideTimer.current);
-    setToolbarHovered(true);
-  }
-
-  function leaveToolbarHover() {
-    clearTimeout(toolbarHideTimer.current);
-    // The reference keeps hover chrome alive for 75ms when leaving the node.
-    toolbarHideTimer.current = setTimeout(() => setToolbarHovered(false), 75);
-  }
 
   const toolbarContent = toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />;
 

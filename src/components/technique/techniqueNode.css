@@ -1,6 +1,5 @@
 .tb-live,
-.tb-details,
-.tb-tools {
+.tb-details {
   --soft: rgba(250, 250, 242, 0.137);
   --line: var(--soft);
   --mint: #a3efaa;
@@ -54,56 +53,14 @@
   justify-content: flex-end;
   margin-top: auto;
 }
-.tb-tools::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  /* Leave the canvas heading available for clicks below the hover bridge. */
-  height: 19px;
-}
 .tb-live .tb-socket {
   border-radius: 12px;
 }
 .tb-live .tb-socket svg {
   flex: none;
 }
-.tb-tools {
-  background: var(--node-toolbar-background);
-  backdrop-filter: blur(var(--blur-sm));
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  display: flex;
-  padding: 4px;
-  gap: 1px;
-  animation: tb-fade-tools 0.15s ease-out;
-}
-@keyframes tb-fade-tools {
-  from {
-    opacity: 0;
-  }
-}
-.react-flow:is([data-building],[data-multiple='true']) .tb-tools {
+.react-flow[data-building] .tb-tools {
   display: none;
-}
-.tb-tools button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 7px;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  border: 0;
-  border-radius: 12px;
-  font: inherit;
-  text-align: left;
-}
-.tb-tools button:hover {
-  background: var(--soft);
 }
 .canvas-selection:not(:has(.canvas-color-tags)) .tb-details {
   --canvas-inspector-top: calc(var(--canvas-right-panels-top) + 16px);
@@ -584,10 +541,6 @@
     top: 72px;
   }
 }
-.tb-tools button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .tb-example {
   position: fixed;
   z-index: 1200;
@@ -681,7 +634,6 @@
   line-height: 22px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tb-tools,
   .tb-example {
     animation: none;
   }

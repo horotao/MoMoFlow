@@ -1,9 +1,10 @@
 import { useModelTaskStore } from '../useModelTasks';
 import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
 import { ImagePromptIcon } from '../image-prompt-node/ImagePromptIcon';
+import { NodeToolbarTooltip, NodeToolbarTooltipScope } from '../NodeToolbarTooltip';
 import { TechniqueSettings } from './TechniqueSettings';
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { NodeToolbar, useReactFlow, type NodeProps } from '@xyflow/react';
+import { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useReactFlow, type NodeProps } from '@xyflow/react';
 import { Layers, LogIn, LogOut, MoreHorizontal, Pencil } from 'lucide-react';
 import type { AppNode } from '../../nodes/types';
 import { isTechnique, type CanvasTechnique } from '../../nodes/technique';
@@ -18,6 +19,7 @@ import { WorkflowPreview } from './WorkflowPreview';
 import { techniqueSummary } from './techniqueSummary';
 import { TechniqueCover } from './Listing';
 import '../image-prompt-node/image-inspector.css';
+import '../image-prompt-node/image-prompt-toolbar.css';
 import './techniqueNode.css';
 
 function useRunning(id: string) {
@@ -89,31 +91,33 @@ function useActions(id: string, data: CanvasTechnique['data']) {
   ) : null;
   return { dialog, openGraph: () => setGraphOpen(true), detach, disabled: running || !!data.locked };
 }
+
 export function TechniqueNode({ data, id, selected, isConnectable }: NodeProps<CanvasTechnique>) {
   const { dialog, openGraph, detach, disabled } = useActions(id, data);
-  const [hover, setHover] = useState(false);
-  const hide = useRef<number>();
-  const enter = () => {
-    clearTimeout(hide.current);
-    setHover(true);
-  };
-  const leave = () => {
-    hide.current = window.setTimeout(() => setHover(false), 180);
-  };
-  useEffect(() => () => clearTimeout(hide.current), []);
-  return (
-    <div className="tb-live" onMouseEnter={enter} onMouseLeave={leave}>
-      <LiveTechnique id={id} data={data} selected={selected} connectable={isConnectable} />
-      {(selected || hover) && (
-        <NodeToolbar onMouseEnter={enter} onMouseLeave={leave} isVisible offset={40} className="tb-tools nodrag nopan">
-          <button title="拆分为节点" aria-label="拆分为节点" disabled={disabled} onClick={detach}>
+  const toolbar = (
+    <NodeToolbarTooltipScope>
+      <div
+        role="toolbar"
+        aria-label="技法节点工具栏"
+        className="image-node-toolbar tb-tools nodrag nopan"
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <NodeToolbarTooltip label="拆分为节点">
+          <button type="button" aria-label="拆分为节点" disabled={disabled} onClick={detach}>
             <DetachIcon />
           </button>
-          <button title="查看工作流" aria-label="查看工作流" onClick={openGraph}>
+        </NodeToolbarTooltip>
+        <NodeToolbarTooltip label="查看工作流">
+          <button type="button" aria-label="查看工作流" onClick={openGraph}>
             <WorkflowIcon />
           </button>
-        </NodeToolbar>
-      )}
+        </NodeToolbarTooltip>
+      </div>
+    </NodeToolbarTooltipScope>
+  );
+  return (
+    <div className="tb-live">
+      <LiveTechnique id={id} data={data} selected={selected} connectable={isConnectable} toolbar={toolbar} />
       {dialog}
     </div>
   );

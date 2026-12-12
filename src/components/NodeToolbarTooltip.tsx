@@ -20,7 +20,8 @@ export function NodeToolbarTooltip({ label, children }: {
   const [keyboard, setKeyboard] = useState(false);
   const trigger = cloneElement(children, { title: undefined });
   return <NodeToolbarTooltipScope><Tooltip.Root>
-    <Tooltip.Trigger asChild onPointerMove={() => setKeyboard(false)} onFocus={() => setKeyboard(true)}>
+    <Tooltip.Trigger asChild onPointerMove={() => setKeyboard(false)}
+      onFocus={event => setKeyboard(event.currentTarget.matches(':focus-visible'))}>
       {children.props.disabled ? <span className="node-toolbar-tooltip-trigger">{trigger}</span> : trigger}
     </Tooltip.Trigger>
     <Tooltip.Portal><Tooltip.Content side="top" sideOffset={4} collisionPadding={8} updatePositionStrategy="always"
