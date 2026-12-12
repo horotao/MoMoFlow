@@ -134,3 +134,33 @@
 .flora-effect-row .flora-add-node-description { line-height: 1.125; }
 .flora-action-description { display: block; overflow: hidden; text-overflow: ellipsis; }
 .flora-effect-row:hover .flora-action-description { overflow: visible; }
+
+.flora-technique-heading {
+  padding: 8px 12px;
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: var(--font-weight-medium);
+}
+.flora-add-node-menu .flora-technique-item { min-height: 53px; padding-right: 16px; }
+.flora-technique-cover {
+  display: grid;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--menu-option-fill);
+  border: 1px solid var(--border);
+}
+.flora-technique-cover img { width: 100%; height: 100%; object-fit: cover; }
+.flora-technique-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flora-technique-name + span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.flora-add-node-menu .flora-technique-build {
+  flex: none;
+  width: 100%;
+  height: 44px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+.flora-technique-build:is(:hover, :focus-visible) { color: var(--foreground); background: var(--menu-option-fill); }

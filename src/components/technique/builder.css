@@ -14,10 +14,9 @@
 [data-building] .canvas-task-queue {
   right: calc(var(--tb-width) + 12px);
 }
-[data-building]:has(.tb-preview) :is(.tb-trigger, .canvas-task-queue, .canvas-project-panel, .canvas-navigation) {
+[data-building]:has(.tb-preview) :is(.canvas-task-queue, .canvas-project-panel, .canvas-navigation) {
   visibility: hidden;
 }
-.tb-trigger,
 .tb-panel,
 .tb-preview,
 .tb-notice,
@@ -40,7 +39,6 @@
   margin: 0;
 }
 :is(.tb-panel, .tb-notice, .tb-dialog) button,
-.tb-trigger,
 .tb-target {
   cursor: pointer;
   display: inline-flex;
@@ -74,31 +72,6 @@
   margin-top: 4px;
   color: var(--dim);
 }
-.tb-trigger {
-  position: absolute;
-  z-index: 26;
-  right: 8px;
-  top: 8px;
-  width: 50px;
-  height: 50px;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: #191918e6;
-  backdrop-filter: blur(16px);
-}
-.tb-trigger::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 16px;
-}
-.tb-trigger svg {
-  position: relative;
-}
-.tb-trigger:hover::before,
-.tb-trigger[aria-pressed='true']::before {
-  background: rgba(251, 251, 239, 0.165);
-}
 .tb-required {
   display: inline-flex;
 }
@@ -109,9 +82,6 @@
   margin-right: -6px;
 }
 
-[data-building] .tb-trigger {
-  right: calc(var(--tb-width) + 8px);
-}
 .tb-panel {
   position: absolute;
   z-index: 100;
@@ -830,7 +800,6 @@
   color: #eeeeec;
 }
 :is(.tb-panel, .tb-dialog) :is(button:not([role='switch']), input, textarea, [role='option']),
-.tb-trigger,
 .tb-preset button {
   transition: color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
     border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.15s;
@@ -863,7 +832,7 @@
   cursor: grabbing;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.tb-panel, .tb-preview, .tb-dialog, .tb-target, .tb-trigger, .tb-notice),
+  :is(.tb-panel, .tb-preview, .tb-dialog, .tb-target, .tb-notice),
   :is(.tb-panel, .tb-preview, .tb-dialog, .tb-target) *,
   .tb-dialog::backdrop {
     animation: none !important;
@@ -989,4 +958,14 @@
 .tb-panel button,
 .tb-dialog button {
   white-space: nowrap;
+}
+
+.tb-edit-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #0b0b0a;
+}
+.tb-edit-canvas .tb-notice {
+  left: calc((100% - var(--tb-width)) / 2);
 }

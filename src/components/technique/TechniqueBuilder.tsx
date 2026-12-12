@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, ViewportPortal, useStore, type Edge } from '@xyflow/react';
-import { Check, ChevronRight, CircleDashed, Info, Minus, Plus, Joystick, X } from 'lucide-react';
+import { Check, ChevronRight, CircleDashed, Info, Minus, Plus, X } from 'lucide-react';
 import type { AppNode } from '../../nodes/types';
 import { ScrollArea } from '../ui/scroll-area';
 import { Cards } from './Cards';
-import { Demo, Hint, Intro, Modal } from './Controls';
+import { Demo, Intro, Modal } from './Controls';
 import { ListingForm } from './Listing';
 import { Preview } from './Preview';
 import { assetResources } from '../../nodes/assetResources';
 import { packageTechnique, type TechniqueData, type TechniqueSourceGraph } from '../../nodes/technique';
-import { hydrateTechniqueDraft } from '../../nodes/techniqueSource';
+import { hydrateTechniqueDraft, packagedCandidates } from '../../nodes/techniqueSource';
 import {
   candidates,
   availableInputs,
@@ -104,72 +104,28 @@ function Target({
 }
 
 export function TechniqueBuilder({
-  active,
   editing,
-  start,
-  save,
-  close,
-  nodes,
-  edges,
-}: {
-  active: boolean;
-  editing?: TechniqueSourceGraph | null;
-  start: () => void;
-  save: (data: TechniqueData, editing?: TechniqueSourceGraph | null) => void;
-  close: () => void;
-  nodes: AppNode[];
-  edges: Edge[];
-}) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const requestExit = useRef<(() => void) | null>(null);
-  const triggerLabel = active ? (editing ? '退出编辑模式' : '退出构建模式') : '构建技法';
-  return (
-    <>
-      <Hint text={triggerLabel}>
-        <button
-          ref={trigger}
-          className="tb-trigger nodrag nopan"
-          aria-label={triggerLabel}
-          aria-pressed={active}
-          onClick={active ? () => requestExit.current?.() : start}
-        >
-          <Joystick size={18} />
-        </button>
-      </Hint>
-      {active && (
-        <Builder
-          key={editing?.id ?? 'new'}
-          editing={editing ?? null}
-          save={save}
-          requestExit={requestExit}
-          nodes={nodes}
-          edges={edges}
-          close={() => {
-            close();
-            trigger.current?.focus();
-          }}
-        />
-      )}
-    </>
-  );
-}
-function Builder({
-  editing,
+  packaged = false,
   nodes,
   edges,
   save,
   close,
-  requestExit,
 }: {
   editing: TechniqueSourceGraph | null;
-  requestExit: { current: (() => void) | null };
+  packaged?: boolean;
   nodes: AppNode[];
   edges: Edge[];
   save: (data: TechniqueData, editing?: TechniqueSourceGraph | null) => void;
   close: () => void;
 }) {
-  const graph = useMemo(() => candidates(nodes, edges), [nodes, edges]);
-  const [initialDraft] = useState(() => (editing ? hydrateTechniqueDraft(editing, graph) : null));
+  const graph = useMemo(() => {
+    const live = candidates(nodes, edges);
+    return packaged && editing ? packagedCandidates(editing, live) : live;
+  }, [nodes, edges, editing, packaged]);
+  const [initialDraft] = useState(() => {
+    if (!editing) return null;
+    return packaged ? editing : hydrateTechniqueDraft(editing, graph);
+  });
   const [inputs, setInputs] = useState<Slot[]>(() => initialDraft?.inputs ?? []),
     [outputs, setOutputs] = useState<Slot[]>(() => initialDraft?.outputs ?? []);
 
@@ -201,12 +157,6 @@ function Builder({
     return () => clearTimeout(timer);
   }, [notice]);
   const exit = () => (inputs.length || outputs.length || data.name || data.description ? setModal('discard') : close());
-  useLayoutEffect(() => {
-    requestExit.current = exit;
-    return () => {
-      requestExit.current = null;
-    };
-  });
   useLayoutEffect(() => {
     if (step !== 1) return;
     const canvas = panel.current!.closest('.react-flow')!;

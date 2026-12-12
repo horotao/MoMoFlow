@@ -42,6 +42,20 @@ export function pruneTechniqueSources(
   return kept;
 }
 
+// A packaged technique owns its slots, including those shipped without example
+// media. Keep them selectable even when the live builder would require a result.
+export function packagedCandidates(source: TechniqueSourceGraph, graph: ReturnType<typeof candidates>) {
+  const includeSaved = (live: Slot[], saved: Slot[]) => [
+    ...saved,
+    ...live.filter((slot) => !saved.some((item) => item.id === slot.id)),
+  ];
+  return {
+    ...graph,
+    inputs: includeSaved(graph.inputs, source.inputs),
+    outputs: includeSaved(graph.outputs, source.outputs),
+  };
+}
+
 export function hydrateTechniqueDraft(
   source: TechniqueSourceGraph,
   graph: ReturnType<typeof candidates>
@@ -101,7 +115,7 @@ export function applyTechniqueUpdate(
 ): { nodes: AppNode[]; edges: Edge[]; updatedIds: string[] } {
   const updatedIds: string[] = [];
   const nextNodes = nodes.map((node) => {
-    if (!isTechnique(node) || node.data.techniqueId !== techniqueId) return node;
+    if (!isTechnique(node) || (node.data.techniqueId ?? node.id) !== techniqueId) return node;
     updatedIds.push(node.id);
     const cloned = structuredClone(nextData);
     return {

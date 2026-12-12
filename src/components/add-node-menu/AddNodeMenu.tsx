@@ -1,10 +1,11 @@
 import { isActionType, isTextActionType } from '../../nodes/types';
-import { Combine, Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
+import { Joystick, Combine, Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ToolIcon, ToolTile, type Tool } from './ToolTile';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
 import { ScrollArea } from '../ui/scroll-area';
+import { TechniqueList, type TechniqueMenu } from './TechniqueList';
 import './add-node-menu.css';
 
 export interface AddNodeRequest { type: AddNodeType; quantity: number }
@@ -12,6 +13,7 @@ export interface AddNodeMenuProps {
   /** Viewport coordinates, unaffected by canvas zoom. Mount only while open. */
   position: { x: number; y: number };
   onSelect: (request: AddNodeRequest) => void;
+  techniques?: TechniqueMenu;
   canvasActions?: {
     import: () => void;
     paste?: {
@@ -82,19 +84,24 @@ function scrollDescription(row: HTMLElement) {
   ], { duration, iterations: Infinity });
 }
 
-export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuantity = true, allowedTypes, canvasActions }: AddNodeMenuProps) {
+export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuantity = true, allowedTypes, canvasActions, techniques }: AddNodeMenuProps) {
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [counts, setCounts] = useState<Partial<Record<AddNodeType, string>>>({});
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [inActions, setInActions] = useState(false);
+  const [page, setPage] = useState<'nodes' | 'actions' | 'techniques'>(techniques?.initial ? 'techniques' : 'nodes');
+  const inActions = page === 'actions';
+  const inTechniques = page === 'techniques';
+  const searchLabel = inTechniques ? '搜索技法' : inActions ? '搜索动作' : '搜索节点、操作和工具';
   const [height, setHeight] = useState(0);
   const quantityTarget = useRef<AddNodeType | null>(null);
   const term = query.trim().toLowerCase();
-  const actions = canvasEntries.filter(entry => !inActions && canvasActions?.[entry.type]
+  const showTechniques = techniques && page === 'nodes' && '技法 technique 可直接运行的创意工作流'.includes(term);
+  const actions = canvasEntries.filter(entry => page === 'nodes' && canvasActions?.[entry.type]
     && (entry.type + entry.label + entry.description).toLowerCase().includes(term));
   const filtered = addNodeEntries.filter(entry => {
+    if (inTechniques) return false;
     if (allowedTypes && !allowedTypes.includes(entry.type)) return false;
     const effect = isActionType(entry.type);
     if (inActions && !effect) return false;
@@ -116,8 +123,9 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
   if (utilityNodes.some(entry => entry.type === 'router')) tiles.push('router');
   const hasUtilityGroup = tiles.length > 0;
   const width = Math.min(352, Math.max(0, viewport.width - 16));
-  const actionDivider = topNodes.length > 0 && hasActionGroup;
-  const utilityDivider = (topNodes.length > 0 || hasActionGroup) && hasUtilityGroup;
+  const hasTopGroup = topNodes.length > 0 || showTechniques;
+  const actionDivider = hasTopGroup && hasActionGroup;
+  const utilityDivider = (hasTopGroup || hasActionGroup) && hasUtilityGroup;
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const left = Math.max(8, Math.min(position.x, viewport.width - width - 8));
   const top = Math.max(8, Math.min(position.y, viewport.height - height - 8));
@@ -130,7 +138,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     observer.observe(menu);
     return () => observer.disconnect();
   }, []);
-  useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, [inActions]);
+  useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, [page]);
   useLayoutEffect(() => {
     const type = quantityTarget.current;
     if (!type) return;
@@ -140,7 +148,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     const input = row?.querySelector<HTMLInputElement>('[role=spinbutton]');
     input?.focus();
     input?.select();
-  }, [query, inActions]);
+  }, [query, page]);
   useEffect(() => {
     function resize() {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -176,9 +184,9 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     setQuery(value);
     panel.current?.querySelector('.flora-add-node-list')?.scrollTo(0, 0);
   }
-  function switchPage(next: boolean) {
+  function switchPage(next: typeof page) {
     changeQuery('');
-    setInActions(next);
+    setPage(next);
   }
   // Reuse the full search row for quantity editing without crowding the compact tools.
   function editQuantity(type: AddNodeType) {
@@ -242,6 +250,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     style={{ left, top, width, maxHeight: Math.max(0, viewport.height - 16) }}
     onPointerDown={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} onWheel={event => event.stopPropagation()}
     onPaste={event => {
+      if (inTechniques) return;
       if (event.target instanceof HTMLInputElement && event.target !== search.current) return;
       if (canvasActions?.paste?.fromData(event.clipboardData)) {
         event.preventDefault();
@@ -252,13 +261,23 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
     onKeyDown={event => {
       event.stopPropagation();
       if (event.nativeEvent.isComposing) return;
+      if (inTechniques && (event.key === 'Escape' || (event.key === 'ArrowLeft' && !query))) {
+        event.preventDefault(); switchPage('nodes'); return;
+      }
       if (event.key === 'Escape') { event.preventDefault(); onClose(true); return; }
       const input = event.target instanceof HTMLInputElement ? event.target : null;
       if (input?.getAttribute('role') === 'spinbutton') return;
-      if (!input && canvasActions?.paste && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v') {
+      if (!inTechniques && !input && canvasActions?.paste && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v') {
         event.preventDefault(); selectAction('paste'); return;
       }
       if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (showTechniques && event.shiftKey && event.key.toLowerCase() === 't' && !query) {
+          event.preventDefault(); switchPage('techniques'); return;
+        }
+        if (inTechniques && !query && /^[1-9]$/.test(event.key)) {
+          const item = panel.current?.querySelector<HTMLButtonElement>('.flora-technique-item[aria-keyshortcuts="' + event.key + '"]');
+          if (item) { event.preventDefault(); item.click(); return; }
+        }
         if ((!input || input === search.current && !query) && event.key.toLowerCase() === 'u' && actions.some(entry => entry.type === 'import')) {
           event.preventDefault(); selectAction('import'); return;
         }
@@ -266,7 +285,8 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         if (shortcut) { event.preventDefault(); select(shortcut.type); return; }
       }
       if (event.key === 'ArrowRight' && event.target instanceof HTMLElement && event.target.matches('.flora-add-node-item')) {
-        if (event.target.dataset.tool === 'actions') { event.preventDefault(); switchPage(true); return; }
+        if (event.target.dataset.tool === 'techniques') { event.preventDefault(); switchPage('techniques'); return; }
+        if (event.target.dataset.tool === 'actions') { event.preventDefault(); switchPage('actions'); return; }
         const compact = event.target.closest<HTMLElement>('.flora-tool-tile, .flora-effect-compact');
         if (allowQuantity && compact?.dataset.type) {
           event.preventDefault();
@@ -286,22 +306,31 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
       items[next].focus({ preventScroll: true });
       items[next].scrollIntoView({ block: 'nearest' });
     }}>
-    <div className={`flora-add-node-search${inActions ? ' flora-action-search' : ''}`}>
-      {inActions ? <>
-        <button type="button" className="flora-action-back" aria-label="返回节点菜单" onClick={() => switchPage(false)}><ChevronLeft size={16} /></button>
+    <div className={`flora-add-node-search${page !== 'nodes' ? ' flora-action-search' : ''}`}>
+      {page !== 'nodes' ? <>
+        <button type="button" className="flora-action-back" aria-label="返回节点菜单" onClick={() => switchPage('nodes')}><ChevronLeft size={16} /></button>
         <span className="flora-action-separator" /><Search size={14} aria-hidden="true" />
       </> : <Icon name="search" />}
-      <input ref={search} aria-label={inActions ? '搜索动作' : '搜索节点、操作和工具'} placeholder={inActions ? '搜索动作' : '添加节点、操作和工具'} value={query} onChange={event => changeQuery(event.target.value)}
+      <input ref={search} aria-label={searchLabel} placeholder={page === 'nodes' ? '添加节点、操作和工具' : searchLabel} value={query} onChange={event => changeQuery(event.target.value)}
         onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          panel.current?.querySelector<HTMLButtonElement>('.flora-add-node-item')?.click();
+          panel.current?.querySelector<HTMLButtonElement>(inTechniques ? '.flora-technique-item' : '.flora-add-node-item')?.click();
         }} />
       <button type="button" aria-label="清空搜索" className="flora-add-node-clear" style={{ visibility: query ? 'visible' : 'hidden' }} onClick={() => { changeQuery(''); search.current?.focus(); }}><Icon name="close" /></button>
     </div>
-    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': inActions ? '动作' : '节点和操作' }}>
-      {topNodes.length > 0 && <div role="group" className="flora-add-node-group">
+    <ScrollArea className="flora-add-node-list-area" viewportClassName="flora-add-node-list fluid-scroll-fade" viewportProps={{ role: 'menu', 'aria-label': inTechniques ? '技法' : inActions ? '动作' : '节点和操作' }}>
+      {inTechniques && techniques && <TechniqueList menu={techniques} term={term} close={() => onClose(true)} />}
+      {hasTopGroup && <div role="group" className="flora-add-node-group">
         {topNodes.map(renderNodeRow)}
+        {showTechniques && <button type="button" role="menuitem" data-tool="techniques" aria-keyshortcuts="Shift+T"
+          className="flora-add-node-item flora-add-node-action" onClick={() => switchPage('techniques')}>
+          <span className="flora-add-node-badge"><Joystick size={14} aria-hidden="true" /></span>
+          <span className="flora-add-node-copy"><span className="flora-add-node-title">技法</span>
+            <span className="flora-add-node-description">可直接运行的创意工作流</span>
+          </span>
+          <kbd className="flora-add-node-shortcut" aria-hidden="true">⇧T</kbd>
+        </button>}
       </div>}
       {actionDivider && <div role="separator" className="flora-add-node-divider" />}
       {hasActionGroup && <div role="group" aria-label="画布操作" className="flora-add-node-group">
@@ -314,9 +343,11 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         {showTiles ? tiles.map(tool => <ToolTile key={tool} tool={tool}
           count={tool === 'actions' ? 1 : normalizeQuantity(counts[tool] ?? '1')}
           onEditQuantity={allowQuantity && tool !== 'actions' ? () => editQuantity(tool) : undefined}
-          onSelect={() => tool === 'actions' ? switchPage(true) : select(tool)} />) : utilityNodes.map(renderNodeRow)}
+          onSelect={() => tool === 'actions' ? switchPage('actions') : select(tool)} />) : utilityNodes.map(renderNodeRow)}
       </div>}
-      {!topNodes.length && !hasActionGroup && !hasUtilityGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : inActions ? '未找到匹配的动作' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
+      {!inTechniques && !hasTopGroup && !hasActionGroup && !hasUtilityGroup && <div className="flora-add-node-empty" role="status">{allowedTypes?.length === 0 ? '没有能同时接入所有所选节点的类型' : inActions ? '未找到匹配的动作' : canvasActions ? '未找到匹配的节点或操作' : '未找到匹配的节点'}</div>}
     </ScrollArea>
+    {inTechniques && techniques && <button type="button" className="flora-add-node-item flora-technique-build"
+      onClick={() => { onClose(false); techniques.build(); }}>进入构建技法</button>}
   </div>, document.body);
 }

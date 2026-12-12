@@ -109,12 +109,13 @@
   --canvas-inspector-top: calc(var(--canvas-right-panels-top) + 16px);
 }
 .tb-details {
+  --tb-view-height: calc(100dvh - var(--canvas-inspector-top, 106px) - 80px);
   position: absolute;
   z-index: 12;
   top: var(--canvas-inspector-top, 106px);
   right: 8px;
   width: min(320px, calc(100% - 88px));
-  max-height: calc(100dvh - var(--canvas-inspector-top, 106px) - 80px);
+  max-height: var(--tb-view-height);
   display: flex;
   flex-direction: column;
   color: var(--foreground);
@@ -129,22 +130,42 @@
 }
 .tb-details-scroll-view {
   --scroll-fade-size: 24px;
-  max-height: calc(100dvh - var(--canvas-inspector-top, 106px) - 80px);
+  max-height: var(--tb-view-height);
 }
 .tb-details-stack {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-/* Standalone information card (toggled via the info icon, distinct from collapsible option panels). */
-.tb-details .tb-info-card {
+.tb-details :is(.tb-info-card, .tb-fold-card) {
   flex: none;
   width: 100%;
   overflow: hidden;
   background: var(--surface-overlay);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  backdrop-filter: blur(var(--blur-md));
+  -webkit-backdrop-filter: blur(var(--blur-lg));
+  backdrop-filter: blur(var(--blur-lg));
+}
+/* A mask on the scroll container blocks the cards' backdrop. Keep the fade
+   aligned to the viewport as each rounded card moves through it. */
+@keyframes tb-card-fade-position {
+  from { mask-position: 0 calc(0px - var(--tb-view-height)); }
+  to { mask-position: 0 calc(100% + var(--tb-view-height)); }
+}
+@supports (animation-timeline: view()) {
+  .tb-details-stack > section {
+    mask-image: linear-gradient(to bottom,
+      rgb(0 0 0 / var(--fluid-scroll-start)),
+      #000 var(--scroll-fade-size),
+      #000 calc(100% - var(--scroll-fade-size)),
+      rgb(0 0 0 / var(--fluid-scroll-end)));
+    mask-size: 100% var(--tb-view-height);
+    mask-repeat: no-repeat;
+    animation: fluid-scroll-reveal-start both linear, fluid-scroll-reveal-end both linear, tb-card-fade-position both linear;
+    animation-timeline: scroll(), scroll(), view();
+    animation-range: 0px var(--scroll-fade-size), calc(100% - var(--scroll-fade-size)) 100%, cover;
+  }
 }
 .tb-info-header {
   display: flex;
@@ -224,15 +245,14 @@
 .tb-details .tb-fold-card {
   position: relative;
   inset: auto;
-  flex: none;
-  width: 100%;
   max-height: none;
   padding: 0;
-  overflow: hidden;
-  background: var(--surface-overlay);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  backdrop-filter: blur(var(--blur-md));
+}
+/* The whole sidebar scrolls together. An inner scroll viewport with
+   overscroll containment would trap the wheel even when it has no overflow. */
+.tb-details .tb-fold-card .inspector-card-scroll {
+  overflow: visible;
+  overscroll-behavior: auto;
 }
 .tb-details .tb-fold-card .generation-options-heading > svg {
   flex: none;
@@ -365,13 +385,51 @@
   padding: 0;
   min-width: 0;
 }
-.tb-runtime-settings + .tb-runtime-settings {
+.tb-individual-settings {
   margin-top: 4px;
-  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.tb-individual-settings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  color: var(--muted-foreground);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+.tb-individual-settings summary::-webkit-details-marker {
+  display: none;
+}
+.tb-individual-settings summary:hover,
+.tb-individual-settings[open] summary {
+  color: var(--foreground);
+}
+.tb-individual-settings summary:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -2px;
+}
+.tb-individual-settings[open] summary svg {
+  transform: rotate(90deg);
+}
+.tb-runtime-settings h4 {
+  margin: 8px 0;
+  color: var(--foreground);
+  font-size: var(--type-caption-size);
+  font-weight: var(--font-weight-medium);
+}
+.tb-runtime-settings small {
+  color: var(--foreground-subtle);
+  font-size: var(--type-caption-size);
+}
+.tb-runtime-settings + .tb-runtime-settings {
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .tb-settings-card .generation-option-row {
-  min-height: var(--control-xl);
+  min-height: 52px;
 }
 .tb-settings-card .generation-option-value {
   background: transparent;
@@ -382,27 +440,27 @@
   outline-offset: -2px;
 }
 .tb-setting-range {
-  padding: 8px 0;
+  padding: 12px 0;
 }
 .tb-details .tb-presets-card .generation-options-content {
-  padding: 12px;
+  padding: 12px 10px;
 }
 .tb-examples {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
   padding: 0;
 }
 .tb-example-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 .tb-example-group-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
   font-weight: var(--font-weight-medium);
@@ -414,7 +472,7 @@
 .tb-example-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 11px;
 }
 .tb-example-row {
   padding: 0;
@@ -422,20 +480,21 @@
 .tb-details .tb-example-trigger {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: calc(100% + 8px);
   margin-inline: -4px;
-  padding: 4px;
+  padding: 4px 8px 4px 4px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--foreground);
+  color: var(--muted-foreground);
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 .tb-details .tb-example-trigger[aria-expanded='true'] {
   background: var(--accent);
+  color: var(--foreground);
 }
 .tb-example-thumb {
   display: flex;
@@ -464,7 +523,7 @@
 .tb-example-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
   min-width: 0;
   flex: 1;
 }
@@ -473,18 +532,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
+  line-height: 1;
   font-weight: var(--font-weight-medium);
-  color: var(--foreground);
+  color: inherit;
 }
 .tb-example-kind {
-  display: block;
+  height: 0;
+  opacity: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--type-micro-size);
-  line-height: 14px;
+  line-height: var(--type-caption-size);
   color: var(--foreground-subtle);
+}
+.tb-example-trigger[aria-expanded='true'] .tb-example-kind {
+  height: var(--type-caption-size);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tb-example-name {
+    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tb-example-kind {
+    transition: height 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .tb-details .tb-info-toggle:hover,
@@ -507,11 +579,8 @@
 }
 @media (max-height: 600px) {
   .tb-details {
+    --tb-view-height: calc(100dvh - 148px);
     top: 72px;
-    max-height: calc(100dvh - 148px);
-  }
-  .tb-details-scroll-view {
-    max-height: calc(100dvh - 148px);
   }
 }
 .tb-tools button:disabled {

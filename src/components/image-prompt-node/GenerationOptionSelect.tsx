@@ -5,8 +5,8 @@ import { ImagePromptIcon } from './ImagePromptIcon';
 import { OverlayScrollbars } from '../ui/scroll-area';
 import { swallowOutsidePointerGesture } from './swallowOutsidePointerGesture';
 
-export function GenerationOptionSelect({ label, value, choices, labels, disabled, disabledChoices, onChange }: {
-  label: string; value: string; choices: readonly string[]; labels?: readonly string[];
+export function GenerationOptionSelect({ label, value, choices, labels, placeholder, disabled, disabledChoices, onChange }: {
+  label: string; value: string; choices: readonly string[]; labels?: readonly string[]; placeholder?: string;
   disabled?: boolean; disabledChoices?: readonly string[]; onChange: (value: string) => void;
 }) {
   const surface = useToolbarSurface();
@@ -14,14 +14,14 @@ export function GenerationOptionSelect({ label, value, choices, labels, disabled
   const [keyboard, setKeyboard] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const options = choices.includes(value) ? choices : [value, ...choices];
+  const options = (placeholder && !value) || choices.includes(value) ? choices : [value, ...choices];
   const text = (option: string) => labels?.[choices.indexOf(option)] ?? option;
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 
   return <Select.Root value={value} onValueChange={onChange} open={open && !disabled} onOpenChange={setOpen} disabled={disabled}>
     <Select.Trigger className="generation-option-value" aria-label={label}
       onPointerDownCapture={() => setKeyboard(false)} onKeyDownCapture={() => setKeyboard(true)}>
-      <Select.Value>{text(value)}</Select.Value><Select.Icon className="generation-option-chevron"><ImagePromptIcon name="chevron" /></Select.Icon>
+      <Select.Value placeholder={placeholder}>{text(value)}</Select.Value><Select.Icon className="generation-option-chevron"><ImagePromptIcon name="chevron" /></Select.Icon>
     </Select.Trigger>
     <Select.Portal>
       <Select.Content data-toolbar-surface={surface} ref={contentRef} className="generation-option-menu nodrag nopan nowheel" aria-label={label}

@@ -118,13 +118,20 @@ export function TechniqueNode({ data, id, selected, isConnectable }: NodeProps<C
   );
 }
 
-export function TechniqueDetails({ id, data }: { id: string; data: CanvasTechnique['data'] }) {
+export function TechniqueDetails({
+  id,
+  data,
+  onEdit,
+}: {
+  id: string;
+  data: CanvasTechnique['data'];
+  onEdit?: (id: string, data: CanvasTechnique['data']) => void;
+}) {
   const { dialog, openGraph, detach, disabled: busy } = useActions(id, data);
   const [infoExpanded, setInfoExpanded] = useState(true);
   const infoBodyId = useId();
   const summary = useMemo(() => techniqueSummary(data), [data]);
   const cover = data.outputs.find((o) => o.id === data.coverOutput) ?? data.outputs[0];
-  const enabledOutputs = data.outputs.filter((s) => s.enabled.length > 0);
   const modelText =
     summary.models.length > 1 ? `${summary.models[0]} +${summary.models.length - 1}` : summary.models[0];
   const presetGroups = [
@@ -143,7 +150,7 @@ export function TechniqueDetails({ id, data }: { id: string; data: CanvasTechniq
         if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') event.stopPropagation();
       }}
     >
-      <ScrollArea className="tb-details-scroll" viewportClassName="tb-details-scroll-view fluid-scroll-fade">
+      <ScrollArea className="tb-details-scroll" viewportClassName="tb-details-scroll-view">
         <div className="tb-details-stack">
           <section className="tb-info-card" aria-label="技法信息">
             <header className="tb-info-header">
@@ -198,9 +205,10 @@ export function TechniqueDetails({ id, data }: { id: string; data: CanvasTechniq
               <button
                 type="button"
                 className="tb-info-action"
-                disabled
-                aria-label="编辑技法（预留）"
-                title="编辑技法（预留）"
+                disabled={busy || !onEdit}
+                aria-label="编辑技法"
+                title="编辑技法"
+                onClick={() => onEdit?.(id, data)}
               >
                 <Pencil size={15} />
               </button>
@@ -242,19 +250,7 @@ export function TechniqueDetails({ id, data }: { id: string; data: CanvasTechniq
               </button>
             </footer>
           </section>
-          {enabledOutputs.length > 0 && (
-            <GenerationOptionsPanel label="输出设置" className="tb-settings-card tb-fold-card">
-              {enabledOutputs.map((slot) => (
-                <TechniqueSettings
-                  key={slot.id}
-                  id={id}
-                  node={data.graph.nodes.find((n) => n.id === slot.id)}
-                  slot={slot}
-                  disabled={busy || !!data.locked}
-                />
-              ))}
-            </GenerationOptionsPanel>
-          )}
+          <TechniqueSettings id={id} data={data} disabled={busy} />
           <GenerationOptionsPanel
             label="示例预设"
             className="tb-fold-card tb-presets-card"

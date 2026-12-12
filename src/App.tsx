@@ -26,6 +26,9 @@ import { restoreSunburstData } from './nodes/sunburstClipboard';
 import { CanvasNavigation, canvasMinZoom, canvasMaxZoom, type ZoomTarget } from './components/CanvasNavigation';
 import { CanvasViewportRecovery } from './components/CanvasViewportRecovery';
 import { TechniqueDetails } from './components/technique/TechniqueNode';
+import { useTechniqueLibrary } from './components/technique/useTechniqueLibrary';
+import { insertTechnique } from './components/technique/techniqueLibrary';
+import { TechniqueEditCanvas } from './components/technique/TechniqueEditCanvas';
 import { TechniqueBuilder } from './components/technique/TechniqueBuilder';
 import { TechniqueSourceOverlay } from './components/technique/TechniqueSourceOverlay';
 import { CanvasSidebar, type CanvasTool } from './components/CanvasSidebar';
@@ -102,7 +105,7 @@ import { ProjectsPage } from './components/projects/ProjectsPage';
 const defaultEdgeOptions = { type: 'default' };
 const canvasDeleteKeys = ['Backspace', 'Delete'];
 const panButtons = { select: [1, 2], hand: [0, 1, 2] };
-type PendingNodeMenu = PendingConnection | SelectionConnectionMenu | (Pick<PendingConnection, 'screen' | 'position'> & { origin: 'pane' | 'dock'; keyboard?: boolean });
+type PendingNodeMenu = PendingConnection | SelectionConnectionMenu | (Pick<PendingConnection, 'screen' | 'position'> & { origin: 'pane' | 'dock'; keyboard?: boolean; techniques?: boolean });
 
 type ProjectSession = Omit<CanvasProjectActions, 'create' | 'duplicate' | 'goHome'> & {
   create: (workflow: Workflow) => Promise<void>;
@@ -119,7 +122,7 @@ export function Flow(props: FlowProps) {
 
 function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const [imageInspector, setImageInspector] = useState<HTMLElement | null>(null);
-  const [techniqueBuilder, setTechniqueBuilder] = useState<{ editing: TechniqueSourceGraph | null } | null>(null);
+  const [techniqueBuilder, setTechniqueBuilder] = useState<{ editing: TechniqueSourceGraph | null; packaged?: TechniqueData['graph'] } | null>(null);
   const building = techniqueBuilder !== null;
   const [techniqueSources, setTechniqueSources] = useState<TechniqueSourceGraph[]>(() => saved?.techniqueSources ?? []);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
@@ -136,6 +139,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const graph = migrateLegacyImageGraph(saved?.nodes ?? initialNodes, saved?.edges ?? initialEdges);
     return { ...graph, nodes: academy.restore(graph.nodes) };
   });
+  const { items: techniques, save: rememberTechnique } = useTechniqueLibrary(initialGraph.nodes);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialGraph.edges);
   const [activeColorTags, setActiveColorTags] = useState<ColorTag[]>([]);
@@ -213,9 +217,10 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   useEffect(() => {
     // The pointer scopes these shortcuts even when a canvas control still has focus.
     const addNodeShortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      const entry = addNodeEntries.find(item => item.key === event.key.toUpperCase());
-      if (!entry) return;
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+      const techniqueShortcut = event.shiftKey && event.key.toLowerCase() === 't' && !academy.session;
+      const entry = !event.shiftKey && addNodeEntries.find(item => item.key === event.key.toUpperCase());
+      if (!entry && !techniqueShortcut) return;
 
       const canvas = canvasRef.current;
       const pointer = canvasPointer.current;
@@ -230,6 +235,11 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         || state.nodes.some(node => node.dragging || node.resizing)) return;
 
       const position = screenToFlowPosition(pointer);
+      if (!entry) {
+        event.preventDefault();
+        openNodeMenu({ origin: 'pane', screen: pointer, position, techniques: true });
+        return;
+      }
       const node = createLibraryNode(entry.type, position);
       if (!node) return;
       // The factory stores a top-center anchor. Match the actual preset width.
@@ -240,7 +250,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     };
     window.addEventListener('keydown', addNodeShortcut, true);
     return () => window.removeEventListener('keydown', addNodeShortcut, true);
-  }, [building, apiSettingsOpen, canvasStore, pendingNodeMenu, screenToFlowPosition, setNodes]);
+  }, [building, academy.session, apiSettingsOpen, canvasStore, pendingNodeMenu, screenToFlowPosition, openNodeMenu, setNodes]);
   const gridOrigin = useRef(canvasGridOrigin);
   const gridDragAnchor = useRef<GridDragAnchor | null>(null);
   const duplicateDrag = useRef<{ ids: Map<string, string>; active: boolean } | null>(null);
@@ -616,6 +626,17 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     setTechniqueBuilder({ editing });
   }, [dismissNodeMenu, setNodes, setEdges]);
 
+  const editTechniqueNode = (id: string, data: TechniqueData) => {
+    dismissNodeMenu();
+    setActionMenu(null);
+    const techniqueId = data.techniqueId ?? id;
+    const source = techniqueSources.find(item => item.techniqueId === techniqueId);
+    setTechniqueBuilder({
+      editing: createTechniqueSourceGraph(source?.id ?? id, techniqueId, data),
+      packaged: data.graph,
+    });
+  };
+
   const saveTechnique = useCallback((data: TechniqueData, editing?: TechniqueSourceGraph | null) => {
     const placeNewTechnique = (nextData: TechniqueData) => {
       const bounds = [...canvasStore.getState().nodeLookup.values()].map(node => ({
@@ -634,6 +655,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
 
     if (editing) {
       const nextData: TechniqueData = { ...data, techniqueId: editing.techniqueId };
+      rememberTechnique(nextData);
       const updatedSource = createTechniqueSourceGraph(editing.id, editing.techniqueId, nextData);
       const updated = applyTechniqueUpdate(getNodes(), getEdges(), editing.techniqueId, nextData);
       if (updated.updatedIds.length) {
@@ -648,10 +670,11 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
 
     const techniqueId = crypto.randomUUID();
     const nextData: TechniqueData = { ...data, techniqueId };
+    rememberTechnique(nextData);
     const source = createTechniqueSourceGraph(crypto.randomUUID(), techniqueId, nextData);
     placeNewTechnique(nextData);
     setTechniqueSources(current => [...current, source]);
-  }, [canvasStore, getEdges, getNodes, getZoom, setCenter, setEdges, setNodes]);
+  }, [canvasStore, getEdges, getNodes, getZoom, rememberTechnique, setCenter, setEdges, setNodes]);
 
   const unlinkTechniqueSource = useCallback((source: TechniqueSourceGraph) => {
     setTechniqueSources(current => current.filter(item => item.id !== source.id));
@@ -665,6 +688,17 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     setNodes(result.nodes); setEdges(result.edges);
     return true;
   }, [getNodes, getEdges, setNodes, setEdges]);
+
+  const packaged = techniqueBuilder?.packaged;
+  const builder = !academy.session && techniqueBuilder && <TechniqueBuilder
+    key={techniqueBuilder.editing?.id ?? 'new'}
+    save={saveTechnique}
+    editing={techniqueBuilder.editing}
+    packaged={Boolean(packaged)}
+    nodes={packaged?.nodes ?? nodes}
+    edges={packaged?.edges ?? edges}
+    close={() => { setTechniqueBuilder(null); canvasRef.current?.focus({ preventScroll: true }); }}
+  />;
 
   return (
     <><CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><LessonPlayback session={academy.session}><ReactFlow
@@ -788,7 +822,10 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       fitView={!saved && initialGraph.nodes.length > 0}
     >
       <CanvasBackground onGridOriginChange={updateGridOrigin} />
-      {!building && selectedNodes.length === 1 && isTechnique(selectedNodes[0]) && <TechniqueDetails id={selectedNodes[0].id} key={'technique-details-' + selectedNodes[0].id} data={selectedNodes[0].data} />}
+      {!building && selectedNodes.length === 1 && isTechnique(selectedNodes[0]) && <TechniqueDetails
+        id={selectedNodes[0].id} key={'technique-details-' + selectedNodes[0].id} data={selectedNodes[0].data}
+        onEdit={academy.session ? undefined : editTechniqueNode}
+      />}
       {!academy.session && <TechniqueSourceOverlay
         sources={techniqueSources}
         building={building}
@@ -796,15 +833,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
         onUpdate={source => openTechniqueBuilder(source)}
         onUnlink={unlinkTechniqueSource}
       />}
-      {!academy.session && <TechniqueBuilder
-        save={saveTechnique}
-        active={building}
-        editing={techniqueBuilder?.editing ?? null}
-        nodes={nodes}
-        edges={edges}
-        start={() => openTechniqueBuilder(null)}
-        close={() => setTechniqueBuilder(null)}
-      />}
+      {!packaged && builder}
       {!selectionMenu && <CanvasSelectionOutline />}
       <CanvasSelectionToolbar enabled={tool === 'select'} nodes={nodes} output={{ menu: selectionMenu, onOpen: openNodeMenu }}
         onAlign={action => setNodes(current => alignSelectedNodes(current, action))}
@@ -844,6 +873,17 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       {pendingNodeMenu && <AddNodeMenu key={menuGeneration} position={pendingNodeMenu.screen}
         allowedTypes={selectionMenu ? selectionConnectionChoices(nodes, selectionMenu.sourceIds, edges).map(choice => choice.itemId)
           : 'nodeId' in pendingNodeMenu ? connectionChoices(pendingNodeMenu, nodes, edges).map(choice => choice.itemId) : undefined}
+        techniques={canvasMenu && !academy.session && !building ? {
+          items: techniques,
+          initial: canvasMenu.techniques,
+          build: () => openTechniqueBuilder(),
+          insert: template => {
+            const node = insertTechnique(template, canvasMenu.position, dockMenu ? getZoom() : undefined);
+            setNodes(current => [...current.map(n => n.selected ? { ...n, selected: false } : n), node]);
+            setEdges(current => current.map(e => e.selected ? { ...e, selected: false } : e));
+            rememberTechnique(template.data);
+          },
+        } : undefined}
         canvasActions={canvasMenu ? {
           import: () => { importPosition.current = canvasMenu.position; importPicker.current?.click(); },
           paste: canvasMenu.origin === 'pane' ? {
@@ -885,7 +925,9 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       <CanvasViewportRecovery pendingZoom={pendingZoom} />
       <CanvasNavigation pendingZoom={pendingZoom} academy={academy.button} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
-    </ReactFlow></LessonPlayback></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>{academy.content}</>
+    </ReactFlow>
+    {packaged && <TechniqueEditCanvas graph={packaged} canvas={canvasRef}>{builder}</TechniqueEditCanvas>}
+    </LessonPlayback></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>{academy.content}</>
   );
 }
 

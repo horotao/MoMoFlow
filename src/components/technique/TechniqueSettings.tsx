@@ -1,220 +1,74 @@
 import { useReactFlow } from '@xyflow/react';
-import { isCanvasImageNode, isCanvasTextNode, isCanvasVideo, type AppNode } from '../../nodes/types';
-import { isTechnique } from '../../nodes/technique';
-import {
-  changeComposerSettings,
-  composerAspectRatio,
-  composerAspectRatios,
-  composerModelId,
-  composerSettings,
-} from '../../nodes/imageComposerSettings';
-import { imageQualityLabels, imageQualities } from '../../nodes/sunburst';
-import { nanoBanana3Choices } from '../../nodes/nanoBanana';
-import { midjourneyRanges, midjourneySettings } from '../../nodes/midjourney';
-import { videoCapabilities, videoModelId } from '../../nodes/apimartVideo';
+import { ChevronRight } from 'lucide-react';
+import type { AppNode } from '../../nodes/types';
+import { isTechnique, type TechniqueData } from '../../nodes/technique';
 import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
 import { GenerationOptionSelect } from '../image-prompt-node/GenerationOptionSelect';
-import type { Slot } from './model';
+import { GenerationOptionsPanel } from '../image-prompt-node/GenerationOptionsPanel';
+import { changeOutputSetting, outputSettings, type OutputRow } from './outputSettings';
 
-const thinkingLevelLabels: Record<string, string> = {
-  minimal: '最低',
-  medium: '中等',
-  high: '高',
-};
+export function TechniqueSettings({ id, data, disabled }: { id: string; data: TechniqueData; disabled: boolean }) {
+  const { updateNodeData } = useReactFlow<AppNode>();
+  const { groups, shared } = outputSettings(data);
+  if (!groups.length) return null;
 
-const reasoningEffortLabels: Record<string, string> = {
-  low: '低',
-  medium: '中',
-  high: '高',
-  xhigh: '超高',
-  max: '最高',
-};
-
-const backgroundLabels: Record<string, string> = {
-  auto: '自动',
-  transparent: '透明',
-  opaque: '不透明',
-};
-
-const booleanLabels: Record<string, string> = {
-  true: '开启',
-  false: '关闭',
-};
-
-function renderSettingRow(node: AppNode, label: string, disabled: boolean, patch: (data: object) => void) {
-  function selectRow(
-    value: string,
-    choices: readonly string[],
-    onChange: (next: string) => void,
-    labels?: readonly string[]
-  ) {
+  function renderRow(row: OutputRow) {
+    const { label, scope, range, choices, labels, value } = row;
+    const key = label + '/' + scope;
+    const change = (next: string) => {
+      if (disabled) return;
+      updateNodeData(id, (current) => {
+        if (!isTechnique(current) || current.data.locked) return {};
+        return { graph: changeOutputSetting(current.data, row, next) };
+      });
+    };
+    if (range) {
+      return (
+        <div className="generation-ranges tb-setting-range" key={key}>
+          <NumberControl
+            field={scope ? { ...range, label: range.label + ' · ' + scope } : range}
+            value={value === undefined ? range.min : Number(value)}
+            mixed={value === undefined}
+            change={(v) => change(String(v))}
+          />
+        </div>
+      );
+    }
     return (
-      <div className="generation-option-row" key={label}>
-        <span>{label}</span>
+      <div className="generation-option-row" key={key}>
+        <span>{label}{scope && <small>{scope}</small>}</span>
         <GenerationOptionSelect
-          label={label}
-          value={value}
+          label={scope ? label + ' · ' + scope : label}
+          value={value ?? ''}
+          placeholder="各自设置"
           choices={choices}
           labels={labels}
           disabled={disabled}
-          onChange={onChange}
+          onChange={change}
         />
       </div>
     );
   }
 
-  if (isCanvasImageNode(node)) {
-    const data = node.data;
-    const settings = composerSettings(data);
-    const model = composerModelId(data);
-    const set = (key: string, value: string) =>
-      patch(
-        changeComposerSettings(
-          data,
-          {},
-          { [key]: value, ...(key === 'background' && value === 'transparent' ? { outputFormat: 'png' } : {}) }
-        )
-      );
-
-    if (label === '宽高比') {
-      const ratios = composerAspectRatios(data);
-      return selectRow(
-        composerAspectRatio(data),
-        ratios,
-        (ratio) => patch(changeComposerSettings(data, { ratio })),
-        ratios.map((ratio) => (ratio === 'auto' ? '自动' : ratio))
-      );
-    }
-    if (label === '分辨率') {
-      const resolutions = model === 'nano-banana-3' ? nanoBanana3Choices.resolution : (['1K', '2K', '4K'] as const);
-      return selectRow(settings.resolution, resolutions, (v) => set('resolution', v));
-    }
-    if (label === '质量') {
-      return selectRow(
-        settings.quality ?? 'medium',
-        imageQualities,
-        (v) => set('quality', v),
-        imageQualities.map((v) => imageQualityLabels[v])
-      );
-    }
-    if (label === '背景') {
-      const choices = ['auto', 'transparent', 'opaque'] as const;
-      return selectRow(
-        settings.background ?? 'auto',
-        choices,
-        (v) => set('background', v),
-        choices.map((v) => backgroundLabels[v])
-      );
-    }
-    if (label === '输出格式') {
-      const choices = settings.background === 'transparent' ? (['png'] as const) : (['png', 'jpeg'] as const);
-      return selectRow(
-        settings.outputFormat,
-        choices,
-        (v) => set('outputFormat', v),
-        choices.map((v) => v.toUpperCase())
-      );
-    }
-    if (label === '思考') {
-      return selectRow(
-        settings.thinkingLevel ?? 'medium',
-        nanoBanana3Choices.thinkingLevel,
-        (v) => set('thinkingLevel', v),
-        nanoBanana3Choices.thinkingLevel.map((v) => thinkingLevelLabels[v] ?? v)
-      );
-    }
-    const range = midjourneyRanges.find(
-      (r) => r.key === ({ 风格化: 'stylize', 多样性: 'chaos', 怪异度: 'weird' } as Record<string, string>)[label]
-    );
-    if (range) {
-      return (
-        <div className="generation-ranges tb-setting-range" key={label}>
-          <NumberControl
-            field={range}
-            value={midjourneySettings(data.composer.modelSettings?.midjourney)[range.key]}
-            change={(v) => set(range.key, String(v))}
-          />
-        </div>
-      );
-    }
-  }
-
-  if (isCanvasTextNode(node)) {
-    const c = node.data.textComposer;
-    if (label === '推理强度') {
-      const choices = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
-      return selectRow(
-        c.reasoningEffort ?? 'medium',
-        choices,
-        (v) => patch({ textComposer: { ...c, reasoningEffort: v } }),
-        choices.map((v) => reasoningEffortLabels[v])
-      );
-    }
-    if (label === '联网搜索') {
-      const choices = ['false', 'true'] as const;
-      return selectRow(
-        String(!!c.webSearch),
-        choices,
-        (v) => patch({ textComposer: { ...c, webSearch: v === 'true' } }),
-        choices.map((v) => booleanLabels[v])
-      );
-    }
-  }
-
-  if (isCanvasVideo(node) && node.data.videoComposer) {
-    const c = node.data.videoComposer;
-    const cap = videoCapabilities[videoModelId(c)];
-    if (label === '宽高比') {
-      return selectRow(
-        c.ratio,
-        cap.ratios,
-        (ratio) => patch({ videoComposer: { ...c, ratio } }),
-        cap.ratios.map((ratio) => (ratio === 'auto' ? '自动' : ratio))
-      );
-    }
-    if (label === '时长') {
-      const seconds = Array.from({ length: cap.max - cap.min + 1 }, (_, i) => String(i + cap.min));
-      return selectRow(
-        String(c.seconds),
-        seconds,
-        (v) => patch({ videoComposer: { ...c, seconds: Number(v) } }),
-        seconds.map((v) => `${v} 秒`)
-      );
-    }
-  }
-
-  return null;
-}
-
-export function TechniqueSettings({
-  id,
-  node,
-  slot,
-  disabled,
-}: {
-  id: string;
-  node?: AppNode;
-  slot: Slot;
-  disabled: boolean;
-}) {
-  const { updateNodeData } = useReactFlow<AppNode>();
-  if (!node || !slot.enabled.length) return null;
-  const patch = (change: object) =>
-    updateNodeData(id, (current) => {
-      if (!isTechnique(current)) return {};
-      const graph = current.data.graph;
-      return {
-        graph: {
-          ...graph,
-          nodes: graph.nodes.map((n) =>
-            n.id === node.id ? Object.assign({ ...n }, { data: { ...n.data, ...change } }) : n
-          ),
-        },
-      };
-    });
-  return (
-    <fieldset className="tb-runtime-settings nodrag nopan" aria-label={slot.name} disabled={disabled}>
-      {slot.enabled.map((label) => renderSettingRow(node, label, disabled, patch))}
+  const individual = groups.map(({ id, name, rows }) => (
+    <fieldset key={id} className="tb-runtime-settings" aria-label={name} disabled={disabled}>
+      {groups.length > 1 && <h4>{name}</h4>}
+      {rows.map(renderRow)}
     </fieldset>
+  ));
+  return (
+    <GenerationOptionsPanel label="输出设置" className="tb-settings-card tb-fold-card">
+      {shared.length ? (
+        <>
+          <fieldset className="tb-runtime-settings" aria-label="统一设置" disabled={disabled}>
+            {shared.map(renderRow)}
+          </fieldset>
+          <details className="tb-individual-settings">
+            <summary>单独设置输出（{groups.length}）<ChevronRight size={14} aria-hidden="true" /></summary>
+            {individual}
+          </details>
+        </>
+      ) : individual}
+    </GenerationOptionsPanel>
   );
 }

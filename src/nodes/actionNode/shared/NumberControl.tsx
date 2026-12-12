@@ -2,8 +2,8 @@ import { useContext, useRef, useState } from 'react';
 import { CanvasHistoryContext } from '../../../components/useCanvasHistory';
 import { snap, type ActionRange } from './range';
 
-type NumericProps = { field: ActionRange; value: number; change: (value: number) => void };
-export function NumericInput({ field, value, change }: NumericProps) {
+type NumericProps = { field: ActionRange; value: number; mixed?: boolean; change: (value: number) => void };
+export function NumericInput({ field, value, mixed, change }: NumericProps) {
   const cancel = useRef(false);
   const [draft, setDraft] = useState<string>();
   const history = useContext(CanvasHistoryContext);
@@ -14,7 +14,8 @@ export function NumericInput({ field, value, change }: NumericProps) {
         type="number"
         aria-label={field.label}
         {...bounds}
-        value={draft ?? value}
+        value={draft ?? (mixed ? '' : value)}
+        placeholder={mixed ? '各自设置' : undefined}
         onFocus={(e) => {
           history.endEditGroup();
           e.target.select();
@@ -42,17 +43,18 @@ export function NumericInput({ field, value, change }: NumericProps) {
   );
 }
 
-export function NumberControl({ field, value, change, title }: NumericProps & { title?: string }) {
+export function NumberControl({ field, value, mixed, change, title }: NumericProps & { title?: string }) {
   const history = useContext(CanvasHistoryContext);
   const bounds = { min: field.min, max: field.max, step: field.inputStep ?? field.step };
   return (
     <div className="action-range" title={title}>
       <label>
         {field.label}
-        <NumericInput field={field} value={value} change={change} />
+        <NumericInput field={field} value={value} mixed={mixed} change={change} />
       </label>
       <input
         type="range"
+        aria-valuetext={mixed ? '各自设置' : undefined}
         aria-label={field.label}
         {...bounds}
         value={value}

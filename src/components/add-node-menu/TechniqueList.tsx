@@ -1,0 +1,79 @@
+import { Joystick, ScanFace } from 'lucide-react';
+import { useMemo } from 'react';
+import { characterLockListing } from '../../nodes/characterLockListing';
+import type { CanvasTechnique } from '../../nodes/technique';
+import { characterLockGraph } from '../technique/characterLock';
+import { techniqueTemplate } from '../technique/techniqueLibrary';
+
+export type TechniqueMenu = {
+  items: CanvasTechnique[];
+  initial?: boolean;
+  insert: (item: CanvasTechnique) => void;
+  build: () => void;
+};
+
+export function TechniqueList({ menu, term, close }: { menu: TechniqueMenu; term: string; close: () => void }) {
+  const featured = useMemo(() => {
+    if (menu.items.some((item) => item.id === 'character-lock' || item.data.name === characterLockListing.name)) return [];
+    const { data, id } = characterLockGraph();
+    return [techniqueTemplate(data, id)];
+  }, [menu.items]);
+  const matches = (item: CanvasTechnique) =>
+    [
+      item.data.name,
+      item.data.description,
+      ...item.data.inputs.map((slot) => slot.name),
+      ...item.data.outputs.map((slot) => slot.name),
+    ].some((text) => text.toLowerCase().includes(term));
+  const saved = menu.items.filter(matches);
+  const builtins = featured.filter(matches);
+  function group(label: string, items: CanvasTechnique[], offset: number) {
+    if (!items.length) return null;
+    return (
+      <div className="flora-add-node-group" role="group" aria-label={label}>
+        <div className="flora-technique-heading">{label}</div>
+        {items.map((item, index) => {
+          const number = offset + index + 1;
+          const shortcut = number <= 9 ? String(number) : undefined;
+          const cover = item.data.cover || item.data.outputs.find((slot) => slot.kind === 'image')?.presets[0];
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              className="flora-add-node-item flora-add-node-action flora-technique-item"
+              aria-keyshortcuts={shortcut}
+              onClick={() => {
+                menu.insert(item);
+                close();
+              }}
+            >
+              <span className="flora-technique-cover">
+                {cover ? (
+                  <img src={cover} alt="" draggable={false} />
+                ) : item.id === 'character-lock' ? (
+                  <ScanFace size={20} />
+                ) : (
+                  <Joystick size={18} />
+                )}
+              </span>
+              <span className="flora-technique-name">{item.data.name}</span>
+              {shortcut && <span aria-hidden="true">{shortcut}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <>
+      {group('最近使用', saved, 0)}
+      {group('精选', builtins, saved.length)}
+      {!saved.length && !builtins.length && (
+        <div className="flora-add-node-empty" role="status">
+          未找到匹配的技法
+        </div>
+      )}
+    </>
+  );
+}

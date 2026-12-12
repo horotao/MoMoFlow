@@ -1,3 +1,4 @@
+import { migrateCharacterLockListing } from '../nodes/characterLockListing.ts';
 import { isTechnique, mapTechniqueMedia, mapTechniqueSourceMedia, type TechniqueSourceGraph } from '../nodes/technique.ts';
 import { pruneTechniqueSources } from '../nodes/techniqueSource.ts';
 import { isCanvasBatch } from '../nodes/types.ts';
@@ -169,6 +170,8 @@ export class WorkflowStorage {
     const restoredSources = Array.isArray(saved.techniqueSources)
       ? pruneTechniqueSources(saved.techniqueSources, nodes).map(source => mapTechniqueSourceMedia(source, restoreAsset))
       : [];
+    for (const node of nodes) if (isTechnique(node)) migrateCharacterLockListing(node.data);
+    for (const source of restoredSources) migrateCharacterLockListing(source);
     const loaded: Workflow = { ...saved, nodes, edges: graph.edges, colorMode: 'dark' };
     if (restoredSources.length) loaded.techniqueSources = restoredSources;
     else delete loaded.techniqueSources;

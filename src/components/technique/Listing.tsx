@@ -1,4 +1,4 @@
-import { Upload as UploadIcon } from 'lucide-react';
+import { ScanFace, Upload as UploadIcon } from 'lucide-react';
 import { Description, Media, Tip, Upload } from './Controls';
 import type { Listing, Slot } from './model';
 export function Cost({ title = '暂无法估算费用' }: { title?: string }) {
@@ -36,8 +36,10 @@ export function TechniqueCover({ data: d, cover }: { data: Listing; cover: Slot 
           {!d.fill && <img className="tb-cover-backdrop" src={image} alt="" />}
           <img src={image} alt="技法缩略图" />
         </>
-      ) : (
+      ) : cover.presets.length ? (
         <Media kind={cover.kind} value={cover.presets[0]} />
+      ) : (
+        <ScanFace size={36} aria-hidden="true" />
       )}
     </div>
   );
@@ -63,7 +65,7 @@ export function ListingForm({
         <h2>{editing ? '更新技法' : '保存技法'}</h2>
         <p>
           {editing
-            ? '更新后将同步更新当前画布上对应的技法节点，并保留原工作流。'
+            ? '更新将同步到技法库和当前画布上关联的技法节点，保留原工作流。'
             : '保存后会在当前画布上创建一个技法节点，并保留原工作流。'}
         </p>
       </div>
@@ -93,7 +95,7 @@ export function ListingForm({
         </div>
         {(outputs.length > 1 || d.cover) && (
           <div className="tb-presets">
-            {outputs.map((o) => (
+            {outputs.filter((o) => o.presets.length > 0).map((o) => (
               <button
                 key={o.id}
                 className="tb-preset"

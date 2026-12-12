@@ -31,7 +31,7 @@ export function ExampleRow({
     setOpen(true);
   };
   const leave = () => {
-    timer.current = window.setTimeout(() => setOpen(false), 140);
+    timer.current = window.setTimeout(() => setOpen(false), 80);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   useLayoutEffect(() => {
@@ -79,6 +79,7 @@ export function ExampleRow({
   }, [open]);
   const heading = output ? '输出详情' : '输入详情';
   const kind = kindName[slot.kind];
+  const typeLabel = kind + (slot.optional ? ' · 可选' : '');
   const hasMediaThumb = slot.presets.length > 0 && (slot.kind === 'image' || slot.kind === 'video');
   return (
     <div className="tb-example-row" onMouseEnter={reveal} onMouseLeave={leave}>
@@ -86,6 +87,7 @@ export function ExampleRow({
         type="button"
         className="tb-example-trigger"
         ref={trigger}
+        aria-label={slot.name + ' ' + typeLabel}
         aria-expanded={open}
         aria-haspopup="dialog"
         onFocus={reveal}
@@ -101,13 +103,8 @@ export function ExampleRow({
           {hasMediaThumb ? <Media kind={slot.kind} value={slot.presets[0]} /> : <PortIcon kind={slot.kind} />}
         </span>
         <div className="tb-example-meta">
-          <span className="tb-example-name" title={slot.name}>
-            {slot.name}
-          </span>
-          <small className="tb-example-kind">
-            {kind}
-            {slot.optional ? ' · 可选' : ''}
-          </small>
+          <span className="tb-example-name">{slot.name}</span>
+          <small className="tb-example-kind">{typeLabel}</small>
         </div>
       </button>
       {open &&
