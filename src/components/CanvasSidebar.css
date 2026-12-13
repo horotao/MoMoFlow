@@ -62,6 +62,10 @@
   .canvas-sidebar-button:not(.canvas-sidebar-add):not([aria-pressed='true']):hover { background: var(--accent); }
 }
 .canvas-sidebar-button[aria-pressed='true'] { color: var(--foreground); }
+.canvas-sidebar-button[aria-controls='generation-history'] { color: var(--foreground); background: var(--accent); }
+@media (max-height: 435px) {
+  .canvas-sidebar { --dock-menu-space-10: 3px; --control-xl: 32px; }
+}
 .canvas-sidebar-add { background: var(--primary); color: var(--primary-foreground); }
 .canvas-sidebar-button:focus-visible { outline: 1px solid var(--ring); outline-offset: 2px; }
 .canvas-sidebar-icon { display: block; width: 18px; height: 18px; background: currentColor; mask: var(--dock-icon) center / contain no-repeat; pointer-events: none; }

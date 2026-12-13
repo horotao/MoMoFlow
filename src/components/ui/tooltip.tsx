@@ -206,6 +206,8 @@ function Tooltip({
           <TooltipPrimitive.Content
             side={side}
             sideOffset={sideOffset}
+            collisionBoundary={portalContainer ?? undefined}
+            collisionPadding={portalContainer ? 6 : 0}
             forceMount
             className={cn('z-[var(--z-tooltip,70)]', contentClassName)}
           >

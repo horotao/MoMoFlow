@@ -25,6 +25,14 @@ const documentKey = 'current';
 export const preImageMigrationKey = 'pre-image-migration';
 type LegacyBackup = { workflow: StoredWorkflow; assetKeys: string[] };
 
+function checkedWorkflow(saved: StoredWorkflow | undefined) {
+  if (!saved) return null;
+  if (saved.version !== 1 || !Array.isArray(saved.nodes) || !Array.isArray(saved.edges)
+    || !saved.viewport || ![saved.viewport.x, saved.viewport.y, saved.viewport.zoom].every(Number.isFinite)
+    || saved.viewport.zoom <= 0) throw new Error('保存的画布格式无法读取，原有数据已保留。');
+  return saved;
+}
+
 // Unknown retired node types can still refer to local blobs in their own shape.
 function originalAssetKeys(workflow: StoredWorkflow, storedKeys: Set<string>) {
   const keys = new Set<string>();
@@ -135,6 +143,33 @@ export class WorkflowStorage {
     return this.database;
   }
 
+  // Read-only browsing leaves the editor revision and asset ownership untouched.
+  // Blob URLs in this snapshot are storage keys, not live URLs.
+  async readStoredNodes(): Promise<AppNode[]> {
+    const db = await this.open();
+    const transaction = db.transaction('workflows', 'readonly');
+    const request = transaction.objectStore('workflows').get(documentKey);
+    await completed(transaction);
+    const saved = checkedWorkflow(request.result);
+    return saved ? migrateLegacyImageGraph(saved.nodes, saved.edges).nodes : [];
+  }
+
+  async readAssetBlobs(keys: ReadonlySet<string>) {
+    const blobs = new Map<string, Blob>();
+    if (!keys.size) return blobs;
+    const db = await this.open();
+    const transaction = db.transaction('assets', 'readonly');
+    const assets = transaction.objectStore('assets');
+    for (const key of keys) {
+      const request = assets.get(key);
+      request.onsuccess = () => {
+        if (request.result instanceof Blob) blobs.set(key, request.result);
+      };
+    }
+    await completed(transaction);
+    return blobs;
+  }
+
   async load(): Promise<Workflow | null> {
     const db = await this.open();
     const transaction = db.transaction(['workflows', 'assets'], 'readonly');
@@ -143,11 +178,8 @@ export class WorkflowStorage {
     const assets = transaction.objectStore('assets').getAll();
     const keys = transaction.objectStore('assets').getAllKeys();
     await done;
-    const saved = document.result as StoredWorkflow | undefined;
+    const saved = checkedWorkflow(document.result);
     if (!saved) return null;
-    if (saved.version !== 1 || !Array.isArray(saved.nodes) || !Array.isArray(saved.edges)
-      || !saved.viewport || ![saved.viewport.x, saved.viewport.y, saved.viewport.zoom].every(Number.isFinite)
-      || saved.viewport.zoom <= 0) throw new Error('保存的画布格式无法读取，原有数据已保留。');
     this.revision = saved.revision;
     this.storedKeys = new Set(keys.result as string[]);
     const blobs = new Map(keys.result.map((key, index) => [key, assets.result[index] as Blob]));

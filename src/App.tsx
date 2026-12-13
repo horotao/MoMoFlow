@@ -32,6 +32,10 @@ import { TechniqueEditCanvas } from './components/technique/TechniqueEditCanvas'
 import { TechniqueBuilder } from './components/technique/TechniqueBuilder';
 import { TechniqueSourceOverlay } from './components/technique/TechniqueSourceOverlay';
 import { CanvasSidebar, type CanvasTool } from './components/CanvasSidebar';
+import { CanvasNodeSearch } from './components/CanvasNodeSearch';
+import { GenerationHistory } from './components/generation-history/GenerationHistory';
+import { placeHistory } from './components/generation-history/historyActions';
+import type { HistoryItem } from './components/generation-history/history';
 import type { SelectionConnectionMenu } from './components/CanvasSelectionOutput';
 import { selectionConnectionChoices, selectionTargetSize } from './nodes/selectionConnections';
 import { CanvasSelectionOutline, CanvasSelectionToolbar } from './components/CanvasSelectionToolbar';
@@ -108,6 +112,7 @@ const panButtons = { select: [1, 2], hand: [0, 1, 2] };
 type PendingNodeMenu = PendingConnection | SelectionConnectionMenu | (Pick<PendingConnection, 'screen' | 'position'> & { origin: 'pane' | 'dock'; keyboard?: boolean; techniques?: boolean });
 
 type ProjectSession = Omit<CanvasProjectActions, 'create' | 'duplicate' | 'goHome'> & {
+  library: ProjectLibrary;
   create: (workflow: Workflow) => Promise<void>;
   duplicate: (workflow: Workflow) => Promise<void>;
   goHome: (workflow: Workflow) => Promise<void>;
@@ -126,6 +131,8 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   const building = techniqueBuilder !== null;
   const [techniqueSources, setTechniqueSources] = useState<TechniqueSourceGraph[]>(() => saved?.techniqueSources ?? []);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [generationHistoryOpen, setGenerationHistoryOpen] = useState(false);
   const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [gridSnap, setGridSnap] = useState(() => readGridSnap());
   const colorMode = 'dark' as const;
@@ -174,7 +181,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       await action(workflow);
     } finally { canvas?.removeAttribute('inert'); }
   };
-  const { setCenter, getZoom, screenToFlowPosition, getIntersectingNodes, getNodes, getEdges } = useReactFlow<AppNode>();
+  const { setCenter, getZoom, screenToFlowPosition, getIntersectingNodes, getNodes, getEdges, getNodesBounds } = useReactFlow<AppNode>();
   const { start: startConnectionEffects, cancel: clearConnectionEffects, cancelled: connectionCancelled, connectionRadius,
     startClick: startClickConnection, end: endConnectionGesture, withinRadius: withinConnectionRadius } = useConnectionGesture(40, true);
   const [tool, setTool] = useState<CanvasTool>('select');
@@ -331,6 +338,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     return () => { unsubscribe(); style.remove(); };
   }, [canvasStore, zoomScope]);
   const pendingZoom = useRef<ZoomTarget | null>(null);
+  const focusSearchResult = useRef<(id: string) => void>(null);
   // React Flow publishes each changed handler to its store. Keep those subscriptions
   // stable when a controlled node position changes during a drag.
   const startCanvasConnection = useCallback<OnConnectStart>((event, params) => {
@@ -444,6 +452,22 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       return next;
     });
     if (connections.length) setEdges(nextEdges);
+  }
+
+  function addFromHistory(items: HistoryItem[]) {
+    const canvas = canvasRef.current?.getBoundingClientRect();
+    if (!canvas || !items.length) return;
+    const center = screenToFlowPosition({ x: canvas.left + canvas.width / 2, y: canvas.top + canvas.height / 2 });
+    const { nodes: added, bounds } = placeHistory(items, center, getNodes().map(node => getNodesBounds([node.id])));
+    setGenerationHistoryOpen(false);
+    setActiveColorTags([]);
+    setEdges(current => current.map(edge => edge.selected ? { ...edge, selected: false } : edge));
+    setNodes(current => [...current.map(node => node.selected ? { ...node, selected: false } : node), ...added]);
+    canvasStore.setState({ nodesSelectionActive: false });
+    const zoom = Math.max(canvasMinZoom, Math.min(1, canvas.width / (bounds.width + 200), canvas.height / (bounds.height + 240)));
+    void setCenter(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, {
+      zoom, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+    });
   }
 
   const addMediaFiles = useCallback(async (files: File[], position: XYPosition, canvas: HTMLDivElement) => {
@@ -596,6 +620,11 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       return decorated;
     });
   }, [nodes, tool, building, hideSelectedPorts, decoratedNodes]);
+  const selectOnlyNode = useCallback((id: string) => {
+    setEdges(current => current.map(edge => edge.selected ? { ...edge, selected: false } : edge));
+    setNodes(current => current.map(node => Boolean(node.selected) === (node.id === id) ? node : { ...node, selected: node.id === id }));
+    canvasStore.setState({ nodesSelectionActive: false });
+  }, [canvasStore, setEdges, setNodes]);
   const openNodeActions = useCallback((event: React.MouseEvent, id: string) => {
     if (event.button !== 2 && !event.ctrlKey) return;
     event.preventDefault();
@@ -604,11 +633,9 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
     if (canvasStore.getState().connection.inProgress || canvasRef.current?.querySelector('.image-edit-mode')) return;
     dismissNodeMenu();
-    setEdges(current => current.map(edge => edge.selected ? { ...edge, selected: false } : edge));
-    setNodes(current => current.map(node => Boolean(node.selected) === (node.id === id) ? node : { ...node, selected: node.id === id }));
-    canvasStore.setState({ nodesSelectionActive: false });
+    selectOnlyNode(id);
     setActionMenu({ id, screen: { x: event.clientX, y: event.clientY } });
-  }, [canvasStore, dismissNodeMenu, setEdges, setNodes]);
+  }, [canvasStore, dismissNodeMenu, selectOnlyNode]);
   // This handler is forwarded to every memoized node wrapper.
   const onNodeContextMenu = useCallback<NodeMouseHandler<AppNode>>((event, node) => {
     if (event.target instanceof Element && event.target.closest('.react-flow__node')
@@ -902,7 +929,17 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
           dismissNodeMenu();
           if (restoreFocus) (dockMenu ? addTrigger.current : canvasRef.current)?.focus({ preventScroll: true });
         }} />}
+      {generationHistoryOpen && <GenerationHistory nodes={nodes} workspace={projectSession}
+        onClose={() => setGenerationHistoryOpen(false)} onAdd={addFromHistory} />}
+      {searchOpen && <CanvasNodeSearch nodes={nodes} onClose={() => setSearchOpen(false)}
+        onSelect={id => {
+          selectOnlyNode(id);
+          canvasRef.current?.focus({ preventScroll: true });
+          focusSearchResult.current?.(id);
+        }} />}
       {!building && <CanvasSidebar tool={tool} onToolChange={setTool} addTrigger={addTrigger}
+        search={{ open: searchOpen, onOpen: () => { dismissNodeMenu(); setActionMenu(null); setSearchOpen(true); } }}
+        generationHistory={{ open: generationHistoryOpen, onOpen: () => { dismissNodeMenu(); setActionMenu(null); setGenerationHistoryOpen(true); } }}
         gridSnap={{ enabled: gridSnap, toggle: toggleGridSnap }}
         onApiSettings={() => { dismissNodeMenu(); setApiSettingsOpen(true); }}
         menuOpen={Boolean(dockMenu)}
@@ -922,7 +959,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       {academy.session && <LessonGuide session={academy.session} setNodes={setNodes} setEdges={setEdges} />}
       <TextInspector />
       <ActionInspector />
-      <CanvasViewportRecovery pendingZoom={pendingZoom} />
+      <CanvasViewportRecovery pendingZoom={pendingZoom} focusNodeRef={focusSearchResult} />
       <CanvasNavigation pendingZoom={pendingZoom} academy={academy.button} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
     </ReactFlow>
@@ -1023,6 +1060,7 @@ export default function App({ projectLibrary }: { projectLibrary?: ProjectLibrar
   return (
     <ReactFlowProvider key={loaded.project.id}>
       <ModelTasksProvider><Flow storage={loaded.storage} saved={loaded.saved} projectSession={{
+        library,
         project: currentProject,
         folderName: folders.find(folder => folder.id === currentProject.folderId)?.name,
         autoName,

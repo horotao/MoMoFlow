@@ -1,5 +1,5 @@
 import { useOnViewportChange, useReactFlow, useStore, useStoreApi, type ReactFlowState } from '@xyflow/react';
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type MutableRefObject, type Ref } from 'react';
 import { canvasMaxZoom, canvasMinZoom, type ZoomTarget } from './CanvasNavigation';
 import { useCanvasNotifications } from './CanvasNotificationsContext';
 import {
@@ -43,12 +43,14 @@ const selectAllNodesOutside = (state: ReactFlowState): boolean => {
 
 export function CanvasViewportRecovery({
   pendingZoom,
+  focusNodeRef,
 }: {
   pendingZoom: MutableRefObject<ZoomTarget | null>;
+  focusNodeRef: Ref<(id: string) => void>;
 }) {
   const allNodesOutside = useStore(selectAllNodesOutside);
   const store = useStoreApi();
-  const { getViewport, setViewport } = useReactFlow();
+  const { getViewport, getNodesBounds, setViewport } = useReactFlow();
   const { show: showNotice, dismiss: dismissNotice } = useCanvasNotifications();
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
@@ -122,7 +124,7 @@ export function CanvasViewportRecovery({
   }, [cancelFlight, clearDismissReleaseTimer]);
 
   const flyToViewport = useCallback(
-    (target: CanvasViewportState) => {
+    (target: CanvasViewportState, duration = RECOVERY_FLIGHT_DURATION_MS) => {
       clearDismissReleaseTimer();
       cancelFlight('replace');
       pendingZoom.current = null;
@@ -132,13 +134,21 @@ export function CanvasViewportRecovery({
       // React Flow's smooth transition uses the same viewport-centered D3 zoom path.
       // One transition also gives persistence a single move-end at the landing.
       void setViewport(target, {
-        duration: RECOVERY_FLIGHT_DURATION_MS,
+        duration,
         ease: easeCubicInOut,
         interpolate: 'smooth',
       });
     },
     [cancelFlight, clearDismissReleaseTimer, pendingZoom, setViewport],
   );
+
+  useImperativeHandle(focusNodeRef, () => (id: string) => {
+    const { width, height, nodeLookup } = store.getState();
+    if (!nodeLookup.has(id)) return;
+    // Use absolute bounds for group members and keep individual results at or below 100%.
+    const target = computeFitViewport([getNodesBounds([id])], { width, height }, canvasMinZoom, 1, 0.25);
+    flyToViewport(target, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : RECOVERY_FLIGHT_DURATION_MS);
+  }, [flyToViewport, getNodesBounds, store]);
 
   const handleResetView = useCallback(() => {
     const state = store.getState();

@@ -1,8 +1,9 @@
 import { isActionType, isTextActionType } from '../../nodes/types';
-import { Joystick, Combine, Scissors, AlignLeft, Layers, ChevronLeft, Image, Search, ClipboardPaste, Blend, Palette, Droplet, Download, Upload } from 'lucide-react';
+import { AlignLeft, ChevronLeft, Image, Search, ClipboardPaste, Download } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { ToolIcon, ToolTile, type Tool } from './ToolTile';
+import { ToolTile, type Tool } from './ToolTile';
+import { NodeTypeIcon } from './NodeTypeIcon';
 import { addNodeEntries, type AddNodeType } from './addNodeEntries';
 import { ScrollArea } from '../ui/scroll-area';
 import { TechniqueList, type TechniqueMenu } from './TechniqueList';
@@ -29,26 +30,14 @@ export interface AddNodeMenuProps {
 }
 
 const icons = {
-  text: new URL('../image-prompt-node/assets/text.svg', import.meta.url).href,
-  image: new URL('./assets/image.svg', import.meta.url).href,
-  video: new URL('./assets/video.svg', import.meta.url).href,
-  audio: new URL('./assets/audio.svg', import.meta.url).href,
   search: new URL('./assets/search.svg', import.meta.url).href,
   close: new URL('./assets/close.svg', import.meta.url).href,
   minus: new URL('./assets/minus.svg', import.meta.url).href,
   plus: new URL('./assets/plus.svg', import.meta.url).href,
 };
 
-function Icon({ name }: { name: keyof typeof icons | 'import' | AddNodeType }) {
-  if (name === 'concat-text') return <Combine size={14} aria-hidden="true" />;
-  if (name === 'split-text') return <Scissors size={14} aria-hidden="true" />;
-  if (name === 'overlay-image') return <Layers size={14} aria-hidden="true" />;
-  if (name === 'image-filter' || name === 'shader-effect') return <Blend size={14} aria-hidden="true" />;
-  if (name === 'color-tint' || name === 'color-grade') return <Palette size={14} aria-hidden="true" />;
-  if (name === 'blur') return <Droplet size={14} aria-hidden="true" />;
-  if (name === 'batch' || name === 'router') return <ToolIcon tool={name} size={14} />;
+function Icon({ name }: { name: keyof typeof icons | 'import' }) {
   if (name === 'import') return <Download size={14} aria-hidden="true" />;
-  if (name === 'export') return <Upload size={14} aria-hidden="true" />;
   return <span aria-hidden="true" className={`flora-add-node-icon flora-add-node-icon-${name}`} style={{ maskImage: `url("${icons[name]}")` }} />;
 }
 
@@ -211,7 +200,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
       <button type="button" role="menuitem" className="flora-add-node-item" aria-label={`${entry.label} ${entry.description}`}
         aria-description={compact && allowQuantity ? '右键或按方向右键设置创建数量' : undefined}
         aria-keyshortcuts={entry.key || undefined} onClick={() => select(entry.type)}>
-        <span className="flora-add-node-badge"><Icon name={entry.type} /></span>
+        <span className="flora-add-node-badge"><NodeTypeIcon type={entry.type} /></span>
         <span className="flora-add-node-copy">
           <span className="flora-add-node-title">{entry.label}{effect && <ActionRoute type={entry.type} />}{compact && quantity > 1 && ` ×${quantity}`}</span>
           <span className="flora-add-node-description" title={effect ? undefined : entry.description}>
@@ -325,7 +314,7 @@ export function AddNodeMenu({ position, onSelect, onClose, triggerRef, allowQuan
         {topNodes.map(renderNodeRow)}
         {showTechniques && <button type="button" role="menuitem" data-tool="techniques" aria-keyshortcuts="Shift+T"
           className="flora-add-node-item flora-add-node-action" onClick={() => switchPage('techniques')}>
-          <span className="flora-add-node-badge"><Joystick size={14} aria-hidden="true" /></span>
+          <span className="flora-add-node-badge"><NodeTypeIcon type="technique" /></span>
           <span className="flora-add-node-copy"><span className="flora-add-node-title">技法</span>
             <span className="flora-add-node-description">可直接运行的创意工作流</span>
           </span>
