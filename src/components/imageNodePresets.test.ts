@@ -201,6 +201,21 @@ test('Midjourney restores version, ratio and integer controls without carrying o
   }
 });
 
+test('Midjourney rounds legacy controls down to the slider steps in requests and presets', t => {
+  storage(t);
+  const node = image();
+  const selection = { modelIds: ['midjourney' as const], autoSelect: false, multiple: false };
+  Object.assign(node.data, changeComposerSettings(node.data, { selection, prompt: 'paint' },
+    { sref: '3893674858', sw: '107', stylize: '439', chaos: '13', weird: '147' }));
+  assert.deepEqual(prepareModel({ nodes: [node], edges: [] }, node.id)[0].midjourneyRequest, {
+    prompt: 'paint', images: [], size: '1:1', version: '8.2', sref: '3893674858', sw: 100, stylize: 430, chaos: 10, weird: 147,
+  });
+  sunburstPreset.remember(node.data);
+  assert.deepEqual(image().data.composer?.modelSettings?.midjourney, {
+    sref: '3893674858', sw: '100', stylize: '430', chaos: '10', weird: '147',
+  });
+});
+
 test('Midjourney personalization follows the model preset and can be cleared', t => {
   storage(t);
   const node = image();
@@ -220,4 +235,38 @@ test('Midjourney personalization follows the model preset and can be cleared', t
   sunburstPreset.remember(next.data);
   assert.equal('personalize' in prepare(next).midjourneyRequest!, false);
   assert.equal(image().data.composer?.modelSettings?.midjourney.personalize, undefined);
+});
+
+test('Midjourney style references keep their weight separate from stylize and personalization', t => {
+  storage(t);
+  const node = image();
+  const selection = { modelIds: ['midjourney' as const], autoSelect: false, multiple: false };
+  const prepare = (item: typeof node) => prepareModel({ nodes: [item], edges: [] }, item.id)[0];
+  Object.assign(node.data, changeComposerSettings(node.data, { selection, prompt: 'paint' },
+    { sref: '  --sref 3893674858   0123 ', personalize: 'm123', stylize: '750' }));
+  assert.deepEqual(prepare(node).midjourneyRequest, {
+    prompt: 'paint', images: [], size: '1:1', version: '8.2', stylize: 750, chaos: 0, weird: 0,
+    sref: '3893674858 0123', sw: 100, personalize: 'm123',
+  });
+  Object.assign(node.data, changeComposerSettings(node.data, {}, { sw: '0' }));
+  Object.assign(node.data, changeComposerSettings(node.data, { selection: defaultImagePromptModelSelection }));
+  const other = prepare(node).imageRequest!;
+  assert.equal('sref' in other || 'sw' in other, false);
+  sunburstPreset.remember(node.data);
+
+  const next = image();
+  Object.assign(next.data, changeComposerSettings(next.data, { selection, prompt: 'new' }));
+  const restored = prepare(next).midjourneyRequest!;
+  assert.equal(restored.sref, '3893674858 0123');
+  assert.equal(restored.sw, 0);
+  assert.equal(restored.stylize, 750);
+  assert.equal(restored.personalize, 'm123');
+  const prompt = 'new --sref 123 --sw 400';
+  Object.assign(next.data, changeComposerSettings(next.data, { prompt }, { sref: '' }));
+  const cleared = prepare(next).midjourneyRequest!;
+  assert.equal('sref' in cleared || 'sw' in cleared, false);
+  assert.equal(cleared.prompt, prompt);
+  assert.equal(cleared.personalize, 'm123');
+  sunburstPreset.remember(next.data);
+  assert.equal(image().data.composer?.modelSettings?.midjourney.sref, undefined);
 });

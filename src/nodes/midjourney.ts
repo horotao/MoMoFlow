@@ -1,4 +1,5 @@
 import { imagePromptGenerationAspectRatios } from '../components/image-prompt-node/imagePromptAspectRatios.ts';
+import { snap } from './actionNode/shared/range.ts';
 import type { FileAsset } from './types';
 
 export const midjourneyModel = 'midjourney';
@@ -26,19 +27,33 @@ export function midjourneySource(asset?: FileAsset) {
 
 export const midjourneyVersions = ['8.2', '8.1', '7'] as const;
 export const midjourneyRatios = imagePromptGenerationAspectRatios.filter(value => !['auto', '8:1', '4:1', '1:4', '1:8'].includes(value));
+export const midjourneyCodeFields = [
+  { key: 'personalize', label: '情绪板 / 个性化' },
+  { key: 'sref', label: '风格参考' },
+] as const;
 export const midjourneyRanges = [
-  { key: 'stylize', label: '风格化强度', min: 0, max: 1000, step: 1, initial: 100 },
-  { key: 'chaos', label: '混乱度', min: 0, max: 100, step: 1, initial: 0 },
+  { key: 'sw', label: '风格权重', min: 0, max: 1000, step: 10, initial: 100, rounding: 'floor' },
+  { key: 'stylize', label: '风格化强度', min: 0, max: 1000, step: 10, initial: 100, rounding: 'floor' },
+  { key: 'chaos', label: '混乱度', min: 0, max: 100, step: 5, initial: 0, rounding: 'floor' },
   { key: 'weird', label: '怪异度', min: 0, max: 3000, step: 1, initial: 0 },
 ] as const;
 
-export function normalizeMidjourneyPersonalize(value: unknown) {
-  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+export function normalizeMidjourneyCodes(key: typeof midjourneyCodeFields[number]['key'], value: unknown) {
+  const codes = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  return key === 'sref' ? codes.replace(/^--sref(?: |$)/i, '') : codes;
 }
 
 export function midjourneySettings(saved: Record<string, string> = {}) {
-  const [stylize, chaos, weird] = midjourneyRanges.map(({ key, initial }) => Number(saved[key] ?? initial));
-  return { version: saved.version ?? midjourneyVersions[0], stylize, chaos, weird, personalize: normalizeMidjourneyPersonalize(saved.personalize) };
+  const [sw, stylize, chaos, weird] = midjourneyRanges.map(field => {
+    const value = Number(saved[field.key] ?? field.initial);
+    // Align older integer settings without masking invalid requests.
+    return Number.isInteger(value) && value >= field.min && value <= field.max ? snap(value, field) : value;
+  });
+  return {
+    version: saved.version ?? midjourneyVersions[0], sw, stylize, chaos, weird,
+    personalize: normalizeMidjourneyCodes('personalize', saved.personalize),
+    sref: normalizeMidjourneyCodes('sref', saved.sref),
+  };
 }
 
 export function validateMidjourneyRequest(input: Record<string, unknown>) {
@@ -48,14 +63,18 @@ export function validateMidjourneyRequest(input: Record<string, unknown>) {
   const version = midjourneyVersions.find(value => value === input.version);
   if (!size || !version) throw new Error('Midjourney 版本或画面比例无效。');
   if (input.personalize !== undefined && typeof input.personalize !== 'string') throw new Error('Midjourney 个性化 code 必须是字符串。');
-  const personalize = normalizeMidjourneyPersonalize(input.personalize);
+  const personalize = normalizeMidjourneyCodes('personalize', input.personalize);
+  const references = Array.isArray(input.sref) && input.sref.every(item => typeof item === 'string') ? input.sref.join(' ') : input.sref;
+  if (references !== undefined && typeof references !== 'string') throw new Error('Midjourney 风格参考须为字符串或字符串数组。');
+  const sref = normalizeMidjourneyCodes('sref', references);
   const images = input.images;
   if (!Array.isArray(images) || !images.every((url): url is string => typeof url === 'string')) throw new Error('参考图片无效。');
-  const [stylize, chaos, weird] = midjourneyRanges.map(({ key, label, min, max }) => {
-    const value = input[key];
+  const [sw, stylize, chaos, weird] = midjourneyRanges.map(({ key, label, min, max, initial }) => {
+    const value = key === 'sw' && input.sw === undefined ? initial : input[key];
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new Error(`${label}须为 ${min}–${max} 的整数。`);
     return value;
   });
-  return { prompt, size, version, stylize, chaos, weird, images, ...(personalize && { personalize }) };
+  // With no panel reference, leave any --sref / --sw in the prompt untouched.
+  return { prompt, size, version, stylize, chaos, weird, images, ...(personalize && { personalize }), ...(sref && { sref, sw }) };
 }
 export type MidjourneyRequest = ReturnType<typeof validateMidjourneyRequest>;

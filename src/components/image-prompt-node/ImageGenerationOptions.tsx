@@ -1,5 +1,5 @@
 import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
-import { midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions, normalizeMidjourneyPersonalize } from '../../nodes/midjourney';
+import { midjourneyCodeFields, midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions, normalizeMidjourneyCodes } from '../../nodes/midjourney';
 import { consumerBatch } from '../../nodes/batch';
 import { grokImageModel } from '../../nodes/grokImage.ts';
 import { useContext, useRef, useState } from 'react';
@@ -52,12 +52,12 @@ function GenerationOptions({ nodeId }: { nodeId: string }) {
   }} />;
 }
 
-function MidjourneyPersonalizeInput({ value, disabled, onChange }: {
-  value: string; disabled: boolean; onChange: (value: string) => void;
+function MidjourneyCodeInput({ field, value, disabled, onChange }: {
+  field: typeof midjourneyCodeFields[number]; value: string; disabled: boolean; onChange: (value: string) => void;
 }) {
   const history = useContext(CanvasHistoryContext);
   const editButton = useRef<HTMLButtonElement>(null);
-  const label = '情绪板 / 个性化';
+  const { label, key } = field;
   // Selecting another node can unmount the inspector before blur. Save as we
   // type, keeping the raw draft local for caret position and trailing spaces.
   const [draft, setDraft] = useState<{ initial: string; text: string }>();
@@ -68,7 +68,7 @@ function MidjourneyPersonalizeInput({ value, disabled, onChange }: {
       onChange={event => {
         const text = event.currentTarget.value;
         setDraft({ ...draft, text });
-        const next = normalizeMidjourneyPersonalize(text);
+        const next = normalizeMidjourneyCodes(key, text);
         if (next !== value) onChange(next);
       }}
       onBlur={() => setDraft(undefined)}
@@ -160,7 +160,8 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
       <div className="generation-option-row"><span>画面比例</span><GenerationOptionSelect key={`ratio-${modelId}`} label="画面比例" value={composerAspectRatio(data)} choices={ratios}
         labels={ratios.map(value => value === 'auto' ? '自动' : value)} disabled={locked}
         onChange={ratio => edit(changeComposerSettings(data, { ratio }))} /></div>
-      {mj && <MidjourneyPersonalizeInput value={mj.personalize} disabled={locked} onChange={value => setSetting('personalize', value)} />}
+      {mj && midjourneyCodeFields.map(field => <MidjourneyCodeInput key={field.key} field={field} value={mj[field.key]}
+        disabled={locked} onChange={value => setSetting(field.key, value)} />)}
       {nano3 && <div className="generation-option-row"><span>思考等级</span><GenerationOptionSelect label="思考等级" value={settings.thinkingLevel ?? 'medium'}
         choices={nanoBanana3Choices.thinkingLevel} labels={['最低', '中等', '高']} disabled={locked} onChange={value => setSetting('thinkingLevel', value)} /></div>}
       {mj && <fieldset className="generation-ranges" disabled={locked}>

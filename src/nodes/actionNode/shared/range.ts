@@ -1,6 +1,7 @@
-export type ActionRange = { label: string; min: number; max: number; step: number; inputStep?: number };
+export type ActionRange = { label: string; min: number; max: number; step: number; inputStep?: number; rounding?: 'nearest' | 'floor' };
 
 export function snap(value: number, field: ActionRange) {
   const { min, max, step } = field;
-  return Math.min(max, Math.max(min, Number((min + Math.round((value - min) / step) * step).toFixed(4))));
+  const round = field.rounding === 'floor' ? Math.floor : Math.round;
+  return Math.min(max, Math.max(min, Number((min + round((value - min) / step) * step).toFixed(4))));
 }

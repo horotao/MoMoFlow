@@ -491,6 +491,29 @@ test('Midjourney Imagine sends only non-empty personalization codes as a space-s
   assert.equal(invalid.status, 400);
 });
 
+test('Midjourney Imagine pairs style references with an integer weight, independently of image inputs', async () => {
+  const path = '/api/apimart/midjourney';
+  const fields = { prompt: 'paint', version: '7', size: '1:1', stylize: 640, chaos: 0, weird: 0, personalize: 'm123' };
+  const images = ['https://cdn.example/input.png'];
+  for (const [input, expected] of [
+    [{ sref: '3893674858' }, { sref: '3893674858', sw: 100 }],
+    [{ sref: '  3893674858   0123 ', sw: 0 }, { sref: '3893674858 0123', sw: 0 }],
+    [{ sref: ['https://cdn.example/style.png', '123'], sw: 1000 }, { sref: 'https://cdn.example/style.png 123', sw: 1000 }],
+    [{ sref: 'random', sw: 500 }, { sref: 'random', sw: 500 }],
+    [{ sref: '   ', sw: 500 }, {}],
+  ] as const) {
+    const result = await invoke({ ...fields, images, ...input }, async (_url, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { ...fields, image_urls: images, ...expected });
+      return Response.json({ code: 200, data: [{ task_id: 'task_mj' }] });
+    }, { path });
+    assert.equal(result.status, 200);
+  }
+  for (const invalid of [{ sw: -1 }, { sw: 1001 }, { sw: 0.5 }, { sw: '500' }, { sref: ['123', 456] }, { sref: {} }]) {
+    const response = await invoke({ ...fields, images, sref: '123', ...invalid }, async () => assert.fail(), { path });
+    assert.equal(response.status, 400);
+  }
+});
+
 test('Midjourney U1–U4 selection and both variations send only the task and one-based index', async () => {
   const path = '/api/apimart/midjourney';
   for (const [action, taskId, index] of [
