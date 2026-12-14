@@ -37,6 +37,29 @@ export function wireCurve(start: Point, end: Point, zoom: number) {
   return segment(controls(start, end, zoom), 0, 1);
 }
 
+type Bounds = { left: number; top: number; right: number; bottom: number };
+
+function midpoint(a: Point, b: Point) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+// A cubic lies inside its control polygon. Subdivide only the pieces whose
+// bounds overlap the marquee, including the bends of backwards connections.
+function intersects([a, b, c, d]: Bezier, box: Bounds, depth: number): boolean {
+  const left = Math.min(a.x, b.x, c.x, d.x), right = Math.max(a.x, b.x, c.x, d.x);
+  const top = Math.min(a.y, b.y, c.y, d.y), bottom = Math.max(a.y, b.y, c.y, d.y);
+  if (right < box.left || left > box.right || bottom < box.top || top > box.bottom) return false;
+  if (a.x >= box.left && a.x <= box.right && a.y >= box.top && a.y <= box.bottom) return true;
+  if (depth === 0 || (right - left < .25 && bottom - top < .25)) return true;
+  const ab = midpoint(a, b), bc = midpoint(b, c), cd = midpoint(c, d);
+  const abc = midpoint(ab, bc), bcd = midpoint(bc, cd), center = midpoint(abc, bcd);
+  return intersects([a, ab, abc, center], box, depth - 1) || intersects([center, bcd, cd, d], box, depth - 1);
+}
+
+export function wireIntersectsBox(start: Point, end: Point, box: Bounds) {
+  return intersects(controls(start, end, 1), box, 24);
+}
+
 /** Running highlights use a radial light, rather than a percentage of the stroke.
  * Eight curve samples match the reference's length estimate in canvas units. */
 export function wirePacket(start: Point, end: Point) {

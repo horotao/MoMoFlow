@@ -92,6 +92,7 @@ import { initialNodes, nodeTypes } from './nodes';
 import { isCanvasGroup, isCanvasImageNode, isCanvasRouter, isNodeLocked, type AppNode } from './nodes/types';
 import { initialEdges, edgeTypes } from './edges';
 import { ConnectionLine } from './edges/ConnectionLine';
+import { WireSelectionProvider } from './edges/WireSelectionProvider';
 import { useConnectionGesture } from './edges/useConnectionGesture';
 
 import { WorkflowStorage, type Workflow } from './persistence/workflowStorage';
@@ -728,7 +729,9 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
   />;
 
   return (
-    <><CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><LessonPlayback session={academy.session}><ReactFlow
+    <><CanvasPortPointerContext.Provider value={registerPortPointer}><CanvasColorTagContext.Provider value={colorTagContext}><CanvasMentionContext.Provider value={commitMention}><CanvasHistoryContext.Provider value={history}><ImageInspectorElement.Provider value={imageInspector}><ProjectNameContext.Provider value={projectSession?.project.name ?? '未命名项目'}><CanvasNodeMenuContext.Provider value={openNodeMenu}><LessonPlayback session={academy.session}>
+    <WireSelectionProvider nodes={nodes} setEdges={setEdges}>
+    <ReactFlow
       ref={canvasRef}
       data-zoom-scope={zoomScope}
       tabIndex={0}
@@ -963,6 +966,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
       <CanvasNavigation pendingZoom={pendingZoom} academy={academy.button} />
       <ApiSettingsDialog open={apiSettingsOpen} onClose={() => setApiSettingsOpen(false)} onTestConnection={testApiConnection} />
     </ReactFlow>
+    </WireSelectionProvider>
     {packaged && <TechniqueEditCanvas graph={packaged} canvas={canvasRef}>{builder}</TechniqueEditCanvas>}
     </LessonPlayback></CanvasNodeMenuContext.Provider></ProjectNameContext.Provider></ImageInspectorElement.Provider></CanvasHistoryContext.Provider></CanvasMentionContext.Provider></CanvasColorTagContext.Provider></CanvasPortPointerContext.Provider>{academy.content}</>
   );

@@ -1,12 +1,13 @@
 import { isActionType } from '../nodes/types';
 import { isActionResultWire } from '../nodes/actionNode/shared/result';
 import { takeMentionWireAnimation } from './mentionWireAnimation';
-import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, useStoreApi, type EdgeProps } from '@xyflow/react';
 import { useModelTaskStore } from '../components/useModelTasks';
 import { useNodeGenerationRunning } from '../nodes/visibleCanvasText';
 import { portCenter, workflowNode, workflowPort } from './workflowPort';
 import { wireCurve, wirePacket, wirePacketCenter } from './wireGeometry';
+import { WireEndpointsContext } from './wireSelection';
 import { scheduleFrameBatch, type ReadOnce } from '../components/frameBatch';
 import './workflowWire.css';
 
@@ -22,8 +23,9 @@ function wireEndpoint(port: Element | undefined, techniqueHost: HTMLElement | un
   return { x: new DOMPoint(card.getBoundingClientRect()[side], 0).matrixTransform(inverse).x, y: center.y };
 }
 
-export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY }: EdgeProps) {
+export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY, selectable, selected }: EdgeProps) {
   const sweepId = useId();
+  const wires = useContext(WireEndpointsContext);
   const tasks = useModelTaskStore();
   const imageRunning = useSyncExternalStore(tasks.subscribe,
     () => tasks.getSnapshot().some(task => task.nodeId === target && task.state === 'Running'));
@@ -99,7 +101,10 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
         const start = wireEndpoint(sourcePort(), sourceTechnique, 'right', inverse, { x: sourceX, y: sourceY });
         const end = wireEndpoint(targetPort(), targetTechnique, 'left', inverse, { x: targetX, y: targetY });
         nextCurve = wireCurve(start, end, 1);
-        if (nextCurve !== curve && light) packet = wirePacket(start, end);
+        if (nextCurve !== curve) {
+          wires?.set(id, { start, end });
+          if (light) packet = wirePacket(start, end);
+        }
       }
       // All edges finish reading their ports before any path invalidates layout.
       return () => {
@@ -144,6 +149,7 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
     if (element.matches(':hover')) reveal();
     cancelDraw = scheduleFrameBatch(measure, true);
     return () => {
+      wires?.delete(id);
       hide();
       observer.disconnect();
       reduced.removeEventListener('change', wake);
@@ -152,8 +158,22 @@ export function WorkflowEdge({ id, source, target, sourceHandleId, targetHandleI
       element.removeEventListener('pointerenter', reveal);
       element.removeEventListener('pointerleave', hide);
     };
-  }, [store, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY, running]);
+  }, [store, source, target, sourceHandleId, targetHandleId, sourceX, sourceY, targetX, targetY, running, wires, id]);
   return <g ref={group} data-wire-family={family}
+    className={wires ? 'nokey' : undefined}
+    onClick={event => {
+      if (!wires || !selectable) return;
+      const state = store.getState();
+      state.domNode?.focus({ preventScroll: true });
+      if (!event.shiftKey && !event.metaKey && !event.ctrlKey) return;
+      event.stopPropagation();
+      // A node selection can include all its incident wires. Start a fresh
+      // wire selection so deleting it cannot also delete those nodes.
+      const hadNodes = state.nodes.some(node => node.selected);
+      if (hadNodes) state.resetSelectedElements();
+      store.setState({ nodesSelectionActive: false });
+      state.triggerEdgeChanges([{ type: 'select', id, selected: hadNodes || !selected }]);
+    }}
     data-action-result={isActionResultWire({sourceHandle: sourceHandleId, targetHandle: targetHandleId}) || undefined}
     data-node-selected={connectedNodeSelected || undefined} data-running={running || undefined}>
     <path className="workflow-wire" />
