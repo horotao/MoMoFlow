@@ -31,14 +31,14 @@ export function hasImageDimensions(image: ImageDimensions): image is Required<Im
 }
 
 export function canvasImageSize(ratio: string, result?: ImageDimensions, reference?: ImageDimensions,
-  generation?: Pick<PreviewTask, 'imageRequest' | 'nanoBananaRequest' | 'seedreamRequest'>) {
+  generation?: Pick<PreviewTask, 'imageRequest' | 'nanoBananaRequest' | 'seedreamRequest' | 'upscale'>) {
   // A pending preview uses the submitted request, even if the next-run controls
   // change. Historical previews keep using their own image dimensions.
   const requestedRatio = generation
     ? generation.imageRequest?.size ?? generation.nanoBananaRequest?.aspectRatio ?? generation.seedreamRequest?.size ?? ratio
     : ratio;
   const [width, height] = requestedRatio.split(/[:x]/).map(Number);
-  const dimensions = (generation ? undefined : result) ?? (requestedRatio === 'auto' ? reference : undefined) ?? { width, height };
+  const dimensions = (generation ? generation.upscale : result) ?? (requestedRatio === 'auto' ? reference : undefined) ?? { width, height };
   if (!hasImageDimensions(dimensions)) return { width: canvasImageBaseSize, height: canvasImageBaseSize };
   const scale = canvasImageBaseSize / Math.min(dimensions.width, dimensions.height);
   return { width: Math.round(dimensions.width * scale), height: Math.round(dimensions.height * scale) };

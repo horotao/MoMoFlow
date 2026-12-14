@@ -13,7 +13,7 @@ function waitForPoll(signal: AbortSignal, interval: number) {
 
 export async function requestApimartImage<T>(
   path: string,
-  input: { outputFormat?: string; prompt: string; images: string[] },
+  input: { outputFormat?: string; prompt?: string; images: string[] },
   credentialHeaders: Record<string, string>,
   signal: AbortSignal,
   readResult: (result: { taskCredits?: number; imageUrl?: unknown; imageUrls?: unknown; format?: unknown }) => Promise<T>,

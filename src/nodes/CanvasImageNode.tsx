@@ -35,6 +35,7 @@ import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
+import { openImageUpscale } from './useCanvasImageUpscale';
 import { useCanvasImageQuickAction } from './useCanvasImageQuickAction';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
@@ -171,10 +172,12 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
     else dismissNotice(nodeNoticeId(key));
   };
   const gridSplit = useCanvasImageGridSplit(id, active, Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active, reportGridSplitError);
-  const addQuickAction = useCanvasImageQuickAction(id, !active || Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
+  const toolsDisabled = Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy;
+  const addQuickAction = useCanvasImageQuickAction(id, !active || toolsDisabled);
+  const upscale = active && !toolsDisabled ? () => openImageUpscale(id) : undefined;
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
-  usePublishVisibleImage(id, active);
+  usePublishVisibleImage(id, active, Boolean(upscale));
   const [loadedSizes, setLoadedSizes] = useState<Record<string, { width: number; height: number }>>({});
   const dimensions = (asset?: FileAsset) => asset && (hasImageDimensions(asset) ? asset : loadedSizes[asset.url] ?? asset);
   const firstReference = inpaintInput?.image ?? inputs.find(input => input.asset)?.asset;
@@ -263,7 +266,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   };
   const { output, toolbarHidden, replacing, ...frame } = chrome;
   return <div className="canvas-image-mount" style={{ width, height }}>
-    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
+    <ImagePromptNode batchReference={batchReference} {...controls} {...frame} editModeLabel={maskedEdit.label ?? draw.label ?? (removeBackground.active ? '移除背景中' : gridSplit.busy ? '正在切分' : task?.upscale ? `正在放大到 ${task.upscale.imageSize}` : task && inpaintInput?.mode === 'outpaint' ? '正在扩图' : undefined)}
       promptMentions={promptEdge || inpaintInput ? [] : composer.mentions} mentionCandidates={inpaintInput ? [] : mentions.candidates} onMentionEdit={promptEdge || inpaintInput ? undefined : mentions.onEdit}
       prompt={prompt} promptReadOnly={Boolean(promptEdge || data.lessonPreset)} onPromptChange={prompt => edit({ prompt })}
       enhancing={enhancing} onEnhance={promptEdge ? undefined : () => { void handleEnhance(); }}
@@ -315,7 +318,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
         className: 'nodrag nopan', ...controls, ...(maskedEdit.inpainting ? maskedEdit.controls : {}), hidden: toolbarHidden, downloadDisabled: !active,
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !active || replacing || activeTasks.length > 0,
         onDraw: draw.open, drawActive: draw.active,
-        onSplitGrid: gridSplit.onSplit,
+        onSplitGrid: gridSplit.onSplit, onUpscale: upscale,
         onAddAction: addQuickAction,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,

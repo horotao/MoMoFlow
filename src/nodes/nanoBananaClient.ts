@@ -6,8 +6,27 @@ import { uploadApimartImages } from './apimartUpload.ts';
 import { downloadApimartResult, encodeRasterImage } from './apimartResult.ts';
 import { assetResources } from './assetResources.ts';
 import { readImage } from './imageGenerationClient.ts';
-import { isNanoBanana3, nanoBananaInputFormats, nanoBananaImageLimitMiB, nanoBananaMaxImages, nanoBananaMaxInputBytes, nanoBananaProModel, validateNanoBananaModel, validateNanoBananaSettings, type NanoBananaRequest } from './nanoBanana.ts';
+import { upscaleProblem, type UpscaleResolution } from './imageUpscale.ts';
+import { isNanoBanana3, nanoBanana3ExtModel, nanoBananaInputFormats, nanoBananaImageLimitMiB, nanoBananaMaxImages, nanoBananaMaxInputBytes, nanoBananaProModel, validateNanoBananaModel, validateNanoBananaSettings, type NanoBananaRequest } from './nanoBanana.ts';
 import type { FileAsset } from './types';
+
+export async function requestImageUpscale(url: string, imageSize: UpscaleResolution, signal: AbortSignal): Promise<FileAsset> {
+  signal.throwIfAborted();
+  const headers = apiCredentialHeaders('apimart');
+  const blob = await readImage(url, signal, false, nanoBananaInputFormats);
+  // Validate the actual bytes before uploading, even for old or remote assets.
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const problem = upscaleProblem({ width: bitmap.width, height: bitmap.height, size: blob.size }, imageSize);
+    if (problem) throw new Error(problem);
+  } finally { bitmap.close(); }
+  const images = await uploadApimartImages([blob], headers, signal);
+  const input = { model: nanoBanana3ExtModel, generationType: 'upscale', imageSize, outputFormat: 'png', images };
+  return requestApimartImage('/api/nano-banana', input, headers, signal, async result => {
+    const [asset] = await downloadImageAssets([result.imageUrl], result, signal, 'Nano-Banana-3-Upscale', imageSize === '8K');
+    return asset;
+  });
+}
 
 export async function requestNanoBanana(input: NanoBananaRequest, signal: AbortSignal): Promise<FileAsset[]> {
   const credentialHeaders = apiCredentialHeaders('apimart');

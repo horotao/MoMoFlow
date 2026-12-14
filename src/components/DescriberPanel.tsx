@@ -1,4 +1,5 @@
 import { useWorkflowExecution } from './useWorkflowExecution';
+import { useCanvasImageUpscale } from '../nodes/useCanvasImageUpscale';
 import { ExecutionProblem, isModelNode } from '../nodes/executionGraph';
 import { apimartExtMarkupError } from '../nodes/sunburst';
 import { composerModelId } from '../nodes/imageComposerSettings';
@@ -49,6 +50,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     else if (source === 'model') showNotice({ kind: 'model-run', description });
     else if (!inline) showNotice({ kind: 'selection-run', key: reason ?? '', description });
   }, [getNode, taskStore, showNotice]);
+  const { retry: retryUpscale, toolbar: upscaleToolbar } = useCanvasImageUpscale(execution, reportError);
   const runImage = useCallback((ids: string[], existingImagesOnly = false) => {
     const node = ids.length === 1 ? getNode(ids[0]) : undefined;
     const quantity = (node && isSunburstNode(node) ? node.data.composer?.quantity : undefined) ?? taskStore.getRuns();
@@ -115,6 +117,7 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
   const retryTask = useCallback((task: PreviewTask) => {
     const node = getNodes().find((item) => item.id === task.nodeId);
     if (!node || !isModelNode(node) || node.data.locked) return;
+    if (task.upscale) return retryUpscale(task);
     try {
       const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
         ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
@@ -125,6 +128,6 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
       if (isCanvasImageNode(node)) taskStore.feedback.rejectRetry(task, description);
       showNotice({ kind: unsupportedMarkup ? 'model-markup' : 'model-retry', description });
     }
-  }, [getNodes, execution, clearSelectionErrors, taskStore, showNotice]);
-  return <TaskManager onRetry={retryTask} onFocus={focusNode} />;
+  }, [getNodes, execution, clearSelectionErrors, taskStore, showNotice, retryUpscale]);
+  return <><TaskManager onRetry={retryTask} onFocus={focusNode} />{upscaleToolbar}</>;
 }

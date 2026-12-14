@@ -11,6 +11,7 @@ export type PreviewTask = {
   batchBinding?: import('./batch').BatchBinding;
   id: string; batchId: string; nodeId: string; model: string; createdAt: number;
   midjourneyRequest?: MidjourneyRequest;
+  upscale?: import('./imageUpscale').UpscaleRequest;
   grokImageRequest?: GrokImageRequest;
   imageRequest?: SunburstRequest; nanoBananaRequest?: NanoBananaRequest; seedreamRequest?: SeedreamRequest; klingImageRequest?: KlingImageRequest;
   progress: number; state: TaskState; started: number; error?: string; notice?: string; label?: string;
@@ -20,7 +21,8 @@ export type PreviewTask = {
 export const isActiveTask = (task: PreviewTask) => task.state === 'Queued' || task.state === 'Running';
 export const imageTaskRequest = (task: PreviewTask) => task.imageRequest ?? task.seedreamRequest ?? task.nanoBananaRequest ?? task.klingImageRequest ?? task.midjourneyRequest ?? task.grokImageRequest;
 
-export function modelTaskLabel(task: Pick<PreviewTask, 'model' | 'seedreamGroup' | 'imageVariant'>): string {
+export function modelTaskLabel(task: Pick<PreviewTask, 'model' | 'seedreamGroup' | 'imageVariant' | 'upscale'>): string {
+  if (task.upscale) return `放大图片 · ${task.upscale.imageSize}`;
   const group = task.seedreamGroup;
   const name = task.imageVariant ? `GPT Image 2.6 ${task.imageVariant}` : imageModelName(task.model);
   return name + (group ? ` · 原图 ${group.index + 1}/${group.total}` : '');

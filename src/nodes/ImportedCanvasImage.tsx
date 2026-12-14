@@ -8,6 +8,8 @@ import { downloadAsset } from './fileMedia';
 import { useCanvasImageCrop } from './useCanvasImageCrop';
 import { useCanvasImageDraw } from './useCanvasImageDraw';
 import { useCanvasImageGridSplit } from './useCanvasImageGridSplit';
+import { openImageUpscale } from './useCanvasImageUpscale';
+import { usePublishVisibleImage } from './visibleCanvasImage';
 import { useCanvasImageQuickAction } from './useCanvasImageQuickAction';
 import { useCanvasMaskedImageEdit } from './useCanvasMaskedImageEdit';
 import { useCanvasImageRemoveBackground } from './useCanvasImageRemoveBackground';
@@ -40,7 +42,10 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
     else dismissNotice(nodeNoticeId(key));
   };
   const gridSplit = useCanvasImageGridSplit(id, asset, Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active, reportGridSplitError);
-  const addQuickAction = useCanvasImageQuickAction(id, !asset || Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy);
+  const toolsDisabled = Boolean(frame.locked) || replacing || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy;
+  const addQuickAction = useCanvasImageQuickAction(id, !asset || toolsDisabled);
+  const upscale = asset && !toolsDisabled ? () => openImageUpscale(id) : undefined;
+  usePublishVisibleImage(id, asset, Boolean(upscale));
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
 
@@ -72,7 +77,7 @@ export function ImportedCanvasImage({ id, asset, results = [], chrome }: { id: s
         className: 'nodrag nopan', ...(maskedEdit.inpainting ? maskedEdit.controls : {}), hidden: toolbarHidden, locked: frame.locked,
         onCrop: crop.open, cropActive: crop.active, cropDisabled: !asset || replacing,
         onDraw: draw.open, drawActive: draw.active,
-        onSplitGrid: gridSplit.onSplit,
+        onSplitGrid: gridSplit.onSplit, onUpscale: upscale,
         onAddAction: addQuickAction,
         onRemoveBackground: removeBackground.start, removeBackgroundActive: removeBackground.active,
         onOutpaint: openOutpaint, outpaintActive: maskedEdit.outpainting,

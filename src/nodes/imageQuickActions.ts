@@ -2,8 +2,12 @@ import type { Edge } from '@xyflow/react';
 import { addNodeEntries } from '../components/add-node-menu/addNodeEntries.ts';
 import { libraryNodeFactories } from '../components/libraryCatalog.ts';
 import { actionHeight, overlayHeight } from './actionNode/shared/geometry.ts';
-import { canvasImageBaseSize } from './canvasImageGeometry.ts';
-import { isImageActionType, type CanvasImageAction } from './types.ts';
+import { referenceRatioSettings } from './imageReferenceRatio.ts';
+import { nanoBanana3ExtModel, nanoBananaMaxImages } from './nanoBanana.ts';
+import { defaultSunburstSettings } from './sunburst.ts';
+import type { UpscaleRequest, UpscaleResolution } from './imageUpscale';
+import { canvasImageBaseSize, canvasImageSize } from './canvasImageGeometry.ts';
+import { isImageActionType, type CanvasImage, type CanvasImageAction } from './types.ts';
 
 export type ImageActionNodeType = CanvasImageAction['type'];
 export type QuickImageActionType = 'color-grade' | 'image-filter' | 'blur';
@@ -49,8 +53,13 @@ export function placeQuickImageAction(
   occupied: readonly NodeRect[],
   type: ImageActionNodeType = 'color-grade',
 ): { x: number; y: number } {
-  const width = canvasImageBaseSize;
-  const height = type === 'overlay-image' ? overlayHeight : actionHeight(1);
+  return placeImageOutput(source, occupied, {
+    width: canvasImageBaseSize,
+    height: type === 'overlay-image' ? overlayHeight : actionHeight(1),
+  });
+}
+
+export function placeImageOutput(source: NodeRect, occupied: readonly NodeRect[], { width, height }: Pick<NodeRect, 'width' | 'height'>) {
   let x = source.x + source.width + outputGap;
   const y = source.y;
   for (const other of [...occupied].sort((a, b) => a.x - b.x)) {
@@ -59,6 +68,23 @@ export function placeQuickImageAction(
     }
   }
   return { x, y };
+}
+
+export function createUpscaleNode(position: CanvasImage['position'], dimensions: Pick<UpscaleRequest, 'width' | 'height'>, resolution: UpscaleResolution): CanvasImage {
+  const node: CanvasImage = {
+    id: crypto.randomUUID(), type: 'sunburst', origin: [.5, 0], selected: true,
+    position: { x: position.x + canvasImageSize('auto', dimensions).width / 2, y: position.y },
+    data: {
+      ...defaultSunburstSettings, label: `放大图片 · ${resolution}`, provider: 'apimart', imageInputs: nanoBananaMaxImages,
+      composer: {
+        prompt: '', quantity: 1, ratio: 'auto',
+        selection: { modelIds: ['nano-banana-3'], multiple: false, autoSelect: false },
+        modelSettings: { 'nano-banana-3': { channel: nanoBanana3ExtModel, resolution } },
+      },
+    },
+  };
+  Object.assign(node.data, referenceRatioSettings(node.data, dimensions));
+  return node;
 }
 
 export function buildQuickImageAction(

@@ -60,9 +60,10 @@ function stopActionDescription(row: HTMLElement) {
   row.querySelector('.image-tools-more-description-text')?.getAnimations().forEach(animation => animation.cancel());
 }
 
-export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, onOutpaint, onSplitGrid, onAddAction, active, disabled = false }: {
+export function ImageToolsMenu({ onCrop, onDraw, onUpscale, onRemoveBackground, onInpaint, onOutpaint, onSplitGrid, onAddAction, active, disabled = false }: {
   onCrop?: () => void;
   onDraw?: () => void;
+  onUpscale?: () => void;
   onRemoveBackground?: () => void;
   onInpaint?: () => void;
   onOutpaint?: () => void;
@@ -82,7 +83,7 @@ export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, 
   const tools: ToolEntry[] = [
     { id: 'crop', icon: 'metadata-crop', label: '裁剪', action: active && active !== 'crop' ? undefined : onCrop },
     { id: 'draw', icon: 'draw', label: '绘制', action: active && active !== 'draw' ? undefined : onDraw },
-    { id: 'upscale', icon: 'metadata-upscale', label: '放大图片' },
+    { id: 'upscale', icon: 'metadata-upscale', label: '放大图片', action: active ? undefined : onUpscale },
     { id: 'remove-background', icon: 'metadata-remove-background', label: '移除背景', action: active ? undefined : onRemoveBackground },
     { id: 'inpaint', icon: 'metadata-edit', label: '局部重绘', action: active && active !== 'inpaint' ? undefined : onInpaint },
     { id: 'outpaint', icon: 'metadata-extend', label: '扩图', action: active ? undefined : onOutpaint },
@@ -116,6 +117,7 @@ export function ImageToolsMenu({ onCrop, onDraw, onRemoveBackground, onInpaint, 
       <ScrollArea className="image-tools-menu-scroll-area" viewportClassName="image-tools-menu-scroll fluid-scroll-fade">
         {tools.map(({ id, icon, label, action }) => <DropdownMenu.Item key={id} disabled={disabled || !action} onSelect={() => {
           skipTriggerFocus.current = true;
+          if (id === 'upscale') trigger.current?.focus({ preventScroll: true });
           setOpen(false);
           action?.();
         }}>

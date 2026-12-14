@@ -3,7 +3,8 @@ import { routedEdges } from './router.ts';
 import { grokImageModel } from './grokImage.ts';
 import { annotationOutput, storedAnnotationResult } from './annotationGraph.ts';
 import { seedreamModel } from './seedream.ts';
-import { nanoBananaModel } from './nanoBanana.ts';
+import { nanoBanana3ExtModel, nanoBananaModel } from './nanoBanana.ts';
+import { modelInputSignatureVersion } from './generationRecord.ts';
 import { klingImageModel } from './klingImage.ts';
 import { sunburstModelForProvider } from './sunburst.ts';
 import { composerExecutionNode, composerModelId } from './imageComposerSettings.ts';
@@ -11,7 +12,7 @@ import type { AppNode, FileAsset } from './types';
 import type { PreviewTask } from './taskQueue';
 import { imageTaskRequest, isActiveTask, modelTaskLabel } from './taskQueue.ts';
 import { ModelRequestCancelled, ModelRequestTimeout } from './modelRequestError.ts';
-import { isImageGeneratorNode, isNodeLocked } from './types.ts';
+import { isCanvasImageNode, isImageGeneratorNode, isNodeLocked } from './types.ts';
 import { executionInputs, executionSourceAssets, fixedOutput, graphGuard, isModelNode, nodeProblem, preflight, prepareModel, requestSignature, reusable, selectedResult, stableSignature, type ExecutionGraph } from './executionGraph.ts';
 import { effectiveSunburstSettings, imageOutput } from './sunburstRun.ts';
 import { mapAssets } from '../persistence/workflowStorage.ts';
@@ -26,14 +27,26 @@ export type ExecutionIO = {
   patch: (id: string, data: Record<string, unknown>, publishImmediately?: boolean) => void;
   onImageGenerated?: (prompt: string) => Promise<void>;
 };
-type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
+type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; upscale?: PreviewTask['upscale']; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
 type Flight = { nodeId: string; tasks: string[]; controller: AbortController; consumers: Set<AbortSignal>; promise: Promise<Record<string, unknown>> };
 type ModelAttempt = { prepared: PreviewTask; signature: string };
 type RunOptions = {
+  upscale?: PreviewTask['upscale'];
   retry?: { taskId?: string; batchBinding?: BatchBinding };
   existingImagesOnly?: boolean;
   additions?: { sourceId: string; graph: ExecutionGraph; publish: () => void };
 };
+
+function runGuard(graph: ExecutionGraph, { id, binding, refreshImages, upscale }: Pick<Root, 'id' | 'binding' | 'refreshImages' | 'upscale'>) {
+  if (!upscale) return graphGuard({ ...batchGraph(graph, binding), refreshImages }, id, true);
+  // The chosen version is pinned for this request. Browsing source history
+  // must not redirect or cancel it, but deleting the branch must cancel it.
+  if (!graph.nodes.some(node => node.id === upscale.sourceNodeId)
+    || !graph.edges.some(edge => edge.source === upscale.sourceNodeId && edge.target === id && edge.targetHandle === 'image-0')) {
+    throw new Error('放大图片的原图或连线已删除。');
+  }
+  return graphGuard({ nodes: graph.nodes, edges: [] }, id, true);
+}
 
 function describeAttempt(task: PreviewTask, prepared: PreviewTask): PreviewTask {
   const described = { ...task, model: prepared.model, seedreamGroup: prepared.seedreamGroup };
@@ -85,7 +98,7 @@ export class WorkflowExecution {
     const graph = { ...snapshot, edges: routedEdges(snapshot.edges) };
     this.graph = graph;
     for (const root of this.roots) {
-      try { if (graphGuard({ ...batchGraph(graph, root.binding), refreshImages: root.refreshImages }, root.id, true) !== root.guard) root.controller.abort('输入或输出选择已变化，请重新运行。'); }
+      try { if (runGuard(graph, root) !== root.guard) root.controller.abort('输入或输出选择已变化，请重新运行。'); }
       catch { root.controller.abort('依赖节点已删除或连接失效。'); }
     }
   }
@@ -93,7 +106,7 @@ export class WorkflowExecution {
     this.graph = { ...this.graph, nodes: this.graph.nodes.map(node => node.id === id ? { ...node, data: { ...node.data, ...data } } as AppNode : node) };
     // Only an engine-owned successful commit advances edit guards. Cancelled
     // roots stay cancelled, even when undo later restores the same input hash.
-    for (const root of this.roots) if (!root.controller.signal.aborted) root.guard = graphGuard({ ...batchGraph(this.graph, root.binding), refreshImages: root.refreshImages }, root.id, true);
+    for (const root of this.roots) if (!root.controller.signal.aborted) root.guard = runGuard(this.graph, root);
     this.io.patch(id, data, publishImmediately);
   }
   private graphFor(root: Root): ExecutionGraph {
@@ -121,7 +134,7 @@ export class WorkflowExecution {
       return snapshot ? { ...asset, url: snapshot.url, contentHash: snapshot.contentHash ?? asset.contentHash } : asset;
     }) };
   }
-  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions, retry }: RunOptions = {}) {
+  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions, retry, upscale }: RunOptions = {}) {
     if (this.stopped) throw new Error('执行器已关闭。');
     const requested = new Set(ids);
     if (!requested.size) return Promise.resolve(false);
@@ -142,19 +155,34 @@ export class WorkflowExecution {
       }
       return [{ id, binding: retry.batchBinding }];
     });
-    if (bindings.some(plan => plan.binding)) {
+    if (upscale) {
+      const target = graph.nodes.find(node => node.id === targets[0]);
+      const source = graph.nodes.find(node => node.id === upscale.sourceNodeId);
+      const image = source && selectedResult(source);
+      if (runs !== 1 || targets.length !== 1 || bindings.length !== 1 || bindings[0].binding
+        || !target || !isCanvasImageNode(target) || target.data.imageSource || isNodeLocked(target)
+        || !image || image.id !== upscale.sourceId || image.url !== upscale.url) {
+        throw new Error('放大图片的原图或目标已变化，请重新选择。');
+      }
+    } else if (bindings.some(plan => plan.binding)) {
       for (const { id, binding } of bindings) preflight(batchGraph(plannedGraph, binding), [id], runs);
     } else preflight(plannedGraph, targets, runs);
     const batchId = crypto.randomUUID();
     const planned = bindings.map(({ id, binding }) => {
       const node = graph.nodes.find(item => item.id === id)!;
       const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions)), retryOf: retry?.taskId, batchBinding: binding });
-      const firstTask = placeholder();
+      const firstTask: PreviewTask = placeholder();
+      if (upscale) {
+        firstTask.model = nanoBanana3ExtModel;
+        firstTask.upscale = upscale;
+        firstTask.label = modelTaskLabel(firstTask);
+        firstTask.notice = undefined;
+      }
       const tasks = firstTask.model === klingImageModel ? [firstTask]
         : [firstTask, ...Array.from({ length: runs - 1 }, placeholder)];
       const root: Root = {
         binding, refreshImages, existingImagesOnly, id, sourceId, batchId, tasks: tasks.map(task => task.id),
-        controller: new AbortController(), guard: graphGuard(batchGraph(plannedGraph, binding), id, true),
+        controller: new AbortController(), upscale, guard: runGuard(graph, { id, binding, refreshImages, upscale }),
         memo: new Map(), remote: new Map(), outputs: new Map(), releases: [],
       };
       return { root, tasks };
@@ -166,12 +194,20 @@ export class WorkflowExecution {
     const roots = planned.map(({ root }) => root);
     roots.forEach(root => this.roots.add(root));
     this.store.update(current => [...current, ...planned.flatMap(({ tasks }) => tasks)]);
-    for (const root of roots) {
+    for (const { root, tasks } of planned) {
       // Deferral lets every selected target register before dependency traversal.
       root.done = Promise.resolve().then(async () => {
         const signal = root.controller.signal;
         const release = this.io.retain(this.graph);
         try {
+          if (upscale) {
+            // Never traverse or regenerate the source, even if its prompt changed.
+            const { imageSize, sourceId } = upscale;
+            const signature = stableSignature([modelInputSignatureVersion, nanoBanana3ExtModel, { generationType: 'upscale', imageSize, sourceId }]);
+            const output = await this.executeModel(root.id, tasks[0], signature, tasks[0].id, signal, existingImagesOnly);
+            this.pinOutput(root, root.id, output);
+            return;
+          }
           const initialGraph = this.graphFor(root);
           const sources = executionSourceAssets(initialGraph, root.id, targets);
           // Existing generated images are required assets. Check them before any
@@ -386,7 +422,7 @@ export class WorkflowExecution {
       releaseSlot = await this.acquireModelSlot(controller.signal);
       aborted(controller.signal);
       // APIMart owns its polling deadline.
-      if (prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.midjourneyRequest && !prepared.grokImageRequest) {
+      if (!prepared.upscale && prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.midjourneyRequest && !prepared.grokImageRequest) {
         const deadline = 310000;
         timeout = setTimeout(() => controller.abort(new ModelRequestTimeout('请求超时；不会自动重试。')), deadline);
       }

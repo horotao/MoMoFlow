@@ -105,3 +105,32 @@ test('EXT enforces its reference limit and keeps transparent output in PNG', () 
   assert.throws(() => buildNanoBananaRequest({ ...ext, images }), /10 MiB/);
   assert.equal(buildNanoBananaRequest({ ...ext, images, model: 'gemini-nano-banana-3' }).images.length, 1);
 });
+
+test('EXT single-image upscale submits only the upscale fields and reads settled credits', async () => {
+  const calls: string[] = [];
+  const request = { model: 'nano-banana-3-ext', generationType: 'upscale', imageSize: '8K', outputFormat: 'png', images: [png] };
+  const upstream: typeof fetch = async (url, init) => {
+    const { pathname } = new URL(String(url));
+    calls.push(pathname);
+    if (pathname === '/v1/uploads/images') return Response.json({ url: 'https://cdn.example/photo.png' });
+    if (pathname === '/v1/images/generations') {
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        model: 'nano-banana-3-ext', generation_type: 'upscale', image_urls: ['https://cdn.example/photo.png'],
+        resolution: '8K', output_format: 'png',
+      });
+      return Response.json({ code: 200, data: [{ task_id: 'task_upscale' }] });
+    }
+    return Response.json({ data: { status: 'completed', billing_status: 'settled', credits_cost: .19,
+      result: { images: [{ url: ['https://cdn.example/large.png'] }] } } });
+  };
+  for (const patch of [{ model: 'gemini-nano-banana-3' }, { images: [] }, { images: [png, png] },
+    { imageSize: '1K' }, { outputFormat: 'jpeg' }, { prompt: 'draw instead' }, { generationType: 'unknown' }]) {
+    assert.equal((await invoke(upstream, '/api/nano-banana', { ...request, ...patch })).status, 400);
+  }
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await invoke(upstream, '/api/nano-banana', request), { status: 200, result: { taskId: 'task_upscale' } });
+  assert.deepEqual(await invoke(upstream, '/api/apimart/task', { taskId: 'task_upscale', outputFormat: 'png' }), {
+    status: 200, result: { status: 'completed', taskId: 'task_upscale', format: 'png', imageUrl: 'https://cdn.example/large.png', taskCredits: .19 },
+  });
+  assert.deepEqual(calls, ['/v1/uploads/images', '/v1/images/generations', '/v1/tasks/task_upscale']);
+});

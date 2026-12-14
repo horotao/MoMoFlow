@@ -4,7 +4,7 @@ import { estimateApimartImageCredits, estimateImageCost, estimatedPromptTokens }
 import { creditLabel } from './mediaCredits.ts';
 import { textCostLabel as usdLabel } from './textPricing.ts';
 import { extImageOutputCredits, isApimartExt, sunburstResolutions } from './sunburst.ts';
-import { nanoBanana3ExtModel } from './nanoBanana.ts';
+import { nanoBanana3ExtCredits, nanoBanana3ExtModel } from './nanoBanana.ts';
 import { klingImageOutputCredits, klingImageResolutions } from './klingImage.ts';
 import { seedreamOutputCredits, seedreamReferenceCredits, seedreamResolutions } from './seedream.ts';
 import type { SunburstNode } from './types.ts';
@@ -56,7 +56,7 @@ function modelCost(data: ImageData, prompts: string[], references: number) {
       // APIMart Gold, https://apimart.ai/zh/model/nano-banana-3 (2026-12-09).
       // Estimate one output per run. Thinking and extra layers vary by response.
       if (model === 'nano-banana-3' && nanoChannel === nanoBanana3ExtModel) {
-        const price = { '1K': 0.12, '2K': 0.14, '4K': 0.18, '8K': 0.2 }[resolution];
+        const price = nanoBanana3ExtCredits[resolution];
         return price && outputs * price;
       }
       const referenceTokens = model === 'nano-banana-3' ? 1120 : 1536;

@@ -2,6 +2,8 @@ export const nanoBananaModel = 'gemini-nano-banana-2.1';
 export const nanoBananaProModel = 'gemini-3-pro-image-preview';
 export const nanoBanana3Model = 'gemini-nano-banana-3';
 export const nanoBanana3ExtModel = 'nano-banana-3-ext';
+// APIMart Gold per output. EXT publishes a single price table by resolution.
+export const nanoBanana3ExtCredits: Readonly<Record<string, number>> = { '1K': 0.12, '2K': 0.14, '4K': 0.18, '8K': 0.2 };
 export const isNanoBanana3 = (model: unknown) => model === nanoBanana3Model || model === nanoBanana3ExtModel;
 export const nanoBanana3Choices = {
   channel: [nanoBanana3Model, nanoBanana3ExtModel],

@@ -18,6 +18,8 @@ import { nodeAssetUrls } from './assetResources.ts';
 import { changeComposerSettings } from './imageComposerSettings.ts';
 import { imageModelBranches } from './imageModelBranches.ts';
 import { imageModel } from './imageMetadata.ts';
+import { createUpscaleNode, placeImageOutput } from './imageQuickActions.ts';
+import { canvasImageSize } from './canvasImageGeometry.ts';
 
 const file = (id: string): AppNode => ({ id, type: 'file', position: { x: 0, y: 0 }, data: { assets: [{ id, name: id, kind: 'image', url: `blob:${id}` }] } });
 const generator = (id: string): AppNode => ({ id, type: 'sunburst', position: { x: 0, y: 0 }, data: { ...defaultSunburstSettings, imageInputs: 1 } });
@@ -527,6 +529,70 @@ const textNode = (id: string, text: string): AppNode => ({ id, type: 'text', pos
 async function until(check: () => boolean) { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 1)); } assert.fail('condition not reached'); }
 const changeAsset = (graph: ExecutionGraph, id: string, assetId: string): ExecutionGraph => ({ ...graph, nodes: graph.nodes.map(node => node.id === id ? { ...file(id), data: { assets: [{ id: assetId, name: assetId, kind: 'image', url: `blob:${assetId}` }] } } as AppNode : node) });
 const generatedAsset = (id: string): FileAsset => ({ id, name: id, kind: 'image', url: `blob:${id}` });
+
+function upscaleFixture() {
+  const image = { ...generatedAsset('chosen'), width: 1536, height: 1024 };
+  const source = createLibraryNode('image', { x: 0, y: 0 }) as CanvasImage;
+  source.data.results = [image, generatedAsset('other')];
+  source.data.activeResultId = image.id;
+  source.data.composer.prompt = 'edited after generation';
+  const size = canvasImageSize('auto', image);
+  const position = placeImageOutput({ x: 0, y: 0, ...size }, [], size);
+  const output = createUpscaleNode(position, image, '4K');
+  const link = edge(source.id, output.id, 'image-0', 'result');
+  const upscale = { sourceNodeId: source.id, sourceId: image.id, url: image.url, imageSize: '4K' as const, width: image.width, height: image.height };
+  return { source, output, upscale, graph: { nodes: [source, output], edges: [link] } };
+}
+
+test('upscale queues the adjacent generator immediately and fills that same node from the selected version', async () => {
+  const { graph, source, output, upscale } = upscaleFixture();
+  const h = harness(graph);
+  assert.equal(canConnect(graph.edges[0], graph.nodes, []), true);
+  assert.equal(output.position.x, 576 + 64 + 576 / 2);
+  assert.equal(isImportedCanvasImage(output), false);
+  const done = h.engine.run([output.id], 1, undefined, { upscale });
+  const [task] = h.store.getSnapshot();
+  assert.equal(h.requests.length, 0);
+  assert.equal(task.state, 'Queued');
+  assert.equal(task.nodeId, output.id);
+  assert.equal(modelTaskLabel(task), '放大图片 · 4K');
+  assert.deepEqual(canvasImageSize('1:1', undefined, undefined, task), { width: 576, height: 384 });
+  assert.throws(() => h.engine.run([output.id], 1), /运行中的任务/);
+  const moved = { x: 1100, y: 400 };
+  h.edit(current => ({ ...current, nodes: [
+    { ...source, data: { ...source.data, activeResultId: 'other' } }, { ...output, position: moved },
+  ] }));
+  assert.equal(await done, true);
+  assert.deepEqual(h.requests.map(item => [item.nodeId, item.model, item.upscale?.url]), [[output.id, 'nano-banana-3-ext', 'blob:chosen']]);
+  assert.equal(h.graph.nodes.length, 2);
+  assert.equal(selectedResult(h.node(source.id))?.id, 'other');
+  assert.deepEqual(h.node(output.id).position, moved);
+  const result = selectedResult(h.node(output.id))!;
+  assert.equal(result.generation?.taskId, task.id);
+  assert.deepEqual(JSON.parse(result.generation!.inputSignature)[2], { generationType: 'upscale', imageSize: '4K', sourceId: 'chosen' });
+  assert.equal(h.store.getSnapshot()[0].state, 'Done');
+  h.engine.dispose();
+});
+
+test('undo, disconnect and queue cancellation discard late upscale results, even after restoring the branch', async () => {
+  for (const action of ['undo', 'disconnect', 'cancel']) {
+    const { graph, source, output, upscale } = upscaleFixture();
+    let resolve!: (asset: FileAsset) => void;
+    const h = harness(graph, () => new Promise<FileAsset>(done => { resolve = done; }));
+    const done = h.engine.run([output.id], 1, undefined, { upscale });
+    await until(() => h.requests.length === 1);
+    if (action === 'cancel') h.store.update(tasks => tasks.map(task => ({ ...task, state: 'Cancelled' })));
+    else h.edit(() => ({ nodes: action === 'undo' ? [source] : graph.nodes, edges: [] }));
+    h.edit(() => graph);
+    resolve(generatedAsset('late'));
+    assert.equal(await done, false);
+    await until(() => h.discarded.length === 1);
+    assert.equal(h.store.getSnapshot()[0].state, 'Cancelled');
+    assert.equal(selectedResult(h.node(output.id)), undefined);
+    assert.equal(selectedResult(h.node(source.id))?.id, 'chosen');
+    h.engine.dispose();
+  }
+});
 
 test('Runs = 3 continues independent attempts after first or middle failure without retrying', async () => {
   for (const failureIndex of [0, 1]) {

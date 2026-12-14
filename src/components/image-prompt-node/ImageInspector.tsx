@@ -3,7 +3,8 @@ import { useStore } from '@xyflow/react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { FileAsset, SunburstNode } from '../../nodes/types';
 import { selectedImageResult } from '../../nodes/annotationGraph';
-import { useVisibleCanvasImage } from '../../nodes/visibleCanvasImage';
+import { openImageUpscale } from '../../nodes/useCanvasImageUpscale';
+import { useCanUpscale, useVisibleCanvasImage } from '../../nodes/visibleCanvasImage';
 import { assetResources } from '../../nodes/assetResources';
 import { measureAsset } from '../../nodes/fileMedia';
 import { creditLabel } from '../../nodes/mediaCredits';
@@ -25,6 +26,7 @@ export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
   });
   const data = useStore(state => selectedId ? state.nodeLookup.get(selectedId)?.data : undefined) as SunburstNode['data'] | undefined;
   const asset = useVisibleCanvasImage(selectedId, data ? selectedImageResult({ data }) : undefined);
+  const canUpscale = useCanUpscale(selectedId);
   if (!data) return null;
   return <aside ref={panelRef} className="image-inspector nodrag nopan nowheel" aria-label="图片检查器" data-has-image={Boolean(asset)}
     onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
@@ -34,6 +36,7 @@ export function ImageInspector({ panelRef }: { panelRef?: Ref<HTMLElement> }) {
     <ImageInformation key={`${selectedId}:${asset?.id ?? 'empty'}:${asset?.url ?? ''}`} asset={asset}
       onOutpaint={selectedId && !data.locked ? () => requestNodeCommand(selectedId, 'outpaint') : undefined}
       onCrop={selectedId && !data.locked ? () => requestImageCrop(selectedId) : undefined}
+      onUpscale={selectedId && canUpscale ? () => openImageUpscale(selectedId) : undefined}
       onRemoveBackground={selectedId && !data.locked ? () => requestImageRemoveBackground(selectedId) : undefined}
       name={data.label || asset?.name || 'Image'} generated={data.imageSource !== 'imported'} assets={data.results} />
     <ImageGenerationOptions />
@@ -46,7 +49,10 @@ const tools: { icon: ImagePromptIconName; label: string }[] = [
   { icon: 'metadata-remove-background', label: '移除背景' },
 ];
 
-function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, onRemoveBackground }: { asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[]; onOutpaint?: () => void; onCrop?: () => void; onRemoveBackground?: () => void }) {
+function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, onUpscale, onRemoveBackground }: {
+  asset?: FileAsset; name: string; generated: boolean; assets?: FileAsset[];
+  onOutpaint?: () => void; onCrop?: () => void; onUpscale?: () => void; onRemoveBackground?: () => void;
+}) {
   const [measured, setMeasured] = useState(asset);
   const [preview, setPreview] = useState(false);
   const openingPreview = useRef(false);
@@ -95,8 +101,9 @@ function ImageInformation({ asset, name, generated, assets, onOutpaint, onCrop, 
   ] : [];
   return <MediaInformationCard label="图片信息" name={name} rows={rows}>
     <footer>{tools.map(tool => {
-      const action = tool.icon === 'metadata-extend' ? onOutpaint : tool.icon === 'metadata-crop' ? onCrop : tool.icon === 'metadata-remove-background' ? onRemoveBackground : undefined;
-      const supported = tool.icon === 'metadata-extend' || tool.icon === 'metadata-crop' || tool.icon === 'metadata-remove-background';
+      const action = tool.icon === 'metadata-extend' ? onOutpaint : tool.icon === 'metadata-crop' ? onCrop
+        : tool.icon === 'metadata-upscale' ? onUpscale : tool.icon === 'metadata-remove-background' ? onRemoveBackground : undefined;
+      const supported = tool.icon !== 'metadata-edit';
       return <button key={tool.icon} type="button" disabled={!supported || !asset || !action}
         onClick={action} aria-label={supported ? tool.label : `${tool.label}（预留）`}
         title={supported ? tool.label : `${tool.label}（预留）`}><ImagePromptIcon name={tool.icon} /></button>;

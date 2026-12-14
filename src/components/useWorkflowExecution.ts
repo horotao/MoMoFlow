@@ -9,7 +9,7 @@ import { readExecutionAsset } from '../nodes/executionAssets';
 import { assetResources, nodeAssetUrls } from '../nodes/assetResources';
 import { requestSunburst } from '../nodes/sunburstClient';
 import { requestSeedream } from '../nodes/seedreamClient';
-import { requestNanoBanana } from '../nodes/nanoBananaClient';
+import { requestImageUpscale, requestNanoBanana } from '../nodes/nanoBananaClient';
 import { requestKlingImage } from '../nodes/klingImageClient';
 import { advanceEstimatedProgress } from '../nodes/taskQueue';
 import { useModelTaskStore } from './useModelTasks';
@@ -81,6 +81,7 @@ export const workflowIO: Omit<import('../nodes/workflowExecution').ExecutionIO, 
     }
   },
   request: (task, signal) => {
+    if (task.upscale) return requestImageUpscale(task.upscale.url, task.upscale.imageSize, signal);
     if (task.midjourneyRequest) return requestMidjourney(task.midjourneyRequest, signal);
     if (task.grokImageRequest) return requestGrokImage(task.grokImageRequest, signal);
     if (task.klingImageRequest) return requestKlingImage(task.klingImageRequest, signal);
