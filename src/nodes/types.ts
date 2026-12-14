@@ -28,6 +28,8 @@ export const isCanvasTextNode = (node: AppNode): node is CanvasText => node.type
 export type FileAsset = {
   techniqueBatchId?: string;
   taskCredits?: number;
+  // APIMart's grid task and one-based position, independent of the local queue ID.
+  midjourney?: import('./midjourney').MidjourneySource;
   id: string; name: string; url: string; kind: 'image' | 'video' | 'audio' | '3d'; size?: number; width?: number; height?: number;
   mimeType?: string; duration?: number; createdAt?: number;
   // Preserve gray-mask semantics through pass-through nodes and saved snapshots.

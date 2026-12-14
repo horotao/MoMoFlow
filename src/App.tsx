@@ -315,7 +315,7 @@ function CanvasFlow({ storage, saved, projectSession }: FlowProps) {
     const style = document.createElement('style');
     const scope = `[data-zoom-scope="${CSS.escape(zoomScope)}"]`;
     style.textContent = `${scope} :is(
-      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .action-close, .concat-input, .grade-toolbar,
+      .image-node-heading, .image-node-port-ring, .image-node-port-dot, .midjourney-variations, .action-close, .concat-input, .grade-toolbar,
       .workflow-wire-hit, .canvas-group, .canvas-group-resize-frame, .canvas-text-resize-frame, .image-edit-mode, .image-node-reference,
       .tb-source-frame, .tb-source-header
     ) {}

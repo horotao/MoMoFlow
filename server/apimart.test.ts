@@ -476,3 +476,23 @@ test('Midjourney forwards only Imagine fields, validates bounds and polls indivi
   assert.deepEqual((await poll({ status: 'SUCCESS', image_urls: urls, grid_image_url: images[0] })).body.imageUrls, urls);
   assert.match((await poll({ status: 'FAILURE', fail_reason: 'invalid prompt' })).body.error, /invalid prompt/);
 });
+
+test('Midjourney U1–U4 selection and both variations send only the task and one-based index', async () => {
+  const path = '/api/apimart/midjourney';
+  for (const [action, taskId, index] of [
+    ['upscale', 'task_grid', 4], ['low-variation', 'task_single', 1], ['high-variation', 'task_single', 1],
+  ] as const) {
+    const response = await invoke({ action, taskId, index, ...input, images: [png], custom_id: 'ignored' }, async (url, init) => {
+      assert.equal(url, `https://api.apimart.ai/v1/midjourney/generations/${action}`);
+      assert.equal(init?.method, 'POST');
+      assert.deepEqual(JSON.parse(String(init.body)), { task_id: taskId, index });
+      return Response.json({ code: 200, data: [{ task_id: 'task_next' }] });
+    }, { path });
+    assert.deepEqual(response, { status: 200, body: { taskId: 'task_next' } });
+  }
+  for (const fields of [{ action: 'reroll' }, { taskId: '../task' }, { taskId: '' }, { index: 0 }, { index: 5 },
+    { index: 1.5 }, { index: '2' }, { action: 'high-variation', index: 3 }]) {
+    const response = await invoke({ taskId: 'task_grid', index: 1, action: 'upscale', ...fields }, async () => assert.fail(), { path });
+    assert.equal(response.status, 400);
+  }
+});

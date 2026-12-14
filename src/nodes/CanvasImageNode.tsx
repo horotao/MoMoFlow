@@ -22,6 +22,7 @@ import { useModelTasks } from '../components/useModelTasks';
 import { imageTaskRequest, isActiveTask, type PreviewTask } from './taskQueue';
 import { downloadAsset } from './fileMedia';
 import { savedImagePrompt } from './generationRecord';
+import { midjourneySource, midjourneyVariationEvent, midjourneyVariationLabels, type MidjourneyVariationChoice } from './midjourney';
 import { imageInputHandles, imageInputLimit, isImageInputHandle } from './connectionRules';
 import { imageRunEstimates } from '../components/image-prompt-node/imagePromptModels';
 import { changeComposerSettings, composerAspectRatio, composerAspectRatios, composerModelSelection, composerQuantityRange } from './imageComposerSettings';
@@ -47,6 +48,10 @@ import './CanvasImageNode.css';
 
 // All Image nodes share the selection check for the same React Flow nodes array.
 const multipleSelection = new WeakMap<readonly Node[], boolean>();
+const variationButtons = [
+  { strength: 'low', icon: 'arrows-right', label: '弱' },
+  { strength: 'high', icon: 'arrows-shuffle-2', label: '强' },
+] as const;
 const generationState = (task: PreviewTask) => ({
   id: task.id, startedAt: task.started || undefined, estimatedSeconds: imageRunEstimates[task.model] ?? 25,
   progress: task.state === 'Queued' ? 0 : undefined,
@@ -175,6 +180,22 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
   const toolsDisabled = Boolean(data.locked) || chrome.replacing || activeTasks.length > 0 || crop.active || draw.active || maskedEdit.active || removeBackground.active || gridSplit.busy;
   const addQuickAction = useCanvasImageQuickAction(id, !active || toolsDisabled);
   const upscale = active && !toolsDisabled ? () => openImageUpscale(id) : undefined;
+  const variationActions = !toolsDisabled && !chrome.toolbarHidden && midjourneySource(active) && (
+    <div className="midjourney-variations nodrag nopan nokey" role="group" aria-label="Midjourney 变体"
+      onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
+      {variationButtons.map(({ strength, icon, label }) => (
+        <button key={strength} type="button" aria-label={midjourneyVariationLabels[strength]} onClick={event => {
+          if (event.detail > 1) return;
+          window.dispatchEvent(new CustomEvent<MidjourneyVariationChoice>(midjourneyVariationEvent, {
+            detail: { sourceNodeId: id, sourceId: active.id, strength },
+          }));
+        }}>
+          <ImagePromptIcon name={icon} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   const openOutpaint = removeBackground.active ? undefined : maskedEdit.openOutpaint;
   useNodeCommand(id, 'outpaint', () => openOutpaint?.());
   usePublishVisibleImage(id, active, Boolean(upscale));
@@ -276,7 +297,7 @@ function GeneratingCanvasImage({ id, data, edges, connectable, chrome }: {
       onCancelGeneration={lesson?.cancel}
       generation={lesson?.generation ?? (task ? generationState(task) : null)}
       result={active ? <img src={active.url} alt={active.name} onLoad={rememberSize(active)} /> : undefined}
-      editAsset={active} resultOverlay={removeBackground.overlay}
+      editAsset={active} resultOverlay={removeBackground.overlay} resultActions={variationActions}
       onPreviewImage={active ? () => setPreviewOpen(true) : undefined}
       variants={variants} activeVariant={task ? results.length + activeTasks.indexOf(task) : history.activeVariant}
       onVariantDragOut={history.onVariantDragOut}

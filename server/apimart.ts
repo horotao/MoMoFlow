@@ -1,5 +1,5 @@
 import { settledTaskCredits } from '../src/nodes/mediaCredits.ts';
-import { validateMidjourneyRequest } from '../src/nodes/midjourney.ts';
+import { isMidjourneySource, validateMidjourneyRequest } from '../src/nodes/midjourney.ts';
 import { videoReferenceAudioByteLimit } from '../src/nodes/videoReferenceAudio.ts';
 import { sunoRequest, sunoTracks } from '../src/nodes/suno.ts';
 import { parseVideoTaskResult, planVideoRequest, videoReferenceUrl } from '../src/nodes/apimartVideo.ts';
@@ -146,6 +146,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
       }
       let input: Record<string, unknown> = {};
       let generation: GenerationRequest | undefined;
+      let imagePath = '/images/generations';
       let videoPlan: ReturnType<typeof planVideoRequest> | undefined;
       let videos: string[] = [], audio: string[] = [];
       try {
@@ -163,8 +164,17 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         } else if (path === '/api/apimart/images') generation = buildApimartRequest(input);
         else if (path === '/api/apimart/seedream') generation = buildSeedreamRequest(input);
         else if (path === '/api/apimart/midjourney') {
-          const { images, ...body } = validateMidjourneyRequest(input);
-          generation = { images: parseReferenceImages(images), body };
+          imagePath = '/midjourney/generations';
+          const { action } = input;
+          if (action === undefined) {
+            const { images, ...body } = validateMidjourneyRequest(input);
+            generation = { images: parseReferenceImages(images), body };
+          } else {
+            if (action !== 'upscale' && action !== 'low-variation' && action !== 'high-variation') throw new Error('不支持的 Midjourney 操作。');
+            if (!isMidjourneySource(input) || (action !== 'upscale' && input.index !== 1)) throw new Error('Midjourney 任务编号或选图序号无效。');
+            imagePath += `/${action}`;
+            generation = { images: [], body: { task_id: input.taskId, index: input.index } };
+          }
         } else if (path === '/api/apimart/grok') {
           const { prompt, size, images } = validateGrokImageRequest(input);
           generation = { images: parseReferenceImages(images), body: { model: grokImageModel, prompt, n: 1,
@@ -224,7 +234,7 @@ export function createApimartMiddleware(defaultKey: string, providerFetch: typeo
         if (generation.markup && !markupUrl) return;
         const result = music ? await call('/music/generations', generation.body)
           : videoPlan ? await call('/videos/generations', videoPlan.withMedia(imageUrls, videos, audio))
-          : await call(path === '/api/apimart/midjourney' ? '/midjourney/generations' : '/images/generations', { ...generation.body, ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+          : await call(imagePath, { ...generation.body, ...(imageUrls.length ? { image_urls: imageUrls } : {}),
             ...(markupUrl ? { markup_url: markupUrl } : {}) });
         if ((video || music) && result?.code !== undefined && result.code !== 200 && result.code !== 202) {
           const failure = result.error as { message?: unknown } | undefined;

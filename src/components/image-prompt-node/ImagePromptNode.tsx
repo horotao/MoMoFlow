@@ -78,6 +78,7 @@ export interface ImagePromptNodeProps {
   generation?: ImagePromptGenerationState | null;
   result?: ReactNode;
   resultOverlay?: ReactNode;
+  resultActions?: ReactNode;
   editAsset?: FileAsset;
   onPreviewImage?: () => void;
   /** Optional result history; the host owns which result is displayed. */
@@ -116,7 +117,7 @@ export function ImagePromptNode({
   selected: selectedValue, defaultSelected = false, onSelectedChange,
   locked: lockedValue, defaultLocked = false, onLockedChange,
   title = 'Image', onTitleChange, modelLabel, modelBrand, editModeLabel, modelSelection, defaultModelSelection = defaultImagePromptModelSelection, onModelSelectionChange, aspectRatio: aspectRatioValue, defaultAspectRatio = '1:1', onAspectRatioChange,
-  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, editAsset, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
+  suggestion = 'Oil paint macro, impasto texture', className = '', toolbar, canvasImageToolbar, generation = null, result, resultOverlay, resultActions, editAsset, onPreviewImage, variants = [], activeVariant = 0, onVariantChange, onVariantDragOut,
   presetRun, onGenerate, onCancelGeneration, canGenerateWithoutPrompt = false, onMention, onDictate, onEnhance, enhancing = false, onImageInput, onAddConnectedNode, imageInputCount = 0, imageInputLimit = 16,
   promptMentions, mentionCandidates, onMentionEdit,
   references = [], batchReference, onRemoveReference, onReorderReferences, referenceScale, outputConnected = false,
@@ -313,6 +314,7 @@ export function ImagePromptNode({
           }}>{kind === 'audio' ? result : <ImagePromptResult
             // A newly appended action result has its own reveal. Crossfade only when browsing its history.
             key={assetKind === 'image' ? variants.length : undefined} variantId={activeVariantId}>{result}</ImagePromptResult>}{resultOverlay}{elementEdit?.overlay}</div>}
+          {hasResult && !busy && !elementEdit?.overlay && resultActions}
           {assetKind === 'text' && textResult}
           {!assetKind && <div className="image-node-surface">
             <div className="image-node-surface-body">

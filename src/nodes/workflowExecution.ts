@@ -5,6 +5,7 @@ import { annotationOutput, storedAnnotationResult } from './annotationGraph.ts';
 import { seedreamModel } from './seedream.ts';
 import { nanoBanana3ExtModel, nanoBananaModel } from './nanoBanana.ts';
 import { modelInputSignatureVersion } from './generationRecord.ts';
+import { midjourneyModel, midjourneySource, type MidjourneyVariation } from './midjourney.ts';
 import { klingImageModel } from './klingImage.ts';
 import { sunburstModelForProvider } from './sunburst.ts';
 import { composerExecutionNode, composerModelId } from './imageComposerSettings.ts';
@@ -27,23 +28,31 @@ export type ExecutionIO = {
   patch: (id: string, data: Record<string, unknown>, publishImmediately?: boolean) => void;
   onImageGenerated?: (prompt: string) => Promise<void>;
 };
-type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; upscale?: PreviewTask['upscale']; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
+type Root = { binding?: BatchBinding; refreshImages: ReadonlySet<string>; existingImagesOnly?: boolean; id: string; sourceId?: string; batchId: string; controller: AbortController; guard: string; upscale?: PreviewTask['upscale']; variation?: MidjourneyVariation; tasks: string[]; memo: Map<string, Promise<void>>; remote: Map<string, FileAsset>; outputs: Map<string, Record<string, unknown>>; releases: (() => void)[]; done?: Promise<void> };
 type Flight = { nodeId: string; tasks: string[]; controller: AbortController; consumers: Set<AbortSignal>; promise: Promise<Record<string, unknown>> };
 type ModelAttempt = { prepared: PreviewTask; signature: string };
 type RunOptions = {
   upscale?: PreviewTask['upscale'];
+  variation?: MidjourneyVariation;
   retry?: { taskId?: string; batchBinding?: BatchBinding };
   existingImagesOnly?: boolean;
   additions?: { sourceId: string; graph: ExecutionGraph; publish: () => void };
 };
 
-function runGuard(graph: ExecutionGraph, { id, binding, refreshImages, upscale }: Pick<Root, 'id' | 'binding' | 'refreshImages' | 'upscale'>) {
-  if (!upscale) return graphGuard({ ...batchGraph(graph, binding), refreshImages }, id, true);
+function runGuard(graph: ExecutionGraph, { id, binding, refreshImages, upscale, variation }: Pick<Root, 'id' | 'binding' | 'refreshImages' | 'upscale' | 'variation'>) {
+  const branch = variation ?? upscale;
+  if (!branch) return graphGuard({ ...batchGraph(graph, binding), refreshImages }, id, true);
   // The chosen version is pinned for this request. Browsing source history
   // must not redirect or cancel it, but deleting the branch must cancel it.
-  if (!graph.nodes.some(node => node.id === upscale.sourceNodeId)
-    || !graph.edges.some(edge => edge.source === upscale.sourceNodeId && edge.target === id && edge.targetHandle === 'image-0')) {
-    throw new Error('放大图片的原图或连线已删除。');
+  const source = graph.nodes.find(node => node.id === branch.sourceNodeId);
+  if (!source || !graph.edges.some(edge => edge.source === source.id && edge.target === id && edge.targetHandle === 'image-0')) {
+    throw new Error(variation ? '变体的原图或连线已删除。' : '放大图片的原图或连线已删除。');
+  }
+  if (variation) {
+    const asset = isCanvasImageNode(source) && isModelNode(source)
+      ? source.data.results?.find(item => item.id === variation.sourceId) : undefined;
+    const grid = midjourneySource(asset);
+    if (!grid || grid.taskId !== variation.taskId || grid.index !== variation.index) throw new Error('Midjourney 原图已变化，请重新选择。');
   }
   return graphGuard({ nodes: graph.nodes, edges: [] }, id, true);
 }
@@ -134,13 +143,13 @@ export class WorkflowExecution {
       return snapshot ? { ...asset, url: snapshot.url, contentHash: snapshot.contentHash ?? asset.contentHash } : asset;
     }) };
   }
-  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions, retry, upscale }: RunOptions = {}) {
+  run(ids: string[], runs: number, seedreamGroupId?: string, { existingImagesOnly = false, additions, retry, upscale, variation }: RunOptions = {}) {
     if (this.stopped) throw new Error('执行器已关闭。');
     const requested = new Set(ids);
     if (!requested.size) return Promise.resolve(false);
     const targets = [...new Set([...requested, ...(additions?.graph.nodes.map(node => node.id) ?? [])])];
     const running = new Set([...this.roots].map(root => root.id).concat([...this.flights.values()].map(flight => flight.nodeId)));
-    const sourceId = additions?.sourceId;
+    const sourceId = variation ? undefined : additions?.sourceId;
     if (targets.some(id => running.has(id)) || [...this.roots].some(root => root.sourceId && requested.has(root.sourceId))) {
       throw new Error('选中节点已有运行中的任务，请等待完成后再运行。');
     }
@@ -155,7 +164,16 @@ export class WorkflowExecution {
       }
       return [{ id, binding: retry.batchBinding }];
     });
-    if (upscale) {
+    if (variation) {
+      const target = graph.nodes.find(node => node.id === targets[0]);
+      const source = graph.nodes.find(node => node.id === variation.sourceNodeId);
+      if (targets.length !== 1 || runs !== 1 || upscale || bindings.length !== 1 || bindings[0].binding
+        || !target || !isCanvasImageNode(target) || target.data.imageSource || isNodeLocked(target) || target.id === variation.sourceNodeId
+        || !source || isNodeLocked(source) || (!retry && selectedResult(source)?.id !== variation.sourceId)
+        || (variation.strength !== 'low' && variation.strength !== 'high')) {
+        throw new Error('请选择一张可生成变体的 Midjourney 图片。');
+      }
+    } else if (upscale) {
       const target = graph.nodes.find(node => node.id === targets[0]);
       const source = graph.nodes.find(node => node.id === upscale.sourceNodeId);
       const image = source && selectedResult(source);
@@ -170,7 +188,7 @@ export class WorkflowExecution {
     const batchId = crypto.randomUUID();
     const planned = bindings.map(({ id, binding }) => {
       const node = graph.nodes.find(item => item.id === id)!;
-      const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions)), retryOf: retry?.taskId, batchBinding: binding });
+      const placeholder = () => ({ ...this.placeholder(node, batchId, Boolean(additions), variation), retryOf: retry?.taskId, batchBinding: binding });
       const firstTask: PreviewTask = placeholder();
       if (upscale) {
         firstTask.model = nanoBanana3ExtModel;
@@ -182,7 +200,7 @@ export class WorkflowExecution {
         : [firstTask, ...Array.from({ length: runs - 1 }, placeholder)];
       const root: Root = {
         binding, refreshImages, existingImagesOnly, id, sourceId, batchId, tasks: tasks.map(task => task.id),
-        controller: new AbortController(), upscale, guard: runGuard(graph, { id, binding, refreshImages, upscale }),
+        controller: new AbortController(), upscale, variation, guard: runGuard(graph, { id, binding, refreshImages, upscale, variation }),
         memo: new Map(), remote: new Map(), outputs: new Map(), releases: [],
       };
       return { root, tasks };
@@ -200,10 +218,11 @@ export class WorkflowExecution {
         const signal = root.controller.signal;
         const release = this.io.retain(this.graph);
         try {
-          if (upscale) {
+          if (upscale || variation) {
             // Never traverse or regenerate the source, even if its prompt changed.
-            const { imageSize, sourceId } = upscale;
-            const signature = stableSignature([modelInputSignatureVersion, nanoBanana3ExtModel, { generationType: 'upscale', imageSize, sourceId }]);
+            const parameters = upscale ? { generationType: 'upscale', imageSize: upscale.imageSize, sourceId: upscale.sourceId }
+              : { generationType: 'variation', ...variation };
+            const signature = stableSignature([modelInputSignatureVersion, tasks[0].model, parameters]);
             const output = await this.executeModel(root.id, tasks[0], signature, tasks[0].id, signal, existingImagesOnly);
             this.pinOutput(root, root.id, output);
             return;
@@ -244,12 +263,17 @@ export class WorkflowExecution {
     const requestedRoots = roots.filter(root => requested.has(root.id));
     return Promise.all(requestedRoots.map(root => root.done)).then(() => requestedRoots.every(root => root.outputs.has(root.id)));
   }
-  private placeholder(node: AppNode, batchId: string, distinguishVariants = false): PreviewTask {
+  private placeholder(node: AppNode, batchId: string, distinguishVariants = false, variation?: MidjourneyVariation): PreviewTask {
     if (!isModelNode(node)) nodeProblem(node, '节点已下线或不能运行。');
+    const base = { id: crypto.randomUUID(), nodeId: node.id, batchId, createdAt: Date.now(), state: 'Queued' as const, progress: 0, started: 0 };
+    if (variation) {
+      const task = { model: midjourneyModel, midjourneyVariation: variation };
+      return { ...base, ...task, label: modelTaskLabel(task) };
+    }
     const selected = composerExecutionNode(node);
     let model: string;
     let imageVariant: PreviewTask['imageVariant'];
-    if (selected.type === 'sunburst' && [klingImageModel, grokImageModel, 'midjourney'].includes(composerModelId(selected.data))) {
+    if (selected.type === 'sunburst' && [klingImageModel, grokImageModel, midjourneyModel].includes(composerModelId(selected.data))) {
       model = composerModelId(selected.data);
     } else if (selected.type === 'sunburst') {
       const settings = effectiveSunburstSettings(selected);
@@ -258,7 +282,7 @@ export class WorkflowExecution {
     } else {
       model = selected.type === 'seedream' ? seedreamModel : selected.data.model ?? nanoBananaModel;
     }
-    return { id: crypto.randomUUID(), nodeId: node.id, batchId, label: modelTaskLabel({ model, imageVariant }), model, imageVariant, createdAt: Date.now(), state: 'Queued', progress: 0, started: 0, notice: '等待上游' };
+    return { ...base, label: modelTaskLabel({ model, imageVariant }), model, imageVariant, notice: '等待上游' };
   }
   private expandRootTasks(root: Root, attempts: ModelAttempt[]) {
     const current = this.store.getSnapshot();
@@ -422,7 +446,7 @@ export class WorkflowExecution {
       releaseSlot = await this.acquireModelSlot(controller.signal);
       aborted(controller.signal);
       // APIMart owns its polling deadline.
-      if (!prepared.upscale && prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.midjourneyRequest && !prepared.grokImageRequest) {
+      if (!prepared.upscale && prepared.imageRequest?.provider !== 'apimart' && !prepared.seedreamRequest && !prepared.nanoBananaRequest && !prepared.klingImageRequest && !prepared.midjourneyRequest && !prepared.midjourneyVariation && !prepared.grokImageRequest) {
         const deadline = 310000;
         timeout = setTimeout(() => controller.abort(new ModelRequestTimeout('请求超时；不会自动重试。')), deadline);
       }

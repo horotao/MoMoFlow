@@ -4,9 +4,11 @@ import { ExecutionProblem, isModelNode } from '../nodes/executionGraph';
 import { apimartExtMarkupError } from '../nodes/sunburst';
 import { composerModelId } from '../nodes/imageComposerSettings';
 import { klingImageModel } from '../nodes/klingImage';
+import { midjourneyVariationEvent, type MidjourneyVariationChoice } from '../nodes/midjourney';
+import { buildMidjourneyVariation, revealImageOutput } from '../nodes/imageQuickActions';
 import { useCallback, useEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { useReactFlow } from '@xyflow/react';
+import { useReactFlow, useStoreApi } from '@xyflow/react';
 import { TaskManager } from './TaskManager';
 import { useModelTaskStore } from './useModelTasks';
 import type { PreviewTask } from '../nodes/taskQueue';
@@ -29,7 +31,9 @@ function executionErrorDetails(error: unknown) {
 }
 
 export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (prompt: string) => Promise<void> }) {
-  const { setNodes, setEdges, getNodes, getEdges, getNode, getNodesBounds, setCenter } = useReactFlow<AppNode>();
+  const flow = useReactFlow<AppNode>();
+  const canvas = useStoreApi();
+  const { setNodes, setEdges, getNodes, getEdges, getNode, getNodesBounds, setCenter } = flow;
   const taskStore = useModelTaskStore();
   const execution = useWorkflowExecution(onImageGenerated);
   const { show: showNotice, dismissByPrefix } = useCanvasNotifications();
@@ -85,6 +89,37 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     return () => { window.removeEventListener('describer-run', run); window.removeEventListener('sunburst-run', run); };
   }, [getNode, runImage, focusNode, reportError, clearSelectionErrors]);
   useEffect(() => {
+    const vary = (event: Event) => {
+      const choice = (event as CustomEvent<MidjourneyVariationChoice>).detail;
+      const source = flow.getNode(choice.sourceNodeId);
+      if (!execution.current || !source || !isCanvasImageNode(source) || isNodeLocked(source)
+        || (source.parentId && isNodeLocked(flow.getNode(source.parentId)))) return;
+      try {
+        const occupied = flow.getNodes().filter(node => !node.hidden && node.type !== 'canvas-group')
+          .map(node => flow.getNodesBounds([node.id]));
+        const { node, edge, variation, position, size } = buildMidjourneyVariation(source, choice, flow.getNodesBounds([source.id]), occupied);
+        void execution.current.run([node.id], 1, undefined, {
+          variation,
+          additions: {
+            sourceId: source.id, graph: { nodes: [node], edges: [edge] },
+            publish: () => flushSync(() => {
+              flow.setNodes(nodes => [...nodes.map(item => item.selected ? { ...item, selected: false } : item), node]);
+              flow.setEdges(edges => [...edges, edge]);
+            }),
+          },
+        });
+        const root = canvas.getState().domNode;
+        root?.focus({ preventScroll: true });
+        if (root) revealImageOutput(flow, root, position.x, size.width);
+        clearSelectionErrors();
+      } catch (error) {
+        showNotice({ kind: 'model-run', description: executionErrorDetails(error).description });
+      }
+    };
+    window.addEventListener(midjourneyVariationEvent, vary);
+    return () => window.removeEventListener(midjourneyVariationEvent, vary);
+  }, [execution, flow, canvas, clearSelectionErrors, showNotice]);
+  useEffect(() => {
     const selectedRuns = new Map<string, Promise<boolean>>();
     let disposed = false;
     const runSelection = (event: Event) => {
@@ -119,9 +154,11 @@ export function DescriberPanel({ onImageGenerated }: { onImageGenerated?: (promp
     if (!node || !isModelNode(node) || node.data.locked) return;
     if (task.upscale) return retryUpscale(task);
     try {
-      const count = isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
+      const count = !task.midjourneyVariation && isCanvasImageNode(node) && composerModelId(node.data) === klingImageModel
         ? task.klingImageRequest?.count ?? node.data.composer.quantity : 1;
-      void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, { retry: { taskId: task.id, batchBinding: task.batchBinding } });
+      void execution.current?.run([task.nodeId], count, task.seedreamGroup?.imageId, {
+        variation: task.midjourneyVariation, retry: { taskId: task.id, batchBinding: task.batchBinding },
+      });
       clearSelectionErrors();
     } catch (error) {
       const { description, unsupportedMarkup } = executionErrorDetails(error);

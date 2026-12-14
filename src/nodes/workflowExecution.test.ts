@@ -18,7 +18,9 @@ import { nodeAssetUrls } from './assetResources.ts';
 import { changeComposerSettings } from './imageComposerSettings.ts';
 import { imageModelBranches } from './imageModelBranches.ts';
 import { imageModel } from './imageMetadata.ts';
-import { createUpscaleNode, placeImageOutput } from './imageQuickActions.ts';
+import { savedImagePrompt } from './generationRecord.ts';
+import { midjourneySource } from './midjourney.ts';
+import { buildMidjourneyVariation, createUpscaleNode, placeImageOutput } from './imageQuickActions.ts';
 import { canvasImageSize } from './canvasImageGeometry.ts';
 
 const file = (id: string): AppNode => ({ id, type: 'file', position: { x: 0, y: 0 }, data: { assets: [{ id, name: id, kind: 'image', url: `blob:${id}` }] } });
@@ -529,6 +531,117 @@ const textNode = (id: string, text: string): AppNode => ({ id, type: 'text', pos
 async function until(check: () => boolean) { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 1)); } assert.fail('condition not reached'); }
 const changeAsset = (graph: ExecutionGraph, id: string, assetId: string): ExecutionGraph => ({ ...graph, nodes: graph.nodes.map(node => node.id === id ? { ...file(id), data: { assets: [{ id: assetId, name: assetId, kind: 'image', url: `blob:${assetId}` }] } } as AppNode : node) });
 const generatedAsset = (id: string): FileAsset => ({ id, name: id, kind: 'image', url: `blob:${id}` });
+
+function midjourneyFixture() {
+  const node = createLibraryNode('image', { x: 0, y: 0 }) as CanvasImage;
+  node.data.composer = { ...node.data.composer, prompt: '', quantity: 4 };
+  node.data.results = ['grid_a', 'grid_b'].flatMap(taskId => [1, 2, 3, 4].map(index => {
+    const id = taskId + index;
+    return { ...generatedAsset(id), width: 1024, height: 1536, midjourney: { taskId, index },
+      generation: { version: 1 as const, taskId: 'local_' + taskId, outputSignature: id,
+        inputSignature: JSON.stringify(['model-input-v1', 'midjourney', { prompt: 'original' }]) } };
+  }));
+  node.data.activeResultId = 'grid_b2';
+  const bounds = { x: 100, y: 200, width: 384, height: 576 };
+  const choice = { sourceNodeId: node.id, sourceId: 'grid_b2', strength: 'low' as const };
+  const { node: output, edge: link, variation } = buildMidjourneyVariation(node, choice, bounds, [bounds]);
+  return { node, bounds, choice, output, link, variation, graph: { nodes: [node, output], edges: [link] } };
+}
+
+test('a variation creates a connected Midjourney generator and only publishes the new grid to that node', async () => {
+  const { node, output, link, variation } = midjourneyFixture();
+  const graph = { nodes: [node], edges: [edge('missing-batch', node.id, 'prompt', 'batch')] };
+  const h = harness(graph, async () => [1, 2, 3, 4].map(index => ({
+    ...generatedAsset('new' + index), midjourney: { taskId: 'new_grid', index },
+  })));
+  assert.equal(canConnect(link, [node, output], []), true);
+  assert.deepEqual(output.position, { x: 100 + 384 + 64 + 192, y: 200 });
+  assert.equal(output.data.composer.ratio, '2:3');
+  assert.equal(output.data.composer.quantity, 1);
+  assert.equal(output.data.composer.prompt, 'original');
+  assert.deepEqual(output.data.composer.selection?.modelIds, ['midjourney']);
+  assert.equal(output.data.label, '弱变体');
+  assert.throws(() => h.engine.run([node.id], 1, undefined, { variation }));
+  const pending = h.engine.run([output.id], 1, undefined, {
+    variation, additions: {
+      sourceId: node.id, graph: { nodes: [output], edges: [link] },
+      publish: () => h.edit(current => ({ nodes: [...current.nodes, output], edges: [...current.edges, link] })),
+    },
+  });
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.graph.nodes.length, 2);
+  assert.equal(selectedResult(h.node(output.id)), undefined);
+  const [task] = h.store.getSnapshot();
+  assert.equal(task.state, 'Queued');
+  assert.equal(task.nodeId, output.id);
+  assert.equal(modelTaskLabel(task), 'Midjourney · 弱变体');
+  assert.deepEqual(canvasImageSize('1:1', undefined, undefined, task), { width: 384, height: 576 });
+  assert.equal(await pending, true);
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.requests[0].midjourneyVariation, {
+    ...variation, taskId: 'grid_b', index: 2, width: 1024, height: 1536, prompt: 'original',
+  });
+  assert.deepEqual(h.node(node.id).data, node.data);
+  const saved = workflowSnapshot({ ...h.graph, colorMode: 'dark', viewport: { x: 0, y: 0, zoom: 1 } });
+  const savedOutput = saved.nodes.find(item => item.id === output.id) as CanvasImage;
+  assert.equal(savedOutput.data.results?.length, 4);
+  assert.equal(saved.nodes.length, 2);
+  const current = selectedResult(savedOutput)!;
+  assert.equal(current.generation?.taskId, task.id);
+  assert.equal(savedImagePrompt(current), 'original');
+  assert.equal(imageModel(current), 'Midjourney');
+  assert.deepEqual(midjourneySource(current), { taskId: 'new_grid', index: 4 });
+  assert.equal(midjourneySource({ ...current, midjourney: undefined }), undefined);
+  assert.equal(midjourneySource({ ...current, crop: { source: current, rect: { x: 0, y: 0, width: 1, height: 1 } } }), undefined);
+  h.engine.dispose();
+});
+
+test('strong and weak variations can run in separate nodes while the source browses other thumbnails', async () => {
+  const { node, output, bounds, choice, graph, variation } = midjourneyFixture();
+  const high = buildMidjourneyVariation(node, { ...choice, strength: 'high' }, bounds, [{ ...bounds, x: bounds.x + 448 }]);
+  assert.equal(high.node.position.x, output.position.x + 448);
+  assert.equal(high.node.data.label, '强变体');
+  const h = harness({ nodes: [...graph.nodes, high.node], edges: [...graph.edges, high.edge] },
+    async task => generatedAsset(task.midjourneyVariation!.strength));
+  const lowRun = h.engine.run([output.id], 1, undefined, { variation });
+  const highRun = h.engine.run([high.node.id], 1, undefined, { variation: high.variation });
+  h.edit(current => ({ ...current, nodes: current.nodes.map(item => item.id !== node.id ? item
+    : { ...node, data: { ...node.data, activeResultId: 'grid_a1' } }) }));
+  assert.deepEqual(await Promise.all([lowRun, highRun]), [true, true]);
+  assert.equal(selectedResult(h.node(node.id))?.id, 'grid_a1');
+  assert.equal(selectedResult(h.node(output.id))?.id, 'low');
+  assert.equal(selectedResult(h.node(high.node.id))?.id, 'high');
+  assert.ok(h.requests.every(task => task.midjourneyVariation?.sourceId === 'grid_b2'));
+  h.engine.dispose();
+});
+
+test('failed variation retries in the same child using the original thumbnail and disconnect cancels it', async () => {
+  const { node, output, variation, graph } = midjourneyFixture();
+  let resolve!: (image: FileAsset) => void;
+  const h = harness(graph, async task => {
+    if (!task.retryOf) throw new Error('selection failed');
+    return new Promise<FileAsset>(done => { resolve = done; });
+  });
+  assert.equal(await h.engine.run([output.id], 1, undefined, { variation }), false);
+  assert.equal(selectedResult(h.node(node.id))?.id, variation.sourceId);
+  assert.equal(selectedResult(h.node(output.id)), undefined);
+  const [failed] = h.store.getSnapshot();
+  assert.equal(failed.state, 'Failed');
+  h.edit(current => ({ ...current, nodes: [{ ...node, data: { ...node.data, activeResultId: 'grid_a1' } }, output] }));
+  assert.throws(() => h.engine.run([output.id], 1, undefined, { variation }), /请选择/);
+  const retry = h.engine.run([output.id], 1, undefined, { variation: failed.midjourneyVariation, retry: { taskId: failed.id } });
+  await until(() => h.requests.length === 2);
+  assert.equal(h.requests[1].nodeId, output.id);
+  assert.deepEqual(h.requests[1].midjourneyVariation, failed.midjourneyVariation);
+  h.edit(current => ({ ...current, edges: [] }));
+  resolve(generatedAsset('late'));
+  assert.equal(await retry, false);
+  await until(() => h.discarded.length === 1);
+  assert.equal(h.store.getSnapshot()[1].state, 'Cancelled');
+  assert.equal(selectedResult(h.node(output.id)), undefined);
+  assert.equal(selectedResult(h.node(node.id))?.id, 'grid_a1');
+  h.engine.dispose();
+});
 
 function upscaleFixture() {
   const image = { ...generatedAsset('chosen'), width: 1536, height: 1024 };

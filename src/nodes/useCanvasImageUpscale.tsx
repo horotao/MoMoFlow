@@ -4,7 +4,7 @@ import { useReactFlow, useStoreApi, type ReactFlowInstance } from '@xyflow/react
 import { ImageUpscaleToolbar } from '../components/image-prompt-node/ImageUpscaleToolbar';
 import { selectedImageResult } from './annotationGraph';
 import { canvasImageSize } from './canvasImageGeometry';
-import { createUpscaleNode, placeImageOutput } from './imageQuickActions';
+import { createUpscaleNode, placeImageOutput, revealImageOutput } from './imageQuickActions';
 import type { UpscaleResolution } from './imageUpscale';
 import { isCanvasImageNode, isNodeLocked, type AppNode, type FileAsset } from './types';
 import { useCanUpscale, useVisibleCanvasImage } from './visibleCanvasImage';
@@ -20,19 +20,6 @@ function sourceImage(flow: ReactFlowInstance<AppNode>, id: string) {
   const node = flow.getNode(id);
   if (!node || !isCanvasImageNode(node) || isNodeLocked(node) || (node.parentId && isNodeLocked(flow.getNode(node.parentId)))) return;
   return selectedImageResult(node);
-}
-
-// Keep the current zoom and only pan if the new preview would be obscured.
-function revealOutput(flow: ReactFlowInstance<AppNode>, canvas: HTMLElement, x: number, width: number) {
-  const viewport = flow.getViewport();
-  const bounds = canvas.getBoundingClientRect();
-  const inspector = canvas.querySelector('.image-inspector')?.getBoundingClientRect();
-  const right = (inspector?.left ?? bounds.right) - bounds.left - 24;
-  const left = x * viewport.zoom + viewport.x;
-  const shift = Math.min(left - 80, left + width * viewport.zoom - right);
-  if (shift > 0) void flow.setViewport({ ...viewport, x: viewport.x - shift }, {
-    duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220, interpolate: 'linear',
-  });
 }
 
 export function useCanvasImageUpscale(execution: RefObject<WorkflowExecution | undefined>, reportError: (id: string, error: unknown, source: 'model') => void) {
@@ -90,7 +77,7 @@ export function useCanvasImageUpscale(execution: RefObject<WorkflowExecution | u
         upscale: { sourceNodeId: id, sourceId: asset.id, url: asset.url, imageSize, ...dimensions },
         retry: reuse ? { taskId: retry.id } : undefined,
       });
-      if (root && !reuse) revealOutput(flow, root, position.x, size.width);
+      if (root && !reuse) revealImageOutput(flow, root, position.x, size.width);
     } catch (error) { reportError(target, error, 'model'); }
   }
 

@@ -4,6 +4,8 @@ const icons = {
   audio: new URL('../add-node-menu/assets/audio.svg', import.meta.url).href,
   video: new URL('../add-node-menu/assets/video.svg', import.meta.url).href,
   'history-text': new URL('./assets/history-text.svg', import.meta.url).href,
+  'arrows-right': new URL('./assets/arrows-right.svg', import.meta.url).href,
+  'arrows-shuffle-2': new URL('./assets/arrows-shuffle-2.svg', import.meta.url).href,
   'plug': new URL('./assets/plug.svg', import.meta.url).href,
   'metadata-info': new URL('./assets/metadata-info.svg', import.meta.url).href,
   'metadata-extend': new URL('./assets/metadata-extend.svg', import.meta.url).href,

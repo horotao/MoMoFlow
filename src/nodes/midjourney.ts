@@ -1,6 +1,29 @@
 import { imagePromptGenerationAspectRatios } from '../components/image-prompt-node/imagePromptAspectRatios.ts';
+import type { FileAsset } from './types';
 
 export const midjourneyModel = 'midjourney';
+export const midjourneyVariationLabels = { low: '弱变体', high: '强变体' } as const;
+export const midjourneyVariationEvent = 'midjourney-variation';
+export type MidjourneyVariationChoice = { sourceNodeId: string; sourceId: string; strength: keyof typeof midjourneyVariationLabels };
+export type MidjourneySource = { taskId: string; index: number };
+export type MidjourneyAction = MidjourneySource & { action: 'upscale' | 'low-variation' | 'high-variation' };
+export type MidjourneyVariation = MidjourneySource & MidjourneyVariationChoice & {
+  width?: number;
+  height?: number;
+  prompt?: string;
+};
+
+export function isMidjourneySource(source: { taskId?: unknown; index?: unknown }) {
+  return typeof source.taskId === 'string' && /^[a-zA-Z0-9_-]{1,200}$/.test(source.taskId)
+    && typeof source.index === 'number' && Number.isInteger(source.index) && source.index >= 1 && source.index <= 4;
+}
+
+// The provider can only vary the original pixels, not a locally edited copy.
+export function midjourneySource(asset?: FileAsset) {
+  if (asset?.kind !== 'image' || asset.crop || asset.generation?.outputSignature !== asset.id) return;
+  if (asset.midjourney && isMidjourneySource(asset.midjourney)) return asset.midjourney;
+}
+
 export const midjourneyVersions = ['8.2', '8.1', '7'] as const;
 export const midjourneyRatios = imagePromptGenerationAspectRatios.filter(value => !['auto', '8:1', '4:1', '1:4', '1:8'].includes(value));
 export const midjourneyRanges = [

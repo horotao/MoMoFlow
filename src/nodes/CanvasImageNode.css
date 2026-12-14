@@ -71,6 +71,66 @@
 .canvas-image-node .image-node-result-layer > img { object-fit: contain; }
 .canvas-image-node textarea { user-select: text; }
 
+.midjourney-variations {
+  --variation-scale: clamp(.75, calc(1 / var(--canvas-zoom, 1)), 1.5);
+  position: absolute;
+  top: calc(10px * var(--variation-scale));
+  right: calc(10px * var(--variation-scale));
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: rgb(5 4 6 / 58%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 .8px #ffffff15, 0 1px 2px #0000000d;
+  transform-origin: top right;
+  scale: var(--variation-scale);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+.midjourney-variations::after {
+  content: '';
+  position: absolute;
+  inset: 7px auto 7px calc(50% - .5px);
+  width: 1px;
+  background: #ffffff26;
+  pointer-events: none;
+}
+.image-node:is(:hover, .is-selected, :focus-within) .midjourney-variations {
+  opacity: 1;
+  pointer-events: auto;
+}
+.midjourney-variations button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
+  color: rgb(255 255 255 / 96%);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: var(--font-weight-medium);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease-out;
+}
+.midjourney-variations .image-node-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 180ms cubic-bezier(.2, .8, .25, 1);
+}
+.midjourney-variations button:active { opacity: .8; }
+@media (hover: hover) {
+  .midjourney-variations:has(button:hover) button:not(:hover) { color: rgb(255 255 255 / 62%); }
+  .midjourney-variations button:hover { color: white; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .midjourney-variations button:hover .image-node-icon { transform: translateX(1px) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .midjourney-variations, .midjourney-variations :is(button, .image-node-icon) { transition: none; }
+}
+
 .canvas-image-node [data-connection-port] { touch-action: none; }
 .canvas-image-node .is-locked .image-node-heading { cursor: default; }
 

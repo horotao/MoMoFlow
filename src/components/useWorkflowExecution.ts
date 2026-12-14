@@ -1,4 +1,4 @@
-import { requestMidjourney } from '../nodes/midjourneyClient';
+import { requestMidjourney, requestMidjourneyVariation } from '../nodes/midjourneyClient';
 import { requestGrokImage } from '../nodes/grokImageClient';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -82,6 +82,7 @@ export const workflowIO: Omit<import('../nodes/workflowExecution').ExecutionIO, 
   },
   request: (task, signal) => {
     if (task.upscale) return requestImageUpscale(task.upscale.url, task.upscale.imageSize, signal);
+    if (task.midjourneyVariation) return requestMidjourneyVariation(task.midjourneyVariation, signal);
     if (task.midjourneyRequest) return requestMidjourney(task.midjourneyRequest, signal);
     if (task.grokImageRequest) return requestGrokImage(task.grokImageRequest, signal);
     if (task.klingImageRequest) return requestKlingImage(task.klingImageRequest, signal);

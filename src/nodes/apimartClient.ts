@@ -1,5 +1,6 @@
 import { notifyApimartGenerationCompleted } from './apimartGeneration.ts';
 import { readImageApiResponse } from './apimartUpload.ts';
+import type { MidjourneyAction } from './midjourney';
 import { ModelRequestCancelled, ModelRequestTimeout, modelRequestError } from './modelRequestError.ts';
 
 function waitForPoll(signal: AbortSignal, interval: number) {
@@ -13,10 +14,10 @@ function waitForPoll(signal: AbortSignal, interval: number) {
 
 export async function requestApimartImage<T>(
   path: string,
-  input: { outputFormat?: string; prompt?: string; images: string[] },
+  input: { outputFormat?: string; prompt?: string; images: string[] } | MidjourneyAction,
   credentialHeaders: Record<string, string>,
   signal: AbortSignal,
-  readResult: (result: { taskCredits?: number; imageUrl?: unknown; imageUrls?: unknown; format?: unknown }) => Promise<T>,
+  readResult: (result: { taskCredits?: number; imageUrl?: unknown; imageUrls?: unknown; format?: unknown }, taskId: string) => Promise<T>,
   { allImages = false, midjourney = false, interval = 4000 } = {},
 ): Promise<T> {
   const call = async (endpoint: string, body: object) => {
@@ -28,6 +29,7 @@ export async function requestApimartImage<T>(
     if (!response.ok) throw modelRequestError(result?.error || 'APIMart 请求失败。', response.status, result?.code);
     return result;
   };
+  const outputFormat = 'outputFormat' in input ? input.outputFormat : undefined;
   // Only the initial submit can create a billable task.
   const submitted = await call(path, input);
   const taskId: unknown = submitted?.taskId;
@@ -36,12 +38,12 @@ export async function requestApimartImage<T>(
     for (;;) {
       await waitForPoll(signal, interval);
       let result;
-      try { result = await call('/api/apimart/task', { taskId, outputFormat: input.outputFormat, ...(midjourney ? { midjourney } : {}), ...(allImages ? { allImages } : {}) }); }
+      try { result = await call('/api/apimart/task', { taskId, outputFormat, ...(midjourney ? { midjourney } : {}), ...(allImages ? { allImages } : {}) }); }
       catch (error) { if (error instanceof ModelRequestTimeout && !signal.aborted) continue; throw error; }
       if (result?.status === 'cancelled') throw new ModelRequestCancelled('APIMart 任务已取消。');
       if (result?.status === 'completed') {
-        notifyApimartGenerationCompleted();
-        return await readResult(result);
+        if (!('action' in input && input.action === 'upscale')) notifyApimartGenerationCompleted();
+        return await readResult(result, taskId);
       }
       if (!['submitted', 'pending', 'processing'].includes(result?.status)) throw new Error('APIMart 返回了无效任务状态。');
     }

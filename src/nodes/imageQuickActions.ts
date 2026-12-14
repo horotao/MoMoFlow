@@ -1,13 +1,17 @@
-import type { Edge } from '@xyflow/react';
+import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import { addNodeEntries } from '../components/add-node-menu/addNodeEntries.ts';
 import { libraryNodeFactories } from '../components/libraryCatalog.ts';
 import { actionHeight, overlayHeight } from './actionNode/shared/geometry.ts';
+import { selectedImageResult } from './annotationGraph.ts';
+import { savedImagePrompt } from './generationRecord.ts';
+import { midjourneyModel, midjourneySource, midjourneyVariationLabels, type MidjourneyVariationChoice } from './midjourney.ts';
+import { imageInputHandles } from './connectionRules.ts';
 import { referenceRatioSettings } from './imageReferenceRatio.ts';
 import { nanoBanana3ExtModel, nanoBananaMaxImages } from './nanoBanana.ts';
 import { defaultSunburstSettings } from './sunburst.ts';
 import type { UpscaleRequest, UpscaleResolution } from './imageUpscale';
 import { canvasImageBaseSize, canvasImageSize } from './canvasImageGeometry.ts';
-import { isImageActionType, type CanvasImage, type CanvasImageAction } from './types.ts';
+import { isImageActionType, type AppNode, type CanvasImage, type CanvasImageAction } from './types.ts';
 
 export type ImageActionNodeType = CanvasImageAction['type'];
 export type QuickImageActionType = 'color-grade' | 'image-filter' | 'blur';
@@ -68,6 +72,48 @@ export function placeImageOutput(source: NodeRect, occupied: readonly NodeRect[]
     }
   }
   return { x, y };
+}
+
+// Keep the current zoom and only pan if the new preview would be obscured.
+export function revealImageOutput(flow: ReactFlowInstance<AppNode>, canvas: HTMLElement, x: number, width: number) {
+  const viewport = flow.getViewport();
+  const bounds = canvas.getBoundingClientRect();
+  const inspector = canvas.querySelector('.image-inspector')?.getBoundingClientRect();
+  const right = (inspector?.left ?? bounds.right) - bounds.left - 24;
+  const left = x * viewport.zoom + viewport.x;
+  const shift = Math.min(left - 80, left + width * viewport.zoom - right);
+  if (shift > 0) void flow.setViewport({ ...viewport, x: viewport.x - shift }, {
+    duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220, interpolate: 'linear',
+  });
+}
+
+export function buildMidjourneyVariation(source: CanvasImage, choice: MidjourneyVariationChoice, bounds: NodeRect, occupied: readonly NodeRect[]) {
+  const asset = selectedImageResult(source);
+  const grid = midjourneySource(asset);
+  if (source.id !== choice.sourceNodeId || !asset || asset.id !== choice.sourceId || !grid) {
+    throw new Error('Midjourney 原图已变化，请重新选择。');
+  }
+  const prompt = savedImagePrompt(asset);
+  const size = canvasImageSize('auto', asset);
+  const position = placeImageOutput(bounds, occupied, size);
+  const node: CanvasImage = {
+    id: crypto.randomUUID(), type: 'sunburst', origin: [.5, 0], selected: true,
+    position: { x: position.x + size.width / 2, y: position.y },
+    data: {
+      ...defaultSunburstSettings, label: midjourneyVariationLabels[choice.strength], provider: 'apimart', imageInputs: imageInputHandles.length,
+      composer: {
+        prompt: prompt ?? '', quantity: 1, ratio: '1:1', followReferenceRatio: true,
+        selection: { modelIds: [midjourneyModel], multiple: false, autoSelect: false },
+        modelSettings: { midjourney: { ...source.data.composer.modelSettings?.midjourney } },
+      },
+    },
+  };
+  // Match the chosen image once. Browsing the source later must not resize this branch.
+  Object.assign(node.data, referenceRatioSettings(node.data, asset));
+  delete node.data.composer.followReferenceRatio;
+  const edge: Edge = { id: crypto.randomUUID(), source: source.id, sourceHandle: 'result', target: node.id, targetHandle: 'image-0' };
+  const variation = { ...choice, taskId: grid.taskId, index: grid.index, width: asset.width, height: asset.height, prompt };
+  return { node, edge, variation, position, size };
 }
 
 export function createUpscaleNode(position: CanvasImage['position'], dimensions: Pick<UpscaleRequest, 'width' | 'height'>, resolution: UpscaleResolution): CanvasImage {
