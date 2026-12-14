@@ -94,7 +94,8 @@
   margin-left: auto;
   padding-inline: 8px;
   color: #b5b3ad;
-  font: 400 12px/13.5px var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: 13.5px;
 }
 
 .tb-image-input-menu [role='separator'] {

@@ -373,11 +373,12 @@
 }
 .action-range label { height: var(--action-range-label-height); }
 .action-range input[type=number], .action-color code {
-  font-family: var(--font-mono-ui);
   color: var(--action-subtle);
   font-size: var(--action-value-size);
   font-weight: var(--action-value-weight);
 }
+.action-range:not(.action-point) input[type=number] { color: var(--action-muted); }
+.action-color code { font-family: var(--font-mono-ui); }
 /* 保留 label 内原有的点击范围，输入框随数字宽度变化并保持右对齐。 */
 .action-number {
   display: flex;
@@ -387,6 +388,8 @@
   cursor: text;
 }
 .action-range input[type=number] {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
   field-sizing: content;
   box-sizing: content-box;
   min-width: 1ch;

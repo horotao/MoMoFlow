@@ -76,5 +76,5 @@
 .image-information-menu [data-disabled] { color: var(--foreground-subtle); cursor: default; }
 .image-information-menu-icon { display: flex; align-items: center; justify-content: center; flex: none; width: var(--control-xs); height: var(--control-xs); padding: 6px; border-radius: var(--radius-sm); background: var(--card); color: var(--foreground-subtle); }
 .image-information-menu-icon .image-node-icon { width: 12px; height: 12px; }
-.image-information-menu kbd { margin-left: auto; padding: 4px; border-radius: var(--radius-xs); background: var(--surface-subtle); color: var(--muted-foreground); font-family: var(--font-mono-ui); font-size: var(--type-micro-size); font-weight: var(--font-weight-medium); line-height: 1; }
+.image-information-menu kbd { margin-left: auto; padding: 4px; border-radius: var(--radius-xs); background: var(--surface-subtle); color: var(--muted-foreground); font-size: var(--type-micro-size); line-height: 1; }
 @media (hover: hover) and (pointer: fine) { .image-information button:not(:disabled):hover { background: var(--accent); color: var(--foreground); } }

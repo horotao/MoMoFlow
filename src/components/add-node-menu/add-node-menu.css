@@ -32,7 +32,7 @@
   -webkit-backdrop-filter: var(--menu-inner-blur);
   backdrop-filter: var(--menu-inner-blur);
 }
-.flora-add-node-menu :is(button, input, kbd) { font: inherit; color: inherit; }
+.flora-add-node-menu :is(button, input) { font: inherit; color: inherit; }
 .flora-add-node-menu button { border: 0; padding: 0; background: transparent; cursor: pointer; }
 .flora-add-node-menu input { min-width: 0; border: 0; border-radius: 0; outline: 0; background: transparent; padding: 0; }
 .flora-add-node-menu button:focus-visible, .flora-add-node-quantity input:focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }
@@ -64,7 +64,7 @@
 .flora-add-node-title { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .flora-add-node-new { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--success); }
 .flora-add-node-description { overflow: hidden; color: var(--foreground-subtle); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-overflow: ellipsis; white-space: nowrap; }
-.flora-add-node-menu .flora-add-node-shortcut { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 6px; color: var(--muted-foreground); background: var(--accent); font-family: var(--font-mono-ui); font-size: var(--type-mono-size); font-weight: var(--font-weight-medium); line-height: 1; user-select: none; }
+.flora-add-node-menu .flora-add-node-shortcut { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 6px; color: var(--muted-foreground); background: var(--accent); font-size: var(--type-caption-size); line-height: 1; user-select: none; }
 .flora-add-node-quantity { display: none; flex: none; align-items: center; gap: 2px; height: var(--control-md); padding: 0 4px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--background) 52%, transparent); }
 .flora-add-node-row:is(:hover, :focus-within) .flora-add-node-replaceable { display: none; }
 .flora-add-node-row:is(:hover, :focus-within) .flora-add-node-quantity { display: flex; }

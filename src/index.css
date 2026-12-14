@@ -88,6 +88,8 @@
   --canvas-entrance-ease: cubic-bezier(0.4, 0, 0.2, 1);
   /* Inter renders Latin; macOS uses PingFang for Chinese, with self-hosted Noto as fallback. */
   --font-ui: Inter, 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC Variable', sans-serif;
+  /* Keep shortcuts on the root UI font even inside menus that override --font-ui. */
+  --font-shortcut: var(--font-ui);
   --font-mono-ui: GeistMono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Typography scale tokens. */
@@ -494,6 +496,11 @@
     font-family: var(--font-ui);
     line-height: 1.5;
     font-weight: 400;
+  }
+
+  kbd {
+    font-family: var(--font-shortcut);
+    font-weight: var(--font-weight-medium);
   }
 
   html,

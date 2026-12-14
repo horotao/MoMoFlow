@@ -487,10 +487,8 @@
   border-radius: var(--radius-xs);
   background: var(--muted);
   color: var(--text-soft);
-  font-family: var(--font-mono-ui);
   font-size: var(--type-micro-size);
   line-height: 1;
-  font-weight: var(--font-weight-medium);
 }
 
 /* ==========================================================================

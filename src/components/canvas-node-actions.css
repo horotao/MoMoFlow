@@ -25,7 +25,7 @@
 .canvas-node-action-icon { flex: 0 0 var(--control-xs); height: var(--control-xs); border-radius: var(--radius-sm); }
 .canvas-node-action kbd {
   margin-left: auto; padding: 0 5px; height: 20px; border-radius: var(--radius-xs);
-  color: var(--muted-foreground); font-family: var(--font-mono-ui); font-size: var(--type-mono-size); font-weight: var(--font-weight-medium); line-height: 1;
+  color: var(--muted-foreground); font-size: var(--type-caption-size); line-height: 1;
 }
 .canvas-node-actions [role=separator] { height: 1px; background: var(--border); margin: 4px -4px; }
 .canvas-node-swatches { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-left: auto; }

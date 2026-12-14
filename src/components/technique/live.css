@@ -126,7 +126,8 @@
 .tb-input-menu kbd {
   margin-left: auto;
   color: #bdbbb5;
-  font: 12px var(--font-ui);
+  font-size: var(--type-caption-size);
+  line-height: normal;
 }
 .tb-input-menu [role='separator'] {
   height: 1px;

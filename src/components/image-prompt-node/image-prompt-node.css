@@ -195,7 +195,7 @@
   from { background-position: 150% 0; }
   to { background-position: 0% 0; }
 }
-.image-node-suggestion kbd { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; height: 16px; min-width: 16px; padding: 0 4px; border-radius: var(--radius-xs); background: var(--accent); font-family: var(--font-mono-ui); font-size: var(--type-mono-size); font-weight: var(--font-weight-medium); line-height: 1; vertical-align: baseline; }
+.image-node-suggestion kbd { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; height: 16px; min-width: 16px; padding: 0 4px; border-radius: var(--radius-xs); background: var(--accent); font-size: var(--type-caption-size); line-height: 1; vertical-align: baseline; }
 
 .image-node-footer {
   position: absolute;
