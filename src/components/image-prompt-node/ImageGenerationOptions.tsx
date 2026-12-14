@@ -1,9 +1,12 @@
 import { NumberControl } from '../../nodes/actionNode/shared/NumberControl';
-import { midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions } from '../../nodes/midjourney';
+import { midjourneyModel, midjourneyRanges, midjourneySettings, midjourneyVersions, normalizeMidjourneyPersonalize } from '../../nodes/midjourney';
 import { consumerBatch } from '../../nodes/batch';
 import { grokImageModel } from '../../nodes/grokImage.ts';
-import { useState } from 'react';
+import { useContext, useRef, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { PencilLineIcon } from '@hugeicons/core-free-icons';
 import { useReactFlow, useStore } from '@xyflow/react';
+import { CanvasHistoryContext } from '../useCanvasHistory';
 import { resolveTextValue } from '../../nodes/textVariables';
 import { isImageInputHandle } from '../../nodes/connectionRules';
 import { imageComposerEstimate, imageEstimateLabel } from '../../nodes/imageComposerPricing';
@@ -47,6 +50,42 @@ function GenerationOptions({ nodeId }: { nodeId: string }) {
     if (!data.inpaint) sunburstPreset.remember({ ...data, ...patch });
     updateNodeData(nodeId, patch);
   }} />;
+}
+
+function MidjourneyPersonalizeInput({ value, disabled, onChange }: {
+  value: string; disabled: boolean; onChange: (value: string) => void;
+}) {
+  const history = useContext(CanvasHistoryContext);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const label = '情绪板 / 个性化';
+  // Selecting another node can unmount the inspector before blur. Save as we
+  // type, keeping the raw draft local for caret position and trailing spaces.
+  const [draft, setDraft] = useState<{ initial: string; text: string }>();
+  return <div className="generation-option-row"><span>{label}</span>
+    {draft && !disabled ? <input className="generation-option-code" type="text" aria-label={label} autoFocus
+      placeholder="多个 code 用空格分隔" autoComplete="off" autoCapitalize="off" spellCheck={false} value={draft.text}
+      onFocus={history.endEditGroup}
+      onChange={event => {
+        const text = event.currentTarget.value;
+        setDraft({ ...draft, text });
+        const next = normalizeMidjourneyPersonalize(text);
+        if (next !== value) onChange(next);
+      }}
+      onBlur={() => setDraft(undefined)}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+        event.preventDefault();
+        if (event.key === 'Escape' && draft.initial !== value) onChange(draft.initial);
+        event.currentTarget.blur();
+        requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+      }} /> : <div className="generation-option-code-preview">
+      {value && <span title={value}>{value}</span>}
+      <button ref={editButton} type="button" aria-label={`编辑${label}`} disabled={disabled}
+        onClick={() => setDraft({ initial: value, text: value })}>
+        <HugeiconsIcon icon={PencilLineIcon} size={16} aria-hidden="true" />
+      </button>
+    </div>}
+  </div>;
 }
 
 export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, prompt, batchPrompts, referenceCount = 0, className }: {
@@ -121,6 +160,7 @@ export function ImageGenerationSettings({ data, onChange, inpaintOnly = false, p
       <div className="generation-option-row"><span>画面比例</span><GenerationOptionSelect key={`ratio-${modelId}`} label="画面比例" value={composerAspectRatio(data)} choices={ratios}
         labels={ratios.map(value => value === 'auto' ? '自动' : value)} disabled={locked}
         onChange={ratio => edit(changeComposerSettings(data, { ratio }))} /></div>
+      {mj && <MidjourneyPersonalizeInput value={mj.personalize} disabled={locked} onChange={value => setSetting('personalize', value)} />}
       {nano3 && <div className="generation-option-row"><span>思考等级</span><GenerationOptionSelect label="思考等级" value={settings.thinkingLevel ?? 'medium'}
         choices={nanoBanana3Choices.thinkingLevel} labels={['最低', '中等', '高']} disabled={locked} onChange={value => setSetting('thinkingLevel', value)} /></div>}
       {mj && <fieldset className="generation-ranges" disabled={locked}>

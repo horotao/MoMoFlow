@@ -1,4 +1,4 @@
-import { midjourneyRanges, midjourneyVersions } from '../nodes/midjourney.ts';
+import { midjourneyRanges, midjourneyVersions, normalizeMidjourneyPersonalize } from '../nodes/midjourney.ts';
 import {
   apimartFixedSettings, defaultSunburstSettings, imageSizeLabels, imageSizes, sunburstResolutions, sunburstSizePreset,
   validateApimartChannelModel, validateSunburstProvider, validateSunburstSettings, validateSunburstVariant,
@@ -24,6 +24,8 @@ function modelSettings(value: ImageComposerData['modelSettings']) {
     if (model.id === 'midjourney') {
       const settings: Record<string, string> = {};
       if (midjourneyVersions.some(version => version === saved.version)) settings.version = saved.version;
+      const personalize = normalizeMidjourneyPersonalize(saved.personalize);
+      if (personalize) settings.personalize = personalize;
       for (const { key, min, max } of midjourneyRanges) {
         const value = Number(saved[key]);
         if (Number.isInteger(value) && value >= min && value <= max) settings[key] = String(value);

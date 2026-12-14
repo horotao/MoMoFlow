@@ -32,9 +32,13 @@ export const midjourneyRanges = [
   { key: 'weird', label: '怪异度', min: 0, max: 3000, step: 1, initial: 0 },
 ] as const;
 
+export function normalizeMidjourneyPersonalize(value: unknown) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+}
+
 export function midjourneySettings(saved: Record<string, string> = {}) {
   const [stylize, chaos, weird] = midjourneyRanges.map(({ key, initial }) => Number(saved[key] ?? initial));
-  return { version: saved.version ?? midjourneyVersions[0], stylize, chaos, weird };
+  return { version: saved.version ?? midjourneyVersions[0], stylize, chaos, weird, personalize: normalizeMidjourneyPersonalize(saved.personalize) };
 }
 
 export function validateMidjourneyRequest(input: Record<string, unknown>) {
@@ -43,6 +47,8 @@ export function validateMidjourneyRequest(input: Record<string, unknown>) {
   const size = midjourneyRatios.find(value => value === input.size);
   const version = midjourneyVersions.find(value => value === input.version);
   if (!size || !version) throw new Error('Midjourney 版本或画面比例无效。');
+  if (input.personalize !== undefined && typeof input.personalize !== 'string') throw new Error('Midjourney 个性化 code 必须是字符串。');
+  const personalize = normalizeMidjourneyPersonalize(input.personalize);
   const images = input.images;
   if (!Array.isArray(images) || !images.every((url): url is string => typeof url === 'string')) throw new Error('参考图片无效。');
   const [stylize, chaos, weird] = midjourneyRanges.map(({ key, label, min, max }) => {
@@ -50,6 +56,6 @@ export function validateMidjourneyRequest(input: Record<string, unknown>) {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new Error(`${label}须为 ${min}–${max} 的整数。`);
     return value;
   });
-  return { prompt, size, version, stylize, chaos, weird, images };
+  return { prompt, size, version, stylize, chaos, weird, images, ...(personalize && { personalize }) };
 }
 export type MidjourneyRequest = ReturnType<typeof validateMidjourneyRequest>;

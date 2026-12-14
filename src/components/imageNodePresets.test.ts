@@ -200,3 +200,24 @@ test('Midjourney restores version, ratio and integer controls without carrying o
     assert.deepEqual(request(next), { prompt: 'new', images: [], size: '3:4', version, stylize: 700, chaos: 20, weird: 1500 });
   }
 });
+
+test('Midjourney personalization follows the model preset and can be cleared', t => {
+  storage(t);
+  const node = image();
+  const selection = { modelIds: ['midjourney' as const], autoSelect: false, multiple: false };
+  const prepare = (item: typeof node) => prepareModel({ nodes: [item], edges: [] }, item.id)[0];
+  Object.assign(node.data, changeComposerSettings(node.data, { selection, prompt: 'paint' }, { personalize: '  m123    AbC09 ' }));
+  assert.equal(prepare(node).midjourneyRequest?.personalize, 'm123 AbC09');
+  Object.assign(node.data, changeComposerSettings(node.data, { selection: defaultImagePromptModelSelection }));
+  assert.equal('personalize' in prepare(node).imageRequest!, false);
+  sunburstPreset.remember(node.data);
+
+  const next = image();
+  Object.assign(next.data, changeComposerSettings(next.data, { selection, prompt: 'new' }));
+  assert.equal(next.data.composer?.modelSettings?.midjourney.personalize, 'm123 AbC09');
+  assert.equal(prepare(next).midjourneyRequest?.personalize, 'm123 AbC09');
+  Object.assign(next.data, changeComposerSettings(next.data, {}, { personalize: '' }));
+  sunburstPreset.remember(next.data);
+  assert.equal('personalize' in prepare(next).midjourneyRequest!, false);
+  assert.equal(image().data.composer?.modelSettings?.midjourney.personalize, undefined);
+});

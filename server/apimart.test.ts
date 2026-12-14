@@ -477,6 +477,20 @@ test('Midjourney forwards only Imagine fields, validates bounds and polls indivi
   assert.match((await poll({ status: 'FAILURE', fail_reason: 'invalid prompt' })).body.error, /invalid prompt/);
 });
 
+test('Midjourney Imagine sends only non-empty personalization codes as a space-separated string', async () => {
+  const path = '/api/apimart/midjourney';
+  const fields = { prompt: 'paint', version: '8.2', size: '1:1', stylize: 100, chaos: 0, weird: 0 };
+  for (const [personalize, expected] of [['m123', 'm123'], ['  m123  \t AbC09  ', 'm123 AbC09'], ['   ', '']]) {
+    const result = await invoke({ ...fields, images: [], personalize }, async (_url, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), expected ? { ...fields, personalize: expected } : fields);
+      return Response.json({ code: 200, data: [{ task_id: 'task_mj' }] });
+    }, { path });
+    assert.equal(result.status, 200);
+  }
+  const invalid = await invoke({ ...fields, images: [], personalize: ['m123'] }, async () => assert.fail(), { path });
+  assert.equal(invalid.status, 400);
+});
+
 test('Midjourney U1–U4 selection and both variations send only the task and one-based index', async () => {
   const path = '/api/apimart/midjourney';
   for (const [action, taskId, index] of [

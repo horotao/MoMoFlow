@@ -66,6 +66,22 @@
   color: var(--muted-foreground);
 }
 .generation-option-row > span { display: flex; align-items: center; gap: 6px; font-weight: var(--font-weight-medium); }
+.generation-option-code-preview {
+  display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 60%; margin-right: -6px;
+  font-size: var(--type-caption-size);
+}
+.generation-option-code-preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.generation-option-code-preview button {
+  display: grid; place-items: center; flex: none; width: var(--control-sm); height: var(--control-sm);
+  padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent;
+}
+.generation-option-code-preview button:enabled:hover { color: var(--foreground); }
+.generation-option-code {
+  width: 60%; min-width: 0; height: var(--control-md); padding: 0 8px;
+  border: 0; outline: none; border-radius: var(--radius-md); background: var(--surface-subtle);
+  color: var(--foreground); font: inherit; font-size: var(--type-caption-size);
+}
+.generation-option-code::placeholder { color: var(--foreground-subtle); }
 .image-generation-options .generation-option-value {
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   min-width: 0; max-width: 60%; min-height: var(--control-xl); padding: 8px 0 8px 12px;
@@ -85,6 +101,9 @@
 .image-generation-options .image-model-info-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 12px; height: 12px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; }
 .image-generation-options button:disabled { opacity: .5; cursor: not-allowed; }
 .image-generation-options button:not(.generation-option-value):focus-visible { outline: 1px solid var(--ring); outline-offset: -2px; }
+.image-generation-options .generation-option-code-preview button:focus-visible {
+  outline-color: transparent; background: var(--surface-subtle); color: var(--foreground);
+}
 .generation-option-menu {
   position: relative;
   z-index: var(--image-menu-layer); width: max-content;
