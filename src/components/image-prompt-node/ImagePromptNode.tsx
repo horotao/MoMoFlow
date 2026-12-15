@@ -141,6 +141,7 @@ export function ImagePromptNode({
   const { toolbarHovered, enterToolbarHover, leaveToolbarHover } = useNodeToolbarHover();
   const editor = useRef<PromptMentionEditorHandle>(null);
   const promptScroll = useRef<HTMLDivElement>(null);
+  const promptScrollLimit = useRef(0);
   const [contentOverflows, setContentOverflows] = useState(false);
   const tooltipId = useId();
   const [tooltip, setTooltip] = useState<{ label: string; x: number; y: number; open: boolean } | null>(null);
@@ -227,6 +228,18 @@ export function ImagePromptNode({
     return { 'data-tooltip': label, 'aria-describedby': tooltip?.open && tooltip.label === label ? tooltipId : undefined };
   }
 
+  // ProseMirror normally scrolls just enough to reveal the caret. Follow a
+  // growing last line only if we were at the previous end (including exact fit).
+  function followPromptEnd() {
+    const area = promptScroll.current;
+    const previous = promptScrollLimit.current;
+    if (!area || area.scrollTop < previous - 1) return false;
+    const maximum = area.scrollHeight - area.clientHeight;
+    if (maximum <= previous) return false;
+    area.scrollTop = maximum;
+    return true;
+  }
+
   useLayoutEffect(() => {
     const field = promptScroll.current?.querySelector<HTMLElement>('.image-node-prompt-editor');
     const scroller = promptScroll.current;
@@ -241,11 +254,8 @@ export function ImagePromptNode({
     function measure() {
       if (disposed || !field || !scroller) return;
       if (scroller.clientHeight === 0) return;
-      const previousTop = scroller.scrollTop;
-      const previousMax = scroller.scrollHeight - scroller.clientHeight;
-      const wasAtBottom = previousMax > 1 && previousTop >= previousMax - 1;
       const maximum = scroller.scrollHeight - scroller.clientHeight;
-      scroller.scrollTop = wasAtBottom ? maximum : Math.min(previousTop, maximum);
+      promptScrollLimit.current = maximum;
       setContentOverflows(maximum > 1);
       syncTopFade();
     }
@@ -276,6 +286,7 @@ export function ImagePromptNode({
         ref={ports.node}
         className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${enhancing ? ' is-enhancing' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
         aria-label={title}
+        data-kind={kind}
         data-prompt-motion={promptMotion || undefined}
         aria-busy={busy}
         tabIndex={hasReferences ? -1 : undefined}
@@ -327,7 +338,8 @@ export function ImagePromptNode({
             <div className="image-node-surface-body">
             {referencesAbovePrompt && referenceStrip}
             <ScrollArea className="image-node-composer nowheel" viewportRef={promptScroll} viewportClassName="image-node-composer-viewport" onWheel={event => event.stopPropagation()}>
-              <PromptMentionEditor ref={editor} allowMentions={kind !== 'audio'} kind={kind === 'text' ? 'text' : 'image'} prompt={prompt} mentions={promptMentions} candidates={mentionCandidates}
+              <PromptMentionEditor ref={editor} allowMentions={kind !== 'audio'} kind={kind} prompt={prompt} mentions={promptMentions} candidates={mentionCandidates}
+                onScrollToEnd={kind === 'image' ? followPromptEnd : undefined}
                 readOnly={locked || promptReadOnly || audioRunning || enhancing} suggestion={suggestion} onChange={setPrompt} onEdit={onMentionEdit} />
               {!prompt && !promptReadOnly && <div className="image-node-suggestion" aria-hidden="true"><span className="image-node-suggestion-label">Try "{suggestion}"</span><kbd>tab</kbd></div>}
             </ScrollArea>

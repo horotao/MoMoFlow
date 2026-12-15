@@ -43,23 +43,24 @@ function serialize(doc: ProseNode): MentionEdit {
 interface Picker { from: number; to: number; query: string; x: number; y: number; above: boolean; maxHeight: number }
 export interface PromptMentionEditorHandle { focus: () => void; mention: () => void }
 interface Props {
-  kind?: 'image' | 'text';
+  kind?: 'image' | 'text' | 'video' | 'audio';
   allowMentions?: boolean;
   prompt: string; mentions?: readonly PromptMention[]; candidates?: readonly MentionCandidate[]; readOnly?: boolean;
   suggestion: string; onChange: (prompt: string) => void;
   onEdit?: (edit: MentionEdit, sourceId?: MentionSources) => boolean;
+  onScrollToEnd?: () => boolean;
 }
 const empty: readonly MentionCandidate[] = [];
 const noMentions: readonly PromptMention[] = [];
 export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(function PromptMentionEditor({
-  kind = 'image', allowMentions = true, prompt, mentions = noMentions, candidates = empty, readOnly = false, suggestion, onChange, onEdit,
+  kind = 'image', allowMentions = true, prompt, mentions = noMentions, candidates = empty, readOnly = false, suggestion, onChange, onEdit, onScrollToEnd,
 }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>();
-  const latest = useRef({ prompt, mentions, candidates, readOnly, allowMentions, suggestion, onChange, onEdit });
-  latest.current = { prompt, mentions, candidates, readOnly, allowMentions, suggestion, onChange, onEdit };
+  const latest = useRef({ kind, prompt, mentions, candidates, readOnly, allowMentions, suggestion, onChange, onEdit, onScrollToEnd });
+  latest.current = { kind, prompt, mentions, candidates, readOnly, allowMentions, suggestion, onChange, onEdit, onScrollToEnd };
   const controlledDocument = useRef(JSON.stringify([prompt, mentions]));
   const history = useContext(CanvasHistoryContext);
   const historyRef = useRef(history); historyRef.current = history;
@@ -68,6 +69,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   const dismissed = useRef<number>();
+  const explicitMention = useRef<number>();
   const listId = useRef(`mention-${crypto.randomUUID()}`).current;
   const filtered = candidates.filter(item => item.name.toLocaleLowerCase().includes(picker?.query.toLocaleLowerCase() ?? ''));
   const items = [...filtered.filter(item => item.connected), ...filtered.filter(item => !item.connected)];
@@ -85,7 +87,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
     if (row.top < top) list.scrollTop += row.top - top;
     else if (row.bottom > bottom) list.scrollTop += row.bottom - bottom;
   };
-  const close = () => { pickerRef.current = null; setPicker(null); };
+  const close = () => { explicitMention.current = undefined; pickerRef.current = null; setPicker(null); };
   const updatePicker = (editor: EditorView) => {
     if (!latest.current.allowMentions || latest.current.readOnly || editor.composing || !editor.hasFocus() || !editor.state.selection.empty) { close(); return; }
     const { from } = editor.state.selection;
@@ -93,6 +95,11 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
     const match = /@([^@\n\ufffc]*)$/.exec(before);
     if (!match) { dismissed.current = undefined; close(); return; }
     const start = from - match[1].length - 1;
+    // Ignore an address as soon as its @ is typed. Chinese inline mentions
+    // and a deliberate click on the mention button remain valid.
+    if (latest.current.kind === 'image' && start !== explicitMention.current && /[\w.+-]/.test(before.charAt(start - 1))) {
+      close(); return;
+    }
     if (dismissed.current === start) { close(); return; }
     const rect = editor.coordsAtPos(start);
     const max = Math.min(278, window.innerHeight - 24);
@@ -150,6 +157,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
       const editor = view.current;
       if (!editor || latest.current.readOnly) return;
       dismissed.current = undefined; editor.focus();
+      explicitMention.current = editor.state.selection.from;
       editor.dispatch(editor.state.tr.insertText('@').scrollIntoView());
     },
   }), []);
@@ -159,6 +167,8 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
       state: EditorState.create({ schema, doc, selection: TextSelection.atEnd(doc), plugins: [keymap(baseKeymap)] }),
       attributes: { class: 'image-node-prompt-editor nodrag nopan nowheel', role: 'textbox', 'aria-autocomplete': 'list', 'aria-haspopup': 'listbox', 'aria-label': 'Chat message', 'aria-multiline': 'true', spellcheck: 'true' },
       editable: () => !latest.current.readOnly,
+      handleScrollToSelection: ({ state }) => state.selection.empty && state.selection.head === state.doc.content.size
+        && !!latest.current.onScrollToEnd?.(),
       dispatchTransaction: tr => {
         const next = editor.state.apply(tr);
         if (tr.docChanged) {
@@ -292,7 +302,7 @@ export const PromptMentionEditor = forwardRef<PromptMentionEditorHandle, Props>(
   }, [picker, active, listId]);
   return <>
     <div ref={host} className="image-node-prompt-host" />
-    {picker && createPortal(<div ref={menu} id={listId} role="listbox" aria-label="Mention" data-kind={kind} className="image-mention-menu nodrag nopan nowheel"
+    {picker && createPortal(<div ref={menu} id={listId} role="listbox" aria-label="Mention" data-kind={kind === 'text' ? 'text' : 'image'} className="image-mention-menu nodrag nopan nowheel"
       style={{ left: picker.x, top: picker.y, maxHeight: picker.maxHeight, transform: picker.above ? 'translateY(-100%)' : undefined }}
       onPointerDown={event => event.preventDefault()} onWheel={event => event.stopPropagation()}>
       <div className="image-mention-clip"><ScrollArea className="image-mention-scroll-area" style={{ maxHeight: picker.maxHeight - 6 }} viewportRef={scrollArea} viewportClassName="image-mention-scroll fluid-scroll-fade">

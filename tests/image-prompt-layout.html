@@ -1,0 +1,24 @@
+<!doctype html>
+<html class="dark" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图片节点 · 文本布局测试</title>
+  <style>
+    .bench { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #090909; }
+    .settings, .samples { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 6px; font: 12px/1.5 system-ui; color: #ccc; }
+    .settings { padding: 10px; }
+    .settings output { font-variant-numeric: tabular-nums; padding-inline: 6px; }
+    .settings select, .settings button { color-scheme: dark; background: #222; border-radius: 7px; padding: 5px 9px; cursor: pointer; }
+    .stage { overflow: auto; background: radial-gradient(#252525 0.7px, transparent 0.8px) 50% 50% / 32px 32px; }
+    .sample { display: flex; min-height: 100%; width: max-content; min-width: 100%; padding-block: 94px 32px; }
+    .sample > div { margin: auto; }
+    .samples { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 97%; gap: 2px; background: #333; padding: 4px; border-radius: 17px; }
+    .samples button { padding: 5px 12px; border-radius: 14px; cursor: pointer; }
+    .samples button[aria-pressed="true"] { color: #151515; background: #fafafa; }
+    .tray { height: 66px; }
+    @media (max-width: 440px) { .samples button { padding: 4px 5px; font-size: 11px; } .tray { height: 80px; } }
+  </style>
+</head>
+<body><div id="root"></div><script type="module" src="./image-prompt-layout.tsx"></script></body>
+</html>

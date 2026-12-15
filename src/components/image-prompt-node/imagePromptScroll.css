@@ -10,6 +10,25 @@
   initial-value: 1;
 }
 
+/* 100% is the viewport height after footer padding. Add its partial line
+   after the editor so only the native scroll limit changes. */
+.image-node[data-kind="image"]:not(.has-compact-composer) .image-node-composer-viewport::after {
+  content: '';
+  display: block;
+  height: mod(100%, var(--type-doc-body-line));
+}
+.image-node[data-kind="image"].has-compact-composer .image-node-composer {
+  max-height: calc(3 * var(--type-doc-body-line));
+}
+
+/* Keep the full line clickable, with a 1px gap between adjacent fills. */
+.image-node[data-kind="image"] .mention-chip {
+  height: var(--type-doc-body-line);
+  vertical-align: top;
+  border-bottom: 1px solid transparent;
+  background-clip: padding-box;
+}
+
 /* Editing also bypasses the static scroll fade used with reduced motion. */
 .image-node-composer-viewport:has(.image-node-prompt-editor:read-write:focus),
 .text-node-output-scroll:has(.text-node-result-editor) {

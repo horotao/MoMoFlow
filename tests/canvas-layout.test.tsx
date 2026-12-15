@@ -89,6 +89,77 @@ async function checkTechniqueToolbar() {
   await settle();
   check(!document.querySelector('.tb-tools'), 'Multi-selection hides the individual technique toolbar');
 }
+async function checkImagePromptScroll() {
+  const prompt = Array.from({ length: 32 }, (_, i) => `第 ${i + 1} 行，林间的光与影`).join('\n');
+  api.setEdges([]);
+  api.setNodes([canvasImage('prompt', 300, 100)]);
+  await settle();
+  const area = document.querySelector<HTMLElement>('[data-id="prompt"] .image-node-composer-viewport')!;
+  const editor = area.querySelector<HTMLElement>('[role="textbox"]')!;
+  const line = parseFloat(getComputedStyle(editor).lineHeight);
+  editor.focus({ preventScroll: true });
+  for (const ratio of ['4:5', '9:16', '16:9']) {
+    api.updateNodeData('prompt', { composer: { prompt, quantity: 1, ratio } });
+    await settle();
+    area.scrollTop = area.scrollHeight;
+    await settle();
+    const available = area.clientHeight - parseFloat(getComputedStyle(area).paddingBottom);
+    check(document.activeElement === editor && area.scrollTop > 0 && area.scrollTop % line === 0
+      && editor.offsetHeight - area.scrollTop === Math.floor(available / line) * line,
+      `Image ${ratio} ends on a full prompt line while editing`);
+    area.scrollTop = 7;
+    await settle();
+    check(area.scrollTop === 7, `Image ${ratio} allows partial-line scrolling away from the end`);
+  }
+  api.addNodes(canvasImage('source', 900, 100));
+  api.setEdges([{ id: 'ref', source: 'source', sourceHandle: 'result', target: 'prompt', targetHandle: 'image-0' }]);
+  editor.blur();
+  const fit = prompt.split('\n').slice(0, 14).join('\n');
+  api.updateNodeData('prompt', { composer: { prompt: fit, quantity: 1, ratio: '4:5' } });
+  await settle();
+  editor.focus({ preventScroll: true });
+  check(area.scrollHeight === area.clientHeight, 'Fourteen lines fit above the Image reference strip');
+  for (const n of [1, 2]) {
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle();
+    check(area.scrollTop === n * line && area.scrollTop === area.scrollHeight - area.clientHeight,
+      `Appending line ${14 + n} follows the new Image scroll limit`);
+  }
+  const paste = async (text: string) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    await settle();
+  };
+  await paste('联系 artist+print@example.com');
+  check(editor.textContent?.endsWith('artist+print@example.com') && !document.querySelector('.image-mention-menu'),
+    'An email address in the Image prompt does not open the mention picker');
+  area.closest('.image-node')!.querySelector<HTMLButtonElement>('[aria-label="提及节点"]')!.click();
+  await settle();
+  check(document.querySelector('.image-mention-menu'), 'The explicit mention button still works after Latin text');
+  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await paste('参考@');
+  check(document.querySelector('.image-mention-menu'), 'Typing @ directly after Chinese still opens the picker');
+  editor.blur();
+  api.updateNodeData('prompt', { composer: { prompt: `@Image\n@Image\n${prompt}`, quantity: 1, ratio: '4:5',
+    mentions: [{ nodeId: 'source', from: 0, to: 6 }, { nodeId: 'source', from: 7, to: 13 }] } });
+  await settle();
+  area.scrollTop = area.scrollHeight;
+  const [first, second] = editor.querySelectorAll<HTMLElement>('.mention-chip');
+  check(first && second && editor.offsetHeight === 34 * line && area.scrollTop % line === 0,
+    'Inline Image mentions preserve the line height and scroll limit');
+  const chipStyle = getComputedStyle(first);
+  check(second.offsetTop - first.offsetTop === line && first.offsetHeight === line
+    && chipStyle.backgroundClip === 'padding-box' && chipStyle.borderBottomWidth === '1px',
+    'Consecutive Image mention fills have a gap inside their full-height hit areas');
+  area.closest<HTMLElement>('.image-node')!.style.setProperty('--type-doc-body-line', '28px');
+  api.updateNodeData('prompt', { results: [{ id: 'result', kind: 'image', name: 'result.png',
+    url: new URL('./snapshots/image-prompt-node-2026-11-20-v1/tests/generation-preview.png', import.meta.url).href }] });
+  await settle();
+  area.scrollTop = area.scrollHeight;
+  check(area.isConnected && area.clientHeight === 3 * 28 && area.scrollTop % 28 === 0,
+    'The compact Image prompt keeps three complete lines when the line height changes');
+}
 async function run() {
   for (let i = 0; i < 240; i++) { await settle(); if (api?.getNodes().every(n => n.measured?.width)) break; }
   const canvas = document.querySelector<HTMLElement>('.react-flow')!;
@@ -220,6 +291,7 @@ async function run() {
     && target.internals.positionAbsolute.x - firstPosition.x === Math.max(first.measured.width!, second.measured.width!) + 64,
     'Group Auto stacks two upstream nodes without overlap and puts their shared target to the right');
   await checkTechniqueToolbar();
+  await checkImagePromptScroll();
   result.dataset.result = 'passed';
 }
 void run().catch(error => { result.dataset.result = 'failed'; result.textContent += `\nFAIL ${String(error)}`; });
