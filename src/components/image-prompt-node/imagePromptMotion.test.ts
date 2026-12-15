@@ -1,9 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enteringLine, exitingLine, promptBands, wheelRemainder } from './imagePromptMotion.ts';
+import { enteringOpacity, exitingLine, motionEdges, promptBands, wheelRemainder } from './imagePromptMotion.ts';
 
 const line = 24;
 const bandsAt = (top: number) => promptBands(top, 312, 688, 600, line);
+
+test('prompts and formatted results use 50% entry fade independently of paragraph dimming', () => {
+  for (const h of [24, 32, 40]) {
+    const result = motionEdges(48, 312, 688, 600, h);
+    const prompt = promptBands(48, 312, 688, 600, h);
+    const y = result.edge - h / 2;
+    for (const bands of [prompt, result]) {
+      assert.equal(enteringOpacity(bands, y, 0, h), .5);
+      assert.ok(Math.abs(enteringOpacity(bands, y, y, h) - .33) < 1e-8);
+      assert.deepEqual(exitingLine(bands, 0), { scale: .95, blur: 1.55, opacity: 0 });
+    }
+  }
+});
+
+test('the short prompt above a text result separates both edges and clears its last line smoothly', () => {
+  const short = (top: number) => promptBands(top, 144, 480, 480, line);
+  for (let top = 0; top <= 336; top++) {
+    const { first, topEnd, bottomStart, bottomEnd } = short(top);
+    assert.ok(first <= topEnd && topEnd <= bottomStart && bottomStart <= bottomEnd);
+  }
+  assert.equal(short(324).bottomStrength, .5);
+  assert.equal(short(336).bottomStrength, 0);
+  assert.equal(short(336).bottomStart, 480);
+});
 
 test('the first line regains full opacity before the top overlay disappears', () => {
   const top = bandsAt(0);
@@ -16,47 +40,32 @@ test('the first line regains full opacity before the top overlay disappears', ()
   assert.deepEqual(exitingLine(scrolled, 74), { scale: 1, blur: 0, opacity: 1 });
 });
 
-test('focusing a scrolled 16:9 image keeps the clipped first line hidden while the caret is restored', () => {
-  const atBottom = (top?: number) => promptBands(184, 312, 496, 408, line,
-    top === undefined ? undefined : { top, bottom: top + 18 });
-  const resting = atBottom();
-  assert.equal(resting.topEnd, 264);
-  assert.deepEqual(atBottom(3), resting); // Browser focus temporarily puts the caret at the start.
-  assert.deepEqual(atBottom(387), resting); // The editor restores the last line.
-  assert.equal(atBottom(219).topEnd, 216); // Editing a visible line leaves the rows above it intact.
+test('a scrolled 16:9 image preview includes the partially visible first line and clears the last', () => {
+  const bands = promptBands(184, 312, 496, 408, line);
+  assert.equal(bands.first, 168);
+  assert.equal(bands.topEnd, 264);
+  assert.equal(bands.bottomStart, 408);
 });
 
-test('the native selection only displaces motion where it intersects a visible edge', () => {
-  const select = (top: number, bottom: number) => promptBands(48, 312, 688, 600, line, { top, bottom });
-  const resting = bandsAt(48);
-  assert.deepEqual(select(363, 381), resting);
-  assert.deepEqual(select(147, 213), resting);
-  assert.deepEqual(select(75, 117), { ...resting, topEnd: 72 });
-  assert.deepEqual(select(267, 309), { ...resting, bottomStart: 312 });
-  assert.deepEqual(select(3, 597), { ...resting, topEnd: resting.first, bottomStart: resting.bottomEnd });
-});
-
-test('incoming lines brighten and return to normal width as their paragraph enters', () => {
+test('incoming lines brighten smoothly as their paragraph enters', () => {
   const start = bandsAt(0);
   assert.equal(start.bottomStart, 168);
   assert.equal(start.bottomEnd, 312);
-  let previous = enteringLine(start, 288, 240, line);
-  assert.ok(previous.opacity < enteringLine(start, 288, 0, line).opacity);
-  assert.ok(previous.scale > 1 && previous.scale <= 1.02);
+  let previous = enteringOpacity(start, 288, 240, line);
+  assert.ok(previous < enteringOpacity(start, 288, 0, line));
   for (let top = 1; top <= 124; top++) {
-    const next = enteringLine(bandsAt(top), 288, 240, line);
-    assert.ok(next.opacity >= previous.opacity);
-    assert.ok(next.scale <= previous.scale);
+    const next = enteringOpacity(bandsAt(top), 288, 240, line);
+    assert.ok(next >= previous);
     previous = next;
   }
-  assert.deepEqual(previous, { scale: 1, opacity: 1 });
+  assert.equal(previous, 1);
 });
 
 test('the last line stays clear with the image actions both visible and hidden', () => {
   for (const bands of [bandsAt(376), promptBands(376, 352, 728, 600, line)]) {
     assert.equal(bands.bottomStart, 600);
     assert.equal(bands.bottomEnd, 600);
-    assert.deepEqual(enteringLine(bands, 576, 528, line), { scale: 1, opacity: 1 });
+    assert.equal(enteringOpacity(bands, 576, 528, line), 1);
   }
   const shortViewport = promptBands(30, 144, 608, 600, line);
   assert.ok(shortViewport.topEnd <= shortViewport.bottomStart);

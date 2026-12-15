@@ -1,7 +1,7 @@
 import { wheelDuration, wheelRemainder } from './imagePromptMotion';
 
 // Ease notches separately so another notch doesn't restart the previous one.
-export function bindImagePromptWheel(area: HTMLElement, paint: () => void) {
+function bindImagePromptWheel(area: HTMLElement, paint: () => void) {
   let pending: { start: number; distance: number }[] = [];
   let target = 0;
   let lastTop = 0;
@@ -67,5 +67,30 @@ export function bindImagePromptWheel(area: HTMLElement, paint: () => void) {
   return () => {
     cancel();
     area.removeEventListener('wheel', wheel);
+  };
+}
+
+export function bindScrollMotion(area: HTMLElement,
+  start: () => { scroll: () => void; dispose: () => void }) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let stop: (() => void) | undefined;
+  function sync() {
+    stop?.();
+    stop = undefined;
+    if (reduced.matches) return;
+    const effect = start();
+    const stopWheel = bindImagePromptWheel(area, effect.scroll);
+    area.addEventListener('scroll', effect.scroll, { passive: true });
+    stop = () => {
+      stopWheel();
+      area.removeEventListener('scroll', effect.scroll);
+      effect.dispose();
+    };
+  }
+  sync();
+  reduced.addEventListener('change', sync);
+  return () => {
+    reduced.removeEventListener('change', sync);
+    stop?.();
   };
 }

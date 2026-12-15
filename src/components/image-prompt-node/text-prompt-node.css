@@ -122,3 +122,15 @@
   width: min(calc(18 * var(--text-resize-px)), 50%);
   height: min(calc(18 * var(--text-resize-px)), 50%);
 }
+
+.text-result-host { position: relative; }
+.text-result-host > :first-child { display: flow-root; }
+.text-result-lines {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+}
+.text-result-lines > div { position: absolute; inset: var(--line-y) 0 auto; overflow: clip; }
+.text-result-lines > div > div { position: relative; top: calc(var(--block-y) - var(--line-y)); }

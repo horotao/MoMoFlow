@@ -18,6 +18,7 @@ import { ImagePromptToolbar } from '../components/image-prompt-node/ImagePromptT
 import { ImagePromptIcon } from '../components/image-prompt-node/ImagePromptIcon';
 import { InputPortRing } from '../components/image-prompt-node/InputPortRing';
 import { ImagePromptGeneration } from '../components/image-prompt-node/ImagePromptGeneration';
+import { TextResultBody } from '../components/image-prompt-node/TextResultBody';
 import { TextOutput } from '../components/image-prompt-node/TextOutput';
 import { EditableTextResult } from '../components/image-prompt-node/EditableTextResult';
 import { TextModelPicker } from '../components/image-prompt-node/TextModelPicker';
@@ -256,8 +257,9 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
     });
   }
   const output = streamingText ?? (item ? item.text : data.text);
+  const revealing = showingRun || Boolean(outputId && revealingResult === outputId);
   const preview = <TextOutput key={outputId} text={output} citations={item ? item.result?.citations : active?.citations}
-    format={composer.format} streaming={showingRun} reveal={showingRun || Boolean(outputId && revealingResult === outputId)} />;
+    format={composer.format} streaming={showingRun} reveal={revealing} />;
   // The reference uses a 20s visual estimate and a 40s thumbnail timeline.
   const generation = item && showingRun ? { id: item.id, startedAt: item.startedAt, estimatedSeconds: 20 } : null;
   const batchIds = new Set(batch?.items.map(item => item.id));
@@ -319,13 +321,15 @@ function TextComposerNode({ id, data, selected, isConnectable, width, height, re
           const el = event.currentTarget;
           follow.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
         } }}>
-        {item?.error ? <div className="text-node-output-source">{item.error}</div>
-          : !lesson && !batch && !data.locked && active
-            ? <EditableTextResult key={active.id} text={output}
-              onChange={text => updateNodeData(id, node => isCanvasTextNode(node) ? editTextResult(node.data, active.id, text) : {})}>
-              {preview}
-            </EditableTextResult>
-            : preview}
+        <TextResultBody disabled={revealing || Boolean(item?.error)}>
+          {item?.error ? <div className="text-node-output-source">{item.error}</div>
+            : !lesson && !batch && !data.locked && active
+              ? <EditableTextResult key={active.id} text={output}
+                onChange={text => updateNodeData(id, node => isCanvasTextNode(node) ? editTextResult(node.data, active.id, text) : {})}>
+                {preview}
+              </EditableTextResult>
+              : preview}
+        </TextResultBody>
       </ScrollArea> : undefined}
       imageInputCount={references.length} outputConnected={edges.some(edge => edge.source === id)}
       references={inputs}

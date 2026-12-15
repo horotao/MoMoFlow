@@ -1,5 +1,6 @@
-import { enteringLine, exitingLine, promptBands } from './imagePromptMotion';
-import { bindImagePromptWheel } from './imagePromptWheel';
+import { edgeMask, enteringOpacity, exitingLine, promptBands } from './imagePromptMotion';
+import { editFade, paintEdgeLine } from './editFade';
+import { bindScrollMotion } from './imagePromptWheel';
 import './imagePromptScroll.css';
 
 // Measure only paragraph boundaries, and only after a layout or text change.
@@ -59,43 +60,24 @@ function animatePrompt(area: HTMLElement, editor: HTMLElement) {
   let line = 0;
   let starts: number[] = [];
   let lastTop = -1;
-  let composing = false;
-  let revealSelection = document.activeElement === editor;
-
-  function selectionBounds() {
-    const selection = document.getSelection();
-    if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
-    const rect = selection.getRangeAt(0).getBoundingClientRect();
-    const bounds = editor.getBoundingClientRect();
-    if (!rect.height || !bounds.height) return;
-    const ratio = editor.offsetHeight / bounds.height;
-    return { top: (rect.top - bounds.top) * ratio, bottom: (rect.bottom - bounds.top) * ratio };
-  }
 
   function paint() {
     const top = Math.max(0, area.scrollTop);
     if (top === lastTop) return;
     lastTop = top;
     if (!starts.length) starts = paragraphStarts(editor, line);
-    const bands = promptBands(top, area.clientHeight, area.scrollHeight, editor.offsetHeight,
-      line, revealSelection ? selectionBounds() : undefined);
-    const { first, topEnd, topStrength, edge, bottomStart, bottomEnd } = bands;
-    area.style.setProperty('--prompt-edge-opacity', String(1 - topStrength));
+    const bands = promptBands(top, area.clientHeight, area.scrollHeight, editor.offsetHeight, line);
+    const { first, topEnd, bottomStart, bottomEnd } = bands;
+    area.style.maskImage = edgeMask(bands, area.scrollHeight);
     host.style.setProperty('--prompt-exit-cut', `${topEnd}px`);
     host.style.setProperty('--prompt-entry-cut', `${bottomStart}px`);
-    host.style.setProperty('--prompt-entry-edge', `${edge}px`);
     exit.draw((topEnd - first) / line, first, line, (row, y) => {
-      const { scale, blur, opacity } = exitingLine(bands, y + line / 2 - top);
-      row.style.transform = `scale(${scale})`;
-      row.style.filter = `blur(${blur}px)`;
-      row.style.opacity = String(opacity);
+      paintEdgeLine(row, exitingLine(bands, y + line / 2 - top));
     });
     let index = 0;
     entry.draw(Math.round((bottomEnd - bottomStart) / line), bottomStart, line, (row, y) => {
       while (index + 1 < starts.length && starts[index + 1] <= y) index++;
-      const { scale, opacity } = enteringLine(bands, y, starts[index], line);
-      row.style.transform = `scaleX(${scale})`;
-      row.style.opacity = String(opacity);
+      paintEdgeLine(row, enteringOpacity(bands, y, starts[index], line));
     });
   }
 
@@ -109,32 +91,7 @@ function animatePrompt(area: HTMLElement, editor: HTMLElement) {
     refresh();
   }
 
-  function selectionChanged() {
-    revealSelection = true;
-    refresh();
-  }
-  function focus() {
-    // ProseMirror restores the caret after focus. The browser's temporary
-    // selection at the start of the document must never change the masks.
-    document.addEventListener('selectionchange', selectionChanged);
-  }
-  function blur() {
-    document.removeEventListener('selectionchange', selectionChanged);
-    composing = false;
-    revealSelection = false;
-    refresh();
-  }
-  function compose(event: Event) {
-    composing = event.type === 'compositionstart';
-    selectionChanged();
-  }
-  function scroll() {
-    if (!composing && revealSelection && document.getSelection()?.isCollapsed) revealSelection = false;
-    paint();
-  }
-
   measure();
-  if (revealSelection) focus();
   const changes = new MutationObserver(() => {
     starts = [];
     exit.refresh();
@@ -146,47 +103,47 @@ function animatePrompt(area: HTMLElement, editor: HTMLElement) {
     if (entries.some(item => item.target === editor)) measure();
     else refresh();
   });
-  sizes.observe(area);
+  sizes.observe(area, { box: 'border-box' });
   sizes.observe(editor);
-  const stopWheel = bindImagePromptWheel(area, scroll);
-  area.addEventListener('scroll', scroll, { passive: true });
-  editor.addEventListener('focus', focus);
-  editor.addEventListener('blur', blur);
-  editor.addEventListener('compositionstart', compose);
-  editor.addEventListener('compositionend', compose);
-  return () => {
-    stopWheel();
+  function dispose() {
     sizes.disconnect();
     changes.disconnect();
-    area.removeEventListener('scroll', scroll);
-    editor.removeEventListener('focus', focus);
-    editor.removeEventListener('blur', blur);
-    editor.removeEventListener('compositionstart', compose);
-    editor.removeEventListener('compositionend', compose);
-    document.removeEventListener('selectionchange', selectionChanged);
-    area.removeAttribute('data-prompt-editing');
-    area.style.removeProperty('--prompt-edge-opacity');
+    area.style.removeProperty('mask-image');
     host.style.removeProperty('--prompt-exit-cut');
     host.style.removeProperty('--prompt-entry-cut');
-    host.style.removeProperty('--prompt-entry-edge');
     exit.remove();
     entry.remove();
-  };
+  }
+  return { paint, dispose };
 }
 
 export function bindImagePromptScroll(area: HTMLElement) {
   const editor = area.querySelector<HTMLElement>('.image-node-prompt-editor');
   if (!editor) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let stop: (() => void) | undefined;
-  const sync = () => {
-    stop?.();
-    stop = reduced.matches ? undefined : animatePrompt(area, editor);
-  };
-  sync();
-  reduced.addEventListener('change', sync);
-  return () => {
-    reduced.removeEventListener('change', sync);
-    stop?.();
-  };
+  return bindScrollMotion(area, () => {
+    // Keep wheel easing active, but leave the editable DOM entirely native.
+    let preview: ReturnType<typeof animatePrompt> | undefined;
+    const editing = () => editor === document.activeElement && editor.isContentEditable;
+    const fade = editFade(area, editing(), () => {
+      preview?.dispose();
+      preview = undefined;
+    });
+    const sync = () => {
+      const active = editing();
+      if (!active) preview ??= animatePrompt(area, editor);
+      fade.setEditing(active);
+    };
+    sync();
+    editor.addEventListener('focus', sync);
+    editor.addEventListener('blur', sync);
+    return {
+      scroll: () => preview?.paint(),
+      dispose() {
+        editor.removeEventListener('focus', sync);
+        editor.removeEventListener('blur', sync);
+        fade.dispose();
+        preview?.dispose();
+      },
+    };
+  });
 }

@@ -261,12 +261,12 @@ export function ImagePromptNode({
       scroller.removeEventListener('scroll', syncTopFade);
       observer.disconnect();
     };
-  }, [prompt, compactComposer]);
+  }, [prompt, compactComposer, hasTextOutput]);
 
-  const promptMotion = kind === 'image' && !assetKind && !compactComposer && contentOverflows;
+  const promptMotion = !assetKind && !compactComposer && (contentOverflows || hasTextOutput);
   useLayoutEffect(() => {
-    if (promptMotion && promptScroll.current) return bindImagePromptScroll(promptScroll.current);
-  }, [promptMotion]);
+    if (promptMotion && contentOverflows && promptScroll.current) return bindImagePromptScroll(promptScroll.current);
+  }, [promptMotion, contentOverflows, hasTextOutput]);
 
   const toolbarContent = toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />;
 

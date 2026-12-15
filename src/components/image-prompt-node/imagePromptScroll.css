@@ -4,29 +4,54 @@
   initial-value: 0px;
 }
 
+@property --edge-preview {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+/* Editing also bypasses the static scroll fade used with reduced motion. */
+.image-node-composer-viewport:has(.image-node-prompt-editor:read-write:focus),
+.text-node-output-scroll:has(.text-node-result-editor) {
+  mask-image: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* Trade end padding for a permanent inset and the space occupied by the
      actions. The scroll limit stays fixed as the footer appears. */
-  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-composer {
-    --prompt-inset: calc(16px + var(--image-prompt-tray));
-    bottom: var(--prompt-inset);
+  .image-node[data-prompt-motion]:not(.text-node, .has-reference-images) .image-node-composer,
+  .text-node[data-prompt-motion] .image-node-surface-body {
+    --prompt-padding: 16px;
+    --prompt-inset: calc(var(--prompt-padding) + var(--image-prompt-tray));
+    /* Fractional heights can clamp scrollTop one pixel early during hover. */
+    @supports (height: round(nearest, 1px, 1px)) {
+      --prompt-inset: calc(var(--prompt-padding) + round(nearest, var(--image-prompt-tray), 1px));
+    }
     transition: --image-prompt-tray 150ms cubic-bezier(.42, 0, .58, 1);
   }
-  .image-node[data-prompt-motion]:is(:hover, :focus-within, .is-selected, .is-enhancing) .image-node-composer {
+  .image-node[data-prompt-motion]:not(.text-node, .has-reference-images) .image-node-composer {
+    bottom: var(--prompt-inset);
+  }
+  .text-node[data-prompt-motion] .image-node-surface-body {
+    padding-bottom: var(--prompt-inset);
+  }
+  .image-node[data-prompt-motion]:is(:hover, :focus-within, .is-selected, .is-enhancing)
+    :is(.image-node:not(.text-node) .image-node-composer, .text-node .image-node-surface-body) {
     --image-prompt-tray: var(--control-xl);
   }
-  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-composer-viewport {
+  .image-node[data-prompt-motion]:not(.text-node, .has-reference-images) .image-node-composer-viewport,
+  .image-node.text-node[data-prompt-motion]:not(.has-text-output) .image-node-composer-viewport,
+  .text-node[data-prompt-motion] .text-node-output-scroll {
     padding-bottom: calc(144px - var(--prompt-inset));
   }
-  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-actions::before {
+  .image-node[data-prompt-motion]:is(.text-node, :not(.has-reference-images)) .image-node-actions::before {
     display: none;
   }
 
   /* Keep the original 150ms mask transition out of the first line's return. */
-  .image-node[data-prompt-motion] .image-node-composer-viewport {
+  .image-node[data-prompt-motion] :is(.image-node-composer-viewport, .text-node-output-scroll) {
     --node-scroll-fade-top: 1;
     transition: none;
-    mask-image: linear-gradient(rgb(0 0 0 / var(--prompt-edge-opacity, 1)) 0, black 10px);
   }
   .image-node[data-prompt-motion] .image-node-prompt-host { position: relative; }
   .image-node[data-prompt-motion] .image-node-prompt-editor {
@@ -39,7 +64,6 @@
     pointer-events: none;
     user-select: none;
     overflow: clip;
-    overflow-clip-margin: 5px;
     text-align: left;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -54,8 +78,11 @@
     transform-origin: center;
   }
   .image-prompt-lines > div > div { position: relative; top: calc(-1 * var(--line-y)); }
-  .image-prompt-entry {
-    mask-image: linear-gradient(black calc(var(--prompt-entry-edge) - .7lh), transparent var(--prompt-entry-edge));
+  .text-node.has-text-output .image-prompt-lines {
+    font-size: var(--type-title-size);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--type-title-line);
+    letter-spacing: var(--tracking-tight);
   }
   .is-enhancing .image-prompt-lines { opacity: .6; }
   .has-connected-prompt .image-prompt-lines { opacity: .5; }

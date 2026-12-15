@@ -204,16 +204,83 @@ async function run() {
   }
   await emptySlots();
   await resultFade();
-  flow.updateNodeData(b.id, { text: 'line\n'.repeat(120), label: 'Other' });
+  flow.updateNodeData(b.id, { text: '灰色薄雾中\n'.repeat(120), label: 'Other' });
   await until(() => !!get('.text-node-output-scroll'));
   check(!get('.concat-input').title && get('.concat-input span').title === a.data.label,
     'Unique inputs keep their original name tooltip');
   const output = get('.text-node-output-scroll');
   output.scrollTop = output.scrollHeight / 2;
   await until(() => output.hasAttribute('data-scroll-fade-top'));
-  check(!output.hasAttribute('data-scroll-fade-bottom'), 'Ordinary text output retains its top-only fade');
+  check(!output.hasAttribute('data-scroll-fade-bottom'), 'Text results avoid stacking the generic bottom fade with line motion');
+  const motion = output.querySelector<HTMLElement>('.text-result-lines');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    check(!motion, 'Reduced motion keeps the native text result');
+  } else {
+    check(Boolean(motion?.inert && motion.querySelector('[style*="scale("]')),
+      'Generated text at 65% canvas zoom shrinks at the top');
+    const viewport = output.getBoundingClientRect();
+    const entering = Array.from(motion?.children ?? []).filter(row =>
+      row.getBoundingClientRect().top >= viewport.top + viewport.height / 2);
+    check(entering.some(row => Number(getComputedStyle(row).opacity) < 1) &&
+      entering.every(row => getComputedStyle(row).transform === 'none') && output.scrollWidth === output.clientWidth,
+      'Bottom lines fade at their original width without horizontal scrolling');
+  }
+  const unmasked = (element: Element) => getComputedStyle(element).maskImage === 'none';
+  const checkFade = (area: HTMLElement, body: Element, enteringEdit: boolean) => {
+    const fade = area.getAnimations().find(animation =>
+      (animation.effect as KeyframeEffect).getKeyframes().some(key => '--edge-preview' in key));
+    if (reduced) return check(!fade, 'Reduced motion skips the edit transition');
+    if (!fade) throw new Error('Missing edit transition');
+    const start = body.getBoundingClientRect();
+    const scroll = area.scrollTop;
+    const duration = Number(fade.effect!.getComputedTiming().duration);
+    const sample = (progress: number) => {
+      fade.currentTime = duration * progress;
+      const rect = body.getBoundingClientRect();
+      if (scroll !== area.scrollTop || rect.x !== start.x || rect.y !== start.y || rect.width !== start.width) {
+        throw new Error('Edit transition moved text');
+      }
+      return Number(getComputedStyle(area).getPropertyValue('--edge-preview'));
+    };
+    const first = sample(.25), last = sample(.75);
+    check(first > 0 && first < 1 && last > 0 && last < 1 && (enteringEdit ? first > last : first < last),
+      'Edge effects fade ' + (enteringEdit ? 'out' : 'in') + ' without moving the text');
+  };
+  get('.text-node-editable').click();
+  await until(() => !!get('.text-node-result-editor'));
+  const field = get('.text-node-result-editor');
+  checkFade(output, field, true);
+  output.scrollTop += 24;
+  await until(() => !output.querySelector('.text-result-lines'));
+  check(document.activeElement === field && !output.querySelector('.text-result-lines') &&
+    unmasked(output) && unmasked(get('.text-result-host > :first-child')),
+    'Editing a generated result shows native text without either edge effect');
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await until(() => !get('.text-node-result-editor'));
+  checkFade(output, get('.text-node-editable'), false);
+  check(reduced || !!output.querySelector('.text-result-lines > div'), 'Escape restores the result preview');
   output.scrollTop = 0;
   await until(() => !output.hasAttribute('data-scroll-fade-top'));
+  flow.updateNodeData(a.id, { textComposer: { ...a.data.textComposer, prompt: '灰色薄雾中\n'.repeat(60) } });
+  const prompt = get(`[data-id="${a.id}"] .image-node-composer-viewport`);
+  await until(() => prompt.scrollHeight > prompt.clientHeight + 200);
+  const editor = prompt.querySelector<HTMLElement>('.image-node-prompt-editor')!;
+  prompt.scrollTop = 120;
+  await frame();
+  editor.focus({ preventScroll: true });
+  checkFade(prompt, editor, true);
+  prompt.scrollTop = 168;
+  await until(() => !prompt.querySelector('.image-prompt-lines'));
+  check(document.activeElement === editor && !prompt.querySelector('.image-prompt-lines') &&
+    unmasked(prompt) && unmasked(editor), 'Focused prompts stay clear while scrolling');
+  const position = prompt.scrollTop;
+  editor.blur();
+  checkFade(prompt, editor, false);
+  await frame();
+  check(position > 0 && prompt.scrollTop === position && (reduced ||
+    !!prompt.querySelector('.image-prompt-exit > div') && !!prompt.querySelector('.image-prompt-entry > div')),
+    'Blur restores both prompt edges at the current scroll position');
   results.dataset.result = 'passed';
 }
 void run().catch(error => {
