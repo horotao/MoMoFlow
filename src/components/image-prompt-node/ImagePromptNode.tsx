@@ -27,6 +27,7 @@ import { useControllableValue } from './useControllableValue';
 import { ImageNodeInputPort, ImageNodeOutputPort } from './ImageNodePort';
 import { ImageNodeTitle } from './ImageNodeTitle';
 import { syncScrollFade } from '../ui/useScrollFade';
+import { bindImagePromptScroll } from './imagePromptScroll';
 import { ScrollArea } from '../ui/scroll-area';
 import './image-prompt-node.css';
 
@@ -262,6 +263,11 @@ export function ImagePromptNode({
     };
   }, [prompt, compactComposer]);
 
+  const promptMotion = kind === 'image' && !assetKind && !compactComposer && contentOverflows;
+  useLayoutEffect(() => {
+    if (promptMotion && promptScroll.current) return bindImagePromptScroll(promptScroll.current);
+  }, [promptMotion]);
+
   const toolbarContent = toolbar ?? <ImagePromptToolbar modelLabel={modelLabel} modelSelection={selection} onModelSelectionChange={setSelection} aspectRatio={aspectRatio} onAspectRatioChange={setAspectRatio} locked={locked} onLockedChange={setLocked} />;
 
   return (
@@ -270,6 +276,7 @@ export function ImagePromptNode({
         ref={ports.node}
         className={`image-node${textInput ? ' has-text-input' : ''}${promptReadOnly ? ' has-connected-prompt' : ''}${isText ? ' text-node' : ''}${hasTextOutput ? ' has-text-output' : ''}${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${enhancing ? ' is-enhancing' : ''}${contentOverflows ? ' is-overflowing' : ''}${hasResult ? ' has-result' : ''}${compactComposer ? ' has-compact-composer' : ''}${hasReferences ? ' has-reference-images' : ''} ${className}`}
         aria-label={title}
+        data-prompt-motion={promptMotion || undefined}
         aria-busy={busy}
         tabIndex={hasReferences ? -1 : undefined}
         data-toolbar-hovered={toolbarHovered || undefined}

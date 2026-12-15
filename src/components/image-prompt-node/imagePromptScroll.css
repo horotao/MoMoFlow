@@ -1,0 +1,62 @@
+@property --image-prompt-tray {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Trade end padding for a permanent inset and the space occupied by the
+     actions. The scroll limit stays fixed as the footer appears. */
+  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-composer {
+    --prompt-inset: calc(16px + var(--image-prompt-tray));
+    bottom: var(--prompt-inset);
+    transition: --image-prompt-tray 150ms cubic-bezier(.42, 0, .58, 1);
+  }
+  .image-node[data-prompt-motion]:is(:hover, :focus-within, .is-selected, .is-enhancing) .image-node-composer {
+    --image-prompt-tray: var(--control-xl);
+  }
+  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-composer-viewport {
+    padding-bottom: calc(144px - var(--prompt-inset));
+  }
+  .image-node[data-prompt-motion]:not(.has-reference-images) .image-node-actions::before {
+    display: none;
+  }
+
+  /* Keep the original 150ms mask transition out of the first line's return. */
+  .image-node[data-prompt-motion] .image-node-composer-viewport {
+    --node-scroll-fade-top: 1;
+    transition: none;
+    mask-image: linear-gradient(rgb(0 0 0 / var(--prompt-edge-opacity, 1)) 0, black 10px);
+  }
+  .image-node[data-prompt-motion] .image-node-prompt-host { position: relative; }
+  .image-node[data-prompt-motion] .image-node-prompt-editor {
+    mask-image: linear-gradient(transparent var(--prompt-exit-cut), black var(--prompt-exit-cut) var(--prompt-entry-cut), transparent var(--prompt-entry-cut));
+  }
+
+  .image-prompt-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    overflow: clip;
+    overflow-clip-margin: 5px;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--type-body-size);
+    line-height: var(--type-doc-body-line);
+  }
+  .image-prompt-lines > div {
+    position: absolute;
+    inset: var(--line-y) 0 auto;
+    height: 1lh;
+    overflow: clip;
+    transform-origin: center;
+  }
+  .image-prompt-lines > div > div { position: relative; top: calc(-1 * var(--line-y)); }
+  .image-prompt-entry {
+    mask-image: linear-gradient(black calc(var(--prompt-entry-edge) - .7lh), transparent var(--prompt-entry-edge));
+  }
+  .is-enhancing .image-prompt-lines { opacity: .6; }
+  .has-connected-prompt .image-prompt-lines { opacity: .5; }
+}
